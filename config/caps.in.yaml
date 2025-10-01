@@ -138,6 +138,7 @@ os:
             - OS_CORE_MATH2DF
             - OS_IO_GPIO
             - OS_IO_ADC
+            - OS_CORE_NULLABLE
         - CPU:
             - HAL_CPU
             - HAL_MULTICORE

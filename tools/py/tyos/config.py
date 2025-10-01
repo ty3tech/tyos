@@ -1,20 +1,26 @@
-from urllib import request
+from tyos import vscode
 from tyos.__init__ import *
+from ty3.text import *
 import click
 from tyos.cmd import *
 from tyos.port import run_port_command
 from tyos.board import parse_board_code
-
+from tyos.vscode import *
+import yaml
+import json
 
 GENERATED_HEADER = "#pragma once\n\n/* GENERATED FILE - DO NOT EDIT */\n\n"
 
 
+CONFIG_IN_YAML_FILE = TYOS_CONFIG_DIR["t3/config.in.yaml"]
 cmake_config_file = TYOS_CMAKE_DIR["config.cmake"]
 config_out_file = TYOS_CMAKE_DIR["__generated/config.generated.cmake"]
 config_def_file = TYOS_CMAKE_DIR["__generated/config_defaults.generated.cmake"]
 
 def __header_section_comment(title: str) -> str:
     return f"\n\n/******** [{title}] ********/\n\n"
+
+
 
 def gen_cmake_config_in():
     # TODO: no longer taking default values from src t3_config.h, instead using cmake defaults
@@ -151,6 +157,9 @@ def __add_config_file(title, ext_out_file, config_file, insert = False):
 
 
 def gen_build_config_out(modules: list[str], port: str, board_code: str, caps: list[str], resx: list[str], specs: list[str], clear: bool):
+    if not port:
+        raise Exception("port not specified")
+    
     log("creating config.h template from t3_config_generated.h")
     template_file = TYOS_DIR["data/templates/t3_config.h"]
     generated_template_file = TYOS_DIR["data/templates/t3_config_generated.h"]
@@ -163,9 +172,6 @@ def gen_build_config_out(modules: list[str], port: str, board_code: str, caps: l
     #     modules = parse_arg("modules", "").split(",")
 
     # port = port if port else parse_arg("port")
-    
-    if not port:
-        raise Exception("port not specified")
     
     # don't clear the file unless explicit, default values are written by cmake so it will
     # be cleared when cmake is run, just not when this script is run standalone
@@ -284,6 +290,305 @@ def gen_build_config_out(modules: list[str], port: str, board_code: str, caps: l
     log("gen_build_config_out finished successfully")
 
 
+CFG_OPTION_PREFIX = "CFG_"
+
+
+class T3ConfigType(Enum):
+    BOOL = "bool"
+    INT = "int"
+    STR = "str"
+    ENUM = "enum"
+    DEF = "def"
+
+
+class T3ConfigNode(yaml.YAMLObject):
+    def __init__(self, name: str, parent: "T3ConfigNode" = None):
+        self.__name = name
+        self.__parent = parent
+
+    @property
+    def name(self) -> str:
+        return self.__name
+
+    @property
+    def parent(self) -> "T3ConfigNode":
+        return self.__parent
+
+    def load_yaml(self, yml: dict):
+        raise NotImplementedError("inheriting class must implement load_yaml")
+
+
+class T3ConfigOption(T3ConfigNode):
+    def __init__(self, name: str, parent: "T3ConfigSection", value_type: T3ConfigType = None, default_value: Any = None, desc: str = ""):
+        super().__init__(name, parent)
+        self.__type = value_type
+        self.__default_value = default_value
+        self.__desc = desc
+        self.__depends: list[T3ConfigNode] = []
+        self.__value = None
+        
+    @property
+    def value_type(self) -> T3ConfigType:
+        return self.__type
+
+    @property
+    def default_value(self) -> Any:
+        return self.__default_value
+
+    @property
+    def desc(self) -> str:
+        return self.__desc
+    
+    @property
+    def value(self):
+        if self.__value is not None:
+            return self.__value
+        else:
+            return self.__default_value
+
+    def load_yaml(self, yml):
+        self.__default_value = yml.get("default", self.__default_value)
+        self.__type = yml.get("type", self.__type)
+        self.__desc = yml.get("desc", self.__desc)
+        
+        depends = yml.get("depends", None)
+        if depends:
+            if isinstance(depends, str):
+                self.add_dependency(depends)
+            elif not isinstance(depends, list):
+                raise Exception(f"invalid depends value for config option {self.name}, must be string or list of strings")
+            for dep in depends:
+                self.add_dependency(dep)
+
+        return self
+    
+    def add_dependency(self, node: "T3ConfigOption"):
+        self.__depends.append(node)
+        
+    def set_value(self, value):
+        if self.__value is not None:
+            info(f"config option '{self.name}' value changing from '{self.__default_value}' to '{value}'")
+        else:
+            log(f"config option '{self.name}' value set to '{value}'")
+        self.__value = value
+
+
+class T3ConfigSection(T3ConfigNode):    
+    def __init__(self, name: str, parent: "T3ConfigSection" = None):
+        super().__init__(name, parent)
+        self.__sections: dict[str, T3ConfigSection] = {}
+        self.__options: dict[str, T3ConfigOption] = {}
+        self.__desc: str = ""
+
+    @property
+    def sections(self) -> dict[str, "T3ConfigSection"]:
+        return self.__sections
+    
+    @property
+    def options(self) -> dict[str, T3ConfigOption]:
+        return self.__options
+    
+    @property
+    def desc(self) -> str:
+        return self.__desc
+    
+    @property
+    def prefix(self) -> str:
+        prefix = self.name.upper() + "_"
+        p = self.parent
+        
+        while p:
+            prefix = p.name.upper() + "_" + prefix
+            p = p.parent
+        
+        return prefix
+
+    def load_yaml(self, yml: dict):
+        if not yml:
+            return
+        
+        for key, value in yml.items():
+            if key == "desc":
+                self.__desc = value
+            elif is_lower(key):
+                section = T3ConfigSection(key, self)
+                section.load_yaml(value)
+                self.sections[key] = section
+            elif is_upper(key):
+                option = T3ConfigOption(key, self)
+                option.load_yaml(value)
+                self.options[key] = option
+            else:
+                raise Exception(f"invalid config key: {key}, must be all lower or upper case")
+        return self
+        
+    def add_option(self, name: str, value):
+        self.options[name] = value
+        
+    def get_option(self, name: str, default=None):
+        return self.options.get(name, default)
+    
+    def find_section(self, name: str) -> "T3ConfigSection":
+        if name in self.sections:
+            return self.sections[name]
+        else:
+            for section in self.sections.values():
+                found = section.find_section(name)
+                if found:
+                    return found
+        return None
+    
+    def apply_values(self, values: dict):
+        if not values:
+            return
+        
+        for key, value in values.items():
+            key = str(key)
+            if key.startswith(CFG_OPTION_PREFIX):
+                # absolute config option at root level
+                tokens = key.replace(self.prefix, "").lower().split("_")
+                if len(tokens) < 2:
+                    warn(f"invalid absolute config option name: {key}, must be in format CFG_SECTION_OPTION")
+                    continue
+                
+                sect = self
+                for _ in range(len(tokens) - 1):
+                    token = tokens[0]
+                    tmp = sect.find_section(token)
+                    if tmp:
+                        sect = tmp
+                        tokens.pop(0)
+                    else:
+                        break
+                opt_name = "_".join(tokens).upper()
+                opt = sect.get_option(opt_name)
+                if not opt:
+                    warn(f"config option '{opt_name}' not found in section '{sect.name}', skipping")
+                    continue         
+                opt.set_value(value)
+                continue
+            elif is_lower(key):
+                sect = self.find_section(key)
+                if not sect:
+                    warn(f"config section '{key}' not found, skipping")
+                    continue
+                sect.apply_values(value)
+                continue
+            elif is_upper(key):
+                opt = self.get_option(key)
+
+                if not opt:
+                    warn(f"config option '{key}' not found in section '{self.name}', skipping")
+                    continue
+                opt.set_value(value)
+                continue
+            else:
+                warn(f"config option or section '{key}' not found in section '{self.name}', skipping")
+        return self
+    
+    def apply_values_file(self, cfg_file: PathType):
+        cfg_file = path(cfg_file)
+        if not cfg_file or not cfg_file.exists:
+            raise Exception("config values file does not exist: " + str(cfg_file.absolute if cfg_file else "None"))
+        
+        with cfg_file.open_read() as f:
+            if cfg_file.ext in (".yaml", ".yml"):
+                cfg_doc = yaml.load(f, Loader=yaml.FullLoader)
+            elif cfg_file.ext == ".json":
+                cfg_doc = json.load(f)
+            else:
+                raise Exception("unsupported config file type: " + cfg_file.ext)
+
+        if not cfg_doc:
+            raise Exception("failed to parse config values file: " + str(cfg_file.absolute))
+        
+        cfg_root = None
+        
+        if "t3" in cfg_doc:
+            if "cfg" in cfg_doc["t3"]:
+                cfg_root = cfg_doc["t3"]["cfg"]
+            else:
+                raise Exception("invalid config values file, missing 'cfg' element")
+        elif "cfg" in cfg_doc:
+            cfg_root = cfg_doc["cfg"]
+        else:
+            raise Exception("invalid config values file, missing root 'cfg' or 't3' element")
+        
+        
+    
+
+class T3Config(T3ConfigSection):
+    @staticmethod
+    def default():
+        return T3Config(CONFIG_IN_YAML_FILE)
+        
+    def __init__(self, config_file: PathType = None):
+        super().__init__("cfg", None)
+        self.__sections: dict[str, T3ConfigSection] = {}
+
+        if config_file:
+            self.load(config_file)
+
+    @property
+    def sections(self) -> dict[str, T3ConfigSection]:
+        return self.__sections
+    
+    def load(self, from_file: PathType):
+        config_file = path(from_file)
+        
+        if config_file is None or not config_file.exists:
+            raise Exception(f"module config file does not exist: {config_file}")
+
+        if config_file.ext in (".yaml", ".yml"):
+            self.load_yaml_file(config_file)
+        elif config_file.ext == ".json":
+            self.load_json_file(config_file)
+        else:
+            raise Exception("unsupported config file type: " + config_file.ext)
+    
+    def load_yaml(self, yml):
+        for key, value in yml.items():
+            section = self.find_section(key)
+            if section:
+                warn(f"config section '{key}' already exists, overwriting")
+            section = T3ConfigSection(key)
+            section.load_yaml(value)
+            self.sections[key] = section
+        
+        return self
+
+    def load_yaml_file(self, config_file: PathNode):
+        if not config_file or not config_file.exists:
+            raise Exception("config file does not exist: " + str(config_file.absolute if config_file else "None"))
+        
+        with config_file.open_read() as f:
+            cfg_yml = yaml.load(f, Loader=yaml.FullLoader)
+        
+        if not cfg_yml:
+            raise Exception("failed to parse yaml config file: " + str(config_file.absolute))
+        
+        if not "cfg" in cfg_yml:
+            raise Exception("invalid config file, missing root 'cfg' element: " + str(config_file.absolute))
+
+        cfg_yml = cfg_yml["cfg"]
+
+        return self.load_yaml(cfg_yml)
+    
+    def load_json_file(self, config_file: PathNode):
+        raise NotImplementedError("json config file loading not yet implemented")
+        
+    def __repr__(self):
+        # return json.dumps(self)
+        return yaml.dump(self, sort_keys=False)
+
+
+
+def parse_t3_config_yaml(config_file: PathNode = None):
+    cfg = T3Config(config_file=config_file if config_file else CONFIG_IN_YAML_FILE)
+    
+    return cfg
+
+
 def gen_config_all():
     op = parse_arg("operation", "all")
 
@@ -333,10 +638,20 @@ def post_config(ctx, modules: str, port: str, board: str, caps: str, resx: str, 
         parse_list_arg(specs), 
         False)
     run_port_command(port, ctx)
+    
+    
+@click.command(cls=GtrpalCommand, help="generates system config files from t3_config.yaml")
+@click.pass_context
+def tyos_gen_config(ctx):
+    cfg = parse_t3_config_yaml()
+    print(cfg)
+    return 0
 
 
 if __name__ == "__main__":
-    run_cmd("pre_config", named_args=[("--port", "rp2")])
+    print(parse_t3_config_yaml())
+    
+    # run_cmd("pre_config", named_args=[("--port", "rp2")])
     # GtrpalCommand.default_cli_return_mode(False)
     # run_cmd("post_config", named_args=[("--modules", "/home/tye/src/digihell"), ("--port", "rp2"), 
     #                             ("--board", "rp2040")])

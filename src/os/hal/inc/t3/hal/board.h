@@ -71,8 +71,9 @@ typedef struct __board {
     struct __dma_ctrl dma;
 #endif
 #if OS_CAPS(IO_IRQ)
-    inst_num_t irq_cnt;
-    irq_t irq[BOARD_IRQ_COUNT];
+    // inst_num_t irq_cnt;
+    irq_ctrl_t irq;
+    // irq_t irq[BOARD_IRQ_COUNT];
 #endif
 #if OS_CAPS(IO_STORAGE)
 #ifdef BOARD_STORAGE_DEVICE_COUNT

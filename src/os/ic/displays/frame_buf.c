@@ -93,17 +93,17 @@ void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width
         // horizontal px, and a pager per 8 vertical px. This is the case for most displays
         // but maybe not all? if not, this will need to be adjusted and a parameter will
         // need to be set to indicate the order of bits, i.e. COL_PAGE vs ROW_PAGE
-        bin_writer_select(&self->writer, win_rect.width, 1, (databounds_t) {
+        bin_writer_select(&self->writer, win_rect.width, 1, self->buffer_offset, (databounds_t) {
             .xoffset = x0,
             .yoffset = y0 / (-self->bytes_per_px),
             .width = width,
             .height = height / (-self->bytes_per_px),
-            .bounds_behavior = DATABOUNDS_ERROR
+            .bounds_behavior = DATABOUNDS_ERROR,
         });
         // TODO: should bin_writer_select accept an offset parameter?
         self->writer.selection.offset = self->buffer_offset;
     } else {
-        bin_writer_select(&self->writer, win_rect.width, self->bytes_per_px, (databounds_t) {
+        bin_writer_select(&self->writer, win_rect.width, self->bytes_per_px, self->buffer_offset, (databounds_t) {
             .xoffset = x0,
             .yoffset = y0,
             .width = width,

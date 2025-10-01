@@ -72,10 +72,11 @@ code_t board_init(board_t *self, bool init_gpio) {
 #endif // OS_CAPS(IO_CPU)
 #if OS_CAPS(IO_IRQ)
     debug("  BOARD_IRQ_COUNT: %i", BOARD_IRQ_COUNT);
-    self->irq_cnt = BOARD_IRQ_COUNT;
-    for (i = 0; i < BOARD_IRQ_COUNT; i++) {
-        irq_t *irq = &self->irq[i];
-        irq_init(irq, i);
+    if_try(irq_ctrl_init(&self->irq)) {
+        for (i = 0; i < BOARD_IRQ_COUNT; i++) {
+            irq_t *irq = &self->irq.irqs[i];
+            irq_init(irq, i);
+        }
     }
 #endif
 #if OS_CAPS(IO_GPIO)
@@ -523,16 +524,16 @@ __attribute__((weak)) code_t board_release_dma_ch(board_t *self, inst_num_t inst
 
 #if OS_CAPS(IO_IRQ)
 bool board_irq_inst_num_is_valid(board_t *self, inst_num_t inst_num) {
-    return (inst_num >= 0 && inst_num < self->irq_cnt);
+    return (inst_num >= 0 && inst_num < self->irq.irq_cnt);
 }
 
 irq_t *board_get_irq(board_t *self, inst_num_t inst_num) {
-    if (inst_num >= self->irq_cnt) {
+    if (inst_num >= self->irq.irq_cnt) {
         error(CODE_INVALID_PARAM, "invalid irq number: %i", inst_num);
         return NULL;
     }
 
-    return &self->irq[inst_num];
+    return &self->irq.irqs[inst_num];
 }
 
 // TODO: irq claims to prevent conflicts
@@ -621,25 +622,11 @@ code_t io_pin_irq_remove_callback(io_pin_t *self, event_handler_t callback) {
 }
 
 irq_mask_tr board_get_irq_user_mask(board_t *self) {
-    irq_mask_tr mask = 0;
-    for (int i = 0; i < self->irq_cnt; i++) {
-        irq_t *irq = &self->irq[i];
-        if (has_flags(irq->flags, IRQ_FLAG_USER)) {
-            set_flags(mask, i, true);
-        }
-    }
-    return mask;
+    return irq_ctrl_get_user_mask(&self->irq);
 }
 
 irq_mask_tr board_get_irq_hardware_mask(board_t *self) {
-    irq_mask_tr mask = 0;
-    for (int i = 0; i < self->irq_cnt; i++) {
-        irq_t *irq = &self->irq[i];
-        if (has_flags(irq->flags, IRQ_FLAG_HARDWARE)) {
-            set_flags(mask, i, true);
-        }
-    }
-    return mask;
+    return irq_ctrl_get_hardware_mask(&self->irq);
 }
 #endif
 

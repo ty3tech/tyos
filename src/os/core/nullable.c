@@ -2,6 +2,8 @@
 #include "t3/core/mem.h"
 
 
+#if OS_CAPS(CORE_NULLABLE)
+
 void nullable_clear(void *nullable, datatype_t datatype) {
     len_t size = datatype_get_size(datatype, 1, NULL);
     mem->set(nullable + (sizeof(bool)), 0, size);
@@ -42,3 +44,5 @@ void nullablef_set(void *nullable, float value) {
 void nullabled_set(void *nullable, double value) {
     nullable_set(nullable, DATATYPE_FLOAT64, value);
 }
+
+#endif

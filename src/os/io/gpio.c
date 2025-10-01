@@ -15,6 +15,7 @@ static inst_num_t __get_pin_claim_id(io_pin_t *pin) {
 }
 
 code_t gpio_ctrl_init(gpio_ctrl_t *self, inst_num_t pin_cnt, io_pin_t *pins) {
+    self->vref = BOARD_GPIO_VREF;
     self->pin_cnt = pin_cnt;
 
     if (pins == NULL) {

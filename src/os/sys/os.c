@@ -407,6 +407,10 @@ code_t os_run() {
     sys.id = 0x0;
 #endif
 
+    if (irq_enqueue_event_handler == NULL) {
+        // setup default event queue handler for IRQs
+        irq_enqueue_event_handler = __os_enqueue_event;
+    }
 
 #if OS_CAPS(SYS_PROC)
     main_proc.id = MAIN_PROC_ID;
@@ -497,7 +501,7 @@ code_t os_shutdown() {
 
 /********* QUEUED EVENTS *********/
 // TODO: move these somewhere else?
-static code_t __os_enqueue_event(event_args_t *eargs, event_handler_t dispose_callback) {
+code_t __os_enqueue_event(event_args_t *eargs, event_handler_t dispose_callback) {
     validate(eargs->event != NULL);
 
     queued_event_t *qe = event_pool_take(&__event_pool);

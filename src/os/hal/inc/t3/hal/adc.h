@@ -38,7 +38,7 @@ typedef struct {
 
 #define ADC_CTRL_CONFIG_DEFAULT \
     .clock_div = 0, \
-    .vref = 3.3, \
+    .vref = BOARD_ADC_VREF, \
     .num_channels = 0, \
     .channels = NULL, \
     .impl = NULL

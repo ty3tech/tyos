@@ -1,9 +1,13 @@
 #include "t3/io/pins.h"
 #include "t3/io/irq.h"
 #include "t3/hal/irq.h"
+#include "t3/hal/board.h"
 
 
 #if OS_CAPS(IO_IRQ)
+
+
+enqueue_event_handler_t irq_enqueue_event_handler = NULL;
 
 
 irq_event_t IRQ_EVENT_TRIGGERED = 1;
@@ -110,9 +114,10 @@ code_t irq_disable(irq_t *self) {
     self->enabled = false;
     set_flags(self->flags, IRQ_FLAG_ENABLED, false);
     code_t result = hal_irq_disable(self);
-    if (result != CODE_SUCCESS) {
+    if (FAILURE) {
         set_flags(self->flags, IRQ_FLAG_ENABLED, true);
         self->enabled = true;
+        return error(_os_code, "failed to disable irq[%i]", self->inst_num);
     }
     return result;
 }
@@ -127,6 +132,75 @@ code_t irq_disable(irq_t *self) {
 
 code_t irq_priority(irq_t *irq, priority_t new_priority) {
     return hal_irq_set_priority(irq, new_priority);
+}
+
+code_t irq_emit_event_args(event_t *event, event_args_t *eargs, event_handler_t dispose_callback) {
+    validatec(event != NULL && eargs != NULL, CODE_NULL_REF);
+    validatec(eargs->sender != NULL, CODE_INVALID_PARAM);
+
+    eargs->state = NULL;
+    eargs->return_code = CODE_SUCCESS;
+    eargs->result = NULL;
+    
+    if (IRQ_CONTEXT_ACTIVE && CFG_IO_IRQ_ENQUEUE_EVENTS) {
+        if (irq_enqueue_event_handler != NULL) {
+            return irq_enqueue_event_handler(eargs, dispose_callback);
+        } else {
+            return event_enqueue_args(eargs, dispose_callback);
+        }
+    } else {
+        event_emit_args(event, eargs);
+        if (dispose_callback != NULL) {
+            dispose_callback(eargs);
+        }
+        return CODE_SUCCESS;
+    }
+}
+
+code_t irq_emit_event(event_t *event, void *sender, void *args, event_handler_t dispose_callback) {
+    validatec(event != NULL, CODE_NULL_REF);
+    validatec(sender != NULL, CODE_NULL_REF);
+
+    event_args_t eargs = {
+        .event = event,
+        .sender = sender,
+        .args = args,
+    };
+    return irq_emit_event_args(event, &eargs, dispose_callback);
+}
+
+static code_t __irq_raise_event(irq_t *self, void *event_id, void *args, event_handler_t dispose_callback, bool error_if_not_found) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(event_id != NULL, CODE_NULL_REF);
+    validatec(args != NULL, CODE_NULL_REF);
+
+    event_args_t eargs = {
+        .args = args,
+        .sender = self,
+        .event = event_manager_get_event(&self->events, event_id),
+        .state = NULL
+    };
+
+    if (eargs.event == NULL) {
+        if (error_if_not_found) {
+            // TODO: should this be considered an error? if so it requires the caller to always check if the event is supported first
+            // and there is not much harm in allowing it to be a no-op, unless the caller is expecting something to happen
+            // and then it doesn't, which could lead to confusion... could add a try_ version that fails gracefully if not found?
+            return error(CODE_NOT_FOUND, "irq_raise_event: event not found");
+        } else {
+            return CODE_NOT_FOUND;
+        }
+    }
+
+    return irq_emit_event_args(eargs.event, &eargs, dispose_callback);
+}
+
+code_t irq_raise_event(irq_t *self, void *event_id, void *args, event_handler_t dispose_callback) {
+    return __irq_raise_event(self, event_id, args, dispose_callback, true);
+}
+    
+code_t irq_try_raise_event(irq_t *self, void *event_id, void *args, event_handler_t dispose_callback) {
+    return __irq_raise_event(self, event_id, args, dispose_callback, false);
 }
 
 void irq_set_event_types(irq_t *self, irq_event_type_t event_types) {
@@ -144,11 +218,17 @@ void irq_set_event_types(irq_t *self, irq_event_type_t event_types) {
     if (has_flags(event_types, IRQ_EVENT_TYPE_TX)) {
         event_manager_add_supported_event(&self->events, &IRQ_EVENT_TX);
     }
+    if (has_any_flags(event_types, IRQ_EVENT_TYPE_GPIO)) {
+        event_manager_add_supported_event(&self->events, &IRQ_EVENT_GPIO);
+    }
     if (has_flags(event_types, IRQ_EVENT_TYPE_LOW)) {
         event_manager_add_supported_event(&self->events, &IRQ_EVENT_LOW);
     }
     if (has_flags(event_types, IRQ_EVENT_TYPE_HIGH)) {
         event_manager_add_supported_event(&self->events, &IRQ_EVENT_HIGH);
+    }
+    if (has_any_flags(event_types, IRQ_EVENT_TYPE_EDGE_RISE | IRQ_EVENT_TYPE_EDGE_FALL)) {
+        event_manager_add_supported_event(&self->events, &IRQ_EVENT_EDGE_CHANGE);
     }
     if (has_flags(event_types, IRQ_EVENT_TYPE_EDGE_RISE)) {
         event_manager_add_supported_event(&self->events, &IRQ_EVENT_EDGE_RISE);
@@ -160,5 +240,81 @@ void irq_set_event_types(irq_t *self, irq_event_type_t event_types) {
         event_manager_add_supported_event(&self->events, &IRQ_EVENT_DMA_FINISHED);
     }
 }
+
+// to be called by the HAL when an IRQ context is entered
+code_t irq_begin_active(irq_t *self) {
+    validatec(self != NULL, CODE_NULL_REF);
+    return irq_ctrl_set_irq_active(&BOARD_LOCAL.irq, self->inst_num, true);
+}
+
+// to be called by the HAL when an IRQ context is exited
+code_t irq_end_active(irq_t *self) {
+    validatec(self != NULL, CODE_NULL_REF);
+    return irq_ctrl_set_irq_active(&BOARD_LOCAL.irq, self->inst_num, false);
+}
+
+
+
+
+
+//******** IRQ_CTRL *********/
+code_t irq_ctrl_init(irq_ctrl_t *self) {
+    validatec(self != NULL, CODE_NULL_REF);
+    self->active_irqs = 0;
+    self->irq_cnt = BOARD_IRQ_COUNT;
+    memset(self->irqs, 0, sizeof(irq_t) * BOARD_IRQ_COUNT);
+
+    return CODE_SUCCESS;
+}
+
+code_t irq_ctrl_set_irq_active(irq_ctrl_t *self, irq_inst_num_tr irq_num, bool active) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(irq_num < BOARD_IRQ_COUNT, CODE_INVALID_PARAM);
+
+    if (has_flags(self->active_irqs, irq_num) == active) {
+        return CODE_NO_CHANGE;
+    }
+
+    set_flags(self->active_irqs, irq_num, active);
+    return CODE_SUCCESS;
+}
+
+bool irq_ctrl_is_irq_active(irq_ctrl_t *self, irq_inst_num_tr irq_num) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(irq_num < BOARD_IRQ_COUNT, CODE_INVALID_PARAM);
+    return has_flags(self->active_irqs, irq_num);
+}
+
+bool irq_ctrl_is_any_irq_active(irq_ctrl_t *self) {
+    validatec(self != NULL, CODE_NULL_REF);
+    return self->active_irqs != 0;
+}
+
+irq_mask_tr irq_ctrl_get_user_mask(irq_ctrl_t *self) {
+    irq_mask_tr mask = 0;
+    for (int i = 0; i < self->irq_cnt; i++) {
+        irq_t *irq = &self->irqs[i];
+        if (has_flags(irq->flags, IRQ_FLAG_USER)) {
+            set_flags(mask, i, true);
+        }
+    }
+    return mask;
+}
+
+irq_mask_tr irq_ctrl_get_hardware_mask(irq_ctrl_t *self) {
+    irq_mask_tr mask = 0;
+    for (int i = 0; i < self->irq_cnt; i++) {
+        irq_t *irq = &self->irqs[i];
+        if (has_flags(irq->flags, IRQ_FLAG_HARDWARE)) {
+            set_flags(mask, i, true);
+        }
+    }
+    return mask;
+}
+
+WEAK irq_mask_tr hal_irq_get_pending_mask() {
+    return BOARD_LOCAL.irq.active_irqs;
+}
+
 
 #endif

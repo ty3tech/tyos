@@ -2,6 +2,26 @@
 #include "t3/core/time.h"
 
 
+static void __begin_measurement(ultrasonic_sensor_t *self) {
+    self->measurement_pending = true;
+    self->echo_end = 0;
+    self->echo_start = 0;
+    self->trigger_start = hal_get_ticks();
+
+    irq_enable(self->irq);
+
+    // Trigger the ultrasonic pulse
+    io_pin_set_active(self->trigger, true);
+    // TODO: use a timed callback/interrupt? worth it for 10us?
+    sleep_us(10);
+    io_pin_set_active(self->trigger, false);
+}
+
+static void __end_measurement(ultrasonic_sensor_t *self) {
+    self->measurement_pending = false;
+    irq_disable(self->irq);
+}
+
 static void __calculate_distance(ultrasonic_sensor_t *self) {
     ticks_t duration = self->echo_end - self->echo_start;
     time_base_t duration_sec = from_ticks(duration, TIME_PREC_S);
@@ -24,21 +44,33 @@ static void __calculate_distance(ultrasonic_sensor_t *self) {
 
 static void __echo_irq_handler(event_args_t *eargs) {
     ultrasonic_sensor_t *self = (ultrasonic_sensor_t *)eargs->state;
+    if (!self->measurement_pending) {
+        warn("echo irq received but no measurement is pending. it may have timed out already? ignoring");
+        return;
+    }
     gpio_irq_event_args_t *args = eargs->args;
-    if (has_flags(args->event_mask, IRQ_EVENT_TYPE_EDGE_RISE)) {
+    if (has_any_flags(args->event_mask, IRQ_EVENT_TYPE_EDGE_RISE | IRQ_EVENT_TYPE_HIGH)) {
+        if (self->echo_start > 0) {
+            warn("echo_start received but echo_start was already set but never received echo_end. ignoring until echo_end received.");
+            return;
+        }
         self->echo_start = hal_get_ticks();
-    } else if (has_flags(args->event_mask, IRQ_EVENT_TYPE_EDGE_FALL)) {
+    } else if (has_any_flags(args->event_mask, IRQ_EVENT_TYPE_EDGE_FALL | IRQ_EVENT_TYPE_LOW)) {
         self->echo_end = hal_get_ticks();
-        self->measurement_pending = false;
+        __end_measurement(self);
 
         if (self->echo_start > 0) {
             __calculate_distance(self);
-            try(event_enqueue(&self->on_measure_complete, self, &self->last_distance, NULL, NULL));
-            // event_emit(&self->on_measure_complete, self, &self->last_distance);
+            irq_emit_event(&self->on_measure_complete, self, &self->last_distance, NULL);
+            if (IRQ_CONTEXT_ACTIVE) {
+                try(event_enqueue(&self->on_measure_complete, self, &self->last_distance, NULL, NULL));
+            } else {
+                event_emit(&self->on_measure_complete, self, &self->last_distance);
+            }
         } else {
             error(CODE_INVALID_STATE, "__echo_irq_handler: echo_end received but echo_start never received");
         }
-        
+
     } else {
         warn("unexpected echo irq event: %i", args->event_mask);
     }
@@ -55,8 +87,8 @@ code_t ultrasonic_sensor_init(ultrasonic_sensor_t *self, io_pin_t *trigger, io_p
     self->echo = io_pin_config_in(echo, IO_PIN_FUNC_GPIO, IO_PULL_DOWN, true);
 
     self->irq = board_get_irq_type(&BOARD_LOCAL, IRQ_TYPE_GPIO, self->echo->pin_nums.gpio);
-
     validatec(self->irq != NULL, CODE_UNSUPPORTED);
+    irq_set_event_types(self->irq, IRQ_EVENT_TYPE_EDGE_CHANGE);
 
     self->timeout = config->timeout;
     self->dist_factor = config->dist_factor;
@@ -71,10 +103,18 @@ code_t ultrasonic_sensor_init(ultrasonic_sensor_t *self, io_pin_t *trigger, io_p
 
     event_init(&self->on_measure_complete);
 
-    irq_enable(self->irq);
-    event_manager_subscribe(&self->irq->events, &IRQ_EVENT_TRIGGERED, __echo_irq_handler, self);
-    
+    event_manager_subscribe(&self->irq->events, &IRQ_EVENT_EDGE_CHANGE, __echo_irq_handler, self);
+    // irq_enable(self->irq);
+
     return CODE_SUCCESS;
+}
+
+bool ultrasonic_sensor_is_measuring(ultrasonic_sensor_t *self) {
+    if (self == NULL) {
+        error(CODE_NULL_REF, "ultrasonic_sensor_is_measuring: self is NULL");
+        return false;
+    };
+    return self->measurement_pending;
 }
 
 double ultrasonic_sensor_measure(ultrasonic_sensor_t *self) {
@@ -88,27 +128,30 @@ double ultrasonic_sensor_measure(ultrasonic_sensor_t *self) {
         return ULTRASONIC_MEASUREMENT_INVALID;
     }
 
-    self->measurement_pending = true;
-    self->echo_end = 0;
-    self->echo_start = 0;
-    self->trigger_start = hal_get_ticks();
+    __begin_measurement(self);
 
-    // Trigger the ultrasonic pulse
-    io_pin_set_active(self->trigger, true);
-    sleep_us(10);
-    io_pin_set_active(self->trigger, false);
+    // self->measurement_pending = true;
+    // self->echo_end = 0;
+    // self->echo_start = 0;
+    // self->trigger_start = hal_get_ticks();
 
+    // // Trigger the ultrasonic pulse
+    // io_pin_set_active(self->trigger, true);
+    // sleep_us(10);
+    // io_pin_set_active(self->trigger, false);
+    int attempts = 0;
     while (self->echo_end == 0) {
         sleep_us(10);
 
         if (self->timeout > 0 && hal_get_ticks() - self->trigger_start > self->timeout) {
-            error(CODE_TIMEOUT, "ultrasonic_sensor_measure timed out");
-            return ULTRASONIC_MEASUREMENT_INVALID;
+            error(CODE_TIMEOUT, "ultrasonic_sensor_measure timed out after %lf ms / %d attempts", from_ticks(self->timeout, TIME_PREC_MS), attempts);
+            self->last_distance = ULTRASONIC_MEASUREMENT_INVALID;
+            // force end the measurement here since we don't know if the irq will
+            // trigger or not
+            __end_measurement(self);
+            break;
         }
-    }
-
-    if (self->distance_diff != 0) {
-        info("ultrasonic_sensor distance changed: %f", self->distance_diff);
+        attempts++;
     }
 
     return self->last_distance;
@@ -122,16 +165,18 @@ code_t ultrasonic_sensor_measure_async(ultrasonic_sensor_t *self) {
         warn("ultrasonic_sensor_measure_async: no subscribers for event callback");
     }
 
-    self->measurement_pending = true;
-    self->echo_end = 0;
-    self->echo_start = 0;
-    self->trigger_start = hal_get_ticks();
+    __begin_measurement(self);
 
-    // Trigger the ultrasonic pulse
-    io_pin_set_active(self->trigger, true);
-    // TODO: use a timed callback/interrupt? worth it for 10us?
-    sleep_us(10);
-    io_pin_set_active(self->trigger, false);
+    // self->measurement_pending = true;
+    // self->echo_end = 0;
+    // self->echo_start = 0;
+    // self->trigger_start = hal_get_ticks();
+
+    // // Trigger the ultrasonic pulse
+    // io_pin_set_active(self->trigger, true);
+    // // TODO: use a timed callback/interrupt? worth it for 10us?
+    // sleep_us(10);
+    // io_pin_set_active(self->trigger, false);
 
     return CODE_SUCCESS;
 }

@@ -18,7 +18,7 @@ typedef struct __frame_buf {
     ibuf_t *buffers[FRAME_BUF_MAX_BUFFERS];
     ibuf_t *write_buffer;
     ibuf_t *read_buffer;
-    size_t buffer_offset;
+    len_t buffer_offset;
     drawing_surface_t surface;
     struct __display *display;
     int16_t bytes_per_px;

@@ -42,3 +42,5 @@ typedef struct {
 code_t ultrasonic_sensor_init(ultrasonic_sensor_t *sensor, io_pin_t *trigger, io_pin_t *echo, ultrasonic_sensor_config_t *config);
 double ultrasonic_sensor_measure(ultrasonic_sensor_t *sensor);
 code_t ultrasonic_sensor_measure_async(ultrasonic_sensor_t *sensor);
+bool ultrasonic_sensor_is_measuring(ultrasonic_sensor_t *self);
+

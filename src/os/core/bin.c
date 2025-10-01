@@ -467,10 +467,11 @@ void data_selection_mirror(data_selection_t *selection_dest, data_selection_t *s
 
 
 //////////////////////// DATA_SELECTION ////////////////////////
-code_t ibuf_select(ibuf_t *buf, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds) {
+code_t ibuf_select(ibuf_t *buf, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, len_t offset, databounds_t bounds) {
     selection->bounds = bounds;
     selection->width = row_width;
     selection->bytes_per_unit = bytes_per_unit;
+    selection->offset = offset;
 #if CAPS(CORE, MATH)
     divmodu32_result_t divmod = divmodu32(buf->size / bytes_per_unit, row_width);
     selection->height = (divmod.quotient + (divmod.remainder ? 1 : 0));
@@ -478,7 +479,7 @@ code_t ibuf_select(ibuf_t *buf, data_selection_t *selection, len_t row_width, ui
         warn("bin_writer_select: data size=%i is not a multiple of row_width=%i", buf->size, row_width);
     }
 #else
-    len_t b = buf->size / bytes_per_unit;
+    len_t b = (buf->size - selection->offset) / bytes_per_unit;
     len_t r = b % row_width;
     selection->height = ((b / row_width) + (r ? 1 : 0));
     if (r > 0) {
@@ -490,12 +491,12 @@ code_t ibuf_select(ibuf_t *buf, data_selection_t *selection, len_t row_width, ui
     return CODE_SUCCESS;
 }
 
-code_t bytes_select(bytes_t *bytes, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds) {
-    return ibuf_select(bytes->ibuf, selection, row_width, bytes_per_unit, bounds);
+code_t bytes_select(bytes_t *bytes, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, len_t offset, databounds_t bounds) {
+    return ibuf_select(bytes->ibuf, selection, row_width, bytes_per_unit, offset, bounds);
 }
 
-code_t blob_select(blob_t *blob, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds) {
-    return ibuf_select(blob->ibuf, selection, row_width, bytes_per_unit, bounds);
+code_t blob_select(blob_t *blob, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, len_t offset, databounds_t bounds) {
+    return ibuf_select(blob->ibuf, selection, row_width, bytes_per_unit, offset, bounds);
 }
 
 
@@ -1086,9 +1087,9 @@ code_t bin_reader_change_buffer(bin_reader_t *self, ibuf_t *data, len_t len, boo
     return CODE_SUCCESS;
 }
 
-code_t bin_reader_select(bin_reader_t *self, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds) {
-    code_t result = ibuf_select(self->data, &self->selection, row_width, bytes_per_unit, bounds);
-    self->pos = 0;
+code_t bin_reader_select(bin_reader_t *self, len_t row_width, uint8_t bytes_per_unit, len_t offset, databounds_t bounds) {
+    code_t result = ibuf_select(self->data, &self->selection, row_width, bytes_per_unit, offset, bounds);
+    self->pos = offset;
 
     return result;
 }
@@ -1336,9 +1337,9 @@ code_t bin_writer_change_buffer(bin_writer_t *self, ibuf_t *data, len_t len, boo
     return CODE_SUCCESS;
 }
 
-code_t bin_writer_select(bin_writer_t *writer, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds) {
-    code_t result = ibuf_select(writer->data, &writer->selection, row_width, bytes_per_unit, bounds);
-    writer->pos = 0;
+code_t bin_writer_select(bin_writer_t *writer, len_t row_width, uint8_t bytes_per_unit, len_t offset, databounds_t bounds) {
+    code_t result = ibuf_select(writer->data, &writer->selection, row_width, bytes_per_unit, offset, bounds);
+    writer->pos = offset;
 
     return result;
 }

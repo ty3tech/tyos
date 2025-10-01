@@ -279,7 +279,7 @@ code_t hal_irq_disable(irq_t *self) {
     } else if (self->type == IRQ_TYPE_I2C) {
     } else if (self->type == IRQ_TYPE_GPIO) {
 #if OS_CAPS(IO_GPIO)
-        result = rp2_gpio_irq_enable(self->sub_inst_num, self->flags, false);
+        result = rp2_gpio_irq_enable(self->sub_inst_num, self->event_types, false);
 #endif
     } else if (self->type == IRQ_TYPE_DMA) {
     } else if (self->type == IRQ_TYPE_PIO) {
@@ -315,6 +315,7 @@ code_t hal_irq_set_priority(irq_t *irq, priority_t new_priority) {
 
     return CODE_SUCCESS;
 }
+
 
 //**** IRQ EVENTS ****//
 // void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler) {

@@ -3,6 +3,9 @@
 
 #include "t3/core.h"
 
+
+#if OS_CAPS(CORE_NULLABLE)
+
 typedef struct {
     bool has_value;
 } nullable_t;
@@ -108,3 +111,5 @@ void nullabled_set(void *nullable, double value);
 
 void nullable_set(void *nullable, datatype_t, int64_t value);
 void nullable_clear(void *nullable, datatype_t);
+
+#endif

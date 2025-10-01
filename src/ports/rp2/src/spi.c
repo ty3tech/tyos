@@ -268,12 +268,18 @@ code_t __spi_stream_write(stream_t *stream, void *pdata, len_t size) {
 void __spi_irq_rx_handler(spi_bus_t *self) {
     // TODO: implement ring buffer like uart?
     if (self != NULL) {
+        if (self->irq != NULL) {
+            irq_begin_active(self->irq);
+        }
         int size = 0;
         byte_t *data = __spi_read_to_end(self, NULL, 0, &size, true);
         bytes_t rxdata = { data, size };
         event_manager_emit(&self->irq->events, &IRQ_EVENT_RX, self, &rxdata);
         // event_emit(&self->irq_rx.on_trigger, &self->irq_rx, &rxdata);
         mem->free(data);
+        if (self->irq != NULL) {
+            irq_end_active(self->irq);
+        }
     }
 }
 
@@ -326,24 +332,24 @@ code_t rp2_spi_irq_enable(irq_t *irq, bool enable) {
     return CODE_SUCCESS;
 }
 
-code_t spi_irq_rx_enable(irq_t *irq) {
-    spi_bus_t *self = irq->impl;
-    spi_inst_t *inst = self->impl;
-    self->irq->enabled = true;
-    self->irq->inst_num = SPI_GET_IRQ(self->inst_num);
-    self->irq->handler = SPI_GET_IRQ_HANDLER(self->inst_num);
-    irq_set_exclusive_handler(self->irq->inst_num, self->irq->handler);
-    irq_set_priority(self->irq->inst_num, self->irq->priority);
-    irq_set_enabled(self->irq->inst_num, true);
+// code_t spi_irq_rx_enable(irq_t *irq) {
+//     spi_bus_t *self = irq->impl;
+//     spi_inst_t *inst = self->impl;
+//     self->irq->enabled = true;
+//     self->irq->inst_num = SPI_GET_IRQ(self->inst_num);
+//     self->irq->handler = SPI_GET_IRQ_HANDLER(self->inst_num);
+//     irq_set_exclusive_handler(self->irq->inst_num, self->irq->handler);
+//     irq_set_priority(self->irq->inst_num, self->irq->priority);
+//     irq_set_enabled(self->irq->inst_num, true);
 
-    //     // Enable SPI0_IRQ
-    // pio_set_irqn_source_enabled(SPI0_IRQ, true);
+//     //     // Enable SPI0_IRQ
+//     // pio_set_irqn_source_enabled(SPI0_IRQ, true);
 
-    // // Configure SPI0_IRQ to trigger on data reception
-    // pio_set_irq_handler(SPI0_IRQ, my_spi0_irq_handler);
+//     // // Configure SPI0_IRQ to trigger on data reception
+//     // pio_set_irq_handler(SPI0_IRQ, my_spi0_irq_handler);
 
-    return CODE_SUCCESS;
-}
+//     return CODE_SUCCESS;
+// }
 
 #endif
 

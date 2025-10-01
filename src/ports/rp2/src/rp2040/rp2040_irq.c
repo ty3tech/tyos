@@ -11,7 +11,7 @@
 
 #include "hardware/structs/nvic.h"
 #include "hardware/regs/intctrl.h"
-
+#include "hardware/regs/m0plus.h"
 
 
 
@@ -86,6 +86,14 @@ inst_num_t rp2_irq_type_to_num(irq_type_t irq_type, inst_num_t sub_inst_num) {
     } else {
         return (inst_num_t)INST_NUM_INVALID;
     }
+}
+
+irq_mask_tr hal_irq_get_pending_mask() {
+    return *((io_rw_32 *) (PPB_BASE + M0PLUS_NVIC_ISPR_OFFSET));
+}
+
+irq_mask_tr hal_irq_get_enabled_mask() {
+    return nvic_hw->icer;
 }
 
 

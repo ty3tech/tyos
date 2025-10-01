@@ -142,6 +142,8 @@
 			"**/__pycache__": true,
 			"**/__bak": true
 		},
+		"t3.path": "${env:T3_DIR}",
+		"t3.tyosPath": "${env:TYOS_DIR}",
 		"idf.adapterTargetName": "esp32s3",
 		"idf.toolsPath": "${workspaceFolder}/src/ports/esp32/sdk_tools",
 		"idf.buildPath": "${workspaceFolder}/build",
@@ -406,7 +408,8 @@
 			"tm1637.h": "c",
 			"stdint.h": "c",
 			"ssd1306.h": "c",
-			"display_driver.h": "c"
+			"display_driver.h": "c",
+			"iterator": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

@@ -11,6 +11,8 @@
 
 #if OS_CAPS(CORE_EVENTS)
 
+
+
 typedef struct {
     bool is_enabled;
     bool auto_create_events;
@@ -47,6 +49,8 @@ typedef struct __queued_event {
 typed_queue_def(event, queued_event);
 typed_pool_def(event, queued_event);
 
+typedef code_t (*enqueue_event_handler_t)(event_args_t *eargs, event_handler_t dispose_callback);
+
 
 extern event_coordinator_t *event_coordinator;
 
@@ -56,7 +60,8 @@ event_t *event_init(event_t *self);
 code_t event_subscribe(event_t *event, event_handler_t callback, void *state);
 bool event_unsubscribe(event_t *event, event_handler_t callback);
 bool event_is_subscribed(event_t *event, event_handler_t callback);
-void event_emit(event_t *event, void *sender, void *args);
+code_t event_emit(event_t *event, void *sender, void *args);
+code_t event_emit_args(event_t *event, event_args_t *eargs);
 void event_dispose(event_t *event);
 
 
@@ -64,6 +69,7 @@ code_t event_manager_init(event_manager_t *self, event_manager_config_t *config)
 len_t event_manager_event_count(event_manager_t *self);
 len_t event_manager_subscriber_count(event_manager_t *self, void *event_id);
 event_t *event_manager_add_event(event_manager_t *self, void *id);
+event_t *event_manager_get_event(event_manager_t *self, void *event_id);
 code_t event_manager_subscribe(event_manager_t *self, void *id, event_handler_t callback, void *state);
 bool event_manager_unsubscribe(event_manager_t *self, void *id, event_handler_t callback);
 void event_manager_emit(event_manager_t *self, void *id, void *sender, void *args);

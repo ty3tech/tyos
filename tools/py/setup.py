@@ -18,7 +18,8 @@ setup(
         "python-dotenv",
         "CairoSVG",
         "fonttools",
-        "Pillow"
+        "Pillow",
+        "json-cfg"
     ],
     entry_points={
         "console_scripts": [
@@ -27,6 +28,7 @@ setup(
             "tyos_gen_fonts = tyos.gui.gen_fonts:tyos_gen_fonts",
             "tyos_gen_caps = tyos.caps:tyos_gen_caps",
             "tyos_gen_resx = tyos.resx:tyos_gen_resx",
+            "tyos_gen_config = tyos.config:tyos_gen_config",
             "rp2_pio_compile = tyos.rp2.pio:rp2_pio_compile",
             "pre_config = tyos.config:pre_config",
             "post_config = tyos.config:post_config",

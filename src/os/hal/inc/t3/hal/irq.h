@@ -87,9 +87,11 @@ typedef enum {
     IRQ_EVENT_TYPE_HIGH = 16,
     IRQ_EVENT_TYPE_EDGE_RISE = 32,
     IRQ_EVENT_TYPE_EDGE_FALL = 64,
-    IRQ_EVENT_TYPE_EDGE_CHANGE = IRQ_EVENT_TYPE_EDGE_RISE | IRQ_EVENT_TYPE_EDGE_FALL,
     IRQ_EVENT_TYPE_DMA_FINISHED = 128,
     IRQ_EVENT_TYPE_ERROR = 256,
+    // aggregate event types
+    IRQ_EVENT_TYPE_EDGE_CHANGE = IRQ_EVENT_TYPE_EDGE_RISE | IRQ_EVENT_TYPE_EDGE_FALL,
+    IRQ_EVENT_TYPE_GPIO = IRQ_EVENT_TYPE_TRIGGERED | IRQ_EVENT_TYPE_LOW | IRQ_EVENT_TYPE_HIGH | IRQ_EVENT_TYPE_EDGE_CHANGE,
 } irq_event_type_t;
 
 
@@ -97,16 +99,15 @@ typedef enum {
 #define irq_inst_num_tr inst_num_t
 #endif
 
+#ifndef irq_mask_tr
+typedef unsigned int irq_mask_t;
+#define irq_mask_tr irq_mask_t
+#endif
+
 #ifndef irq_handler_tr
 typedef void(*irq_handler_t)(void);
 #define irq_handler_tr irq_handler_t
 #endif
-
-// #ifndef irq_flags_tr
-// typedef unsigned short irq_flags_t;
-// #define irq_flags_tr irq_flags_t
-// #endif
-
 
 
 typedef struct __irq {
@@ -122,11 +123,19 @@ typedef struct __irq {
     impl_t impl;
 } irq_t;
 
+typedef struct {
+    irq_mask_tr active_irqs; // bitmask of active irqs
+    irq_t irqs[BOARD_IRQ_COUNT];
+    inst_num_t irq_cnt;
+} irq_ctrl_t;
+
 
 extern code_t hal_irq_init(irq_t *self);
 extern code_t hal_irq_enable(irq_t *self);
 extern code_t hal_irq_disable(irq_t *self);
 extern code_t hal_irq_set_priority(irq_t *irq, priority_t new_priority);
 extern inst_num_t hal_irq_get_type_inst(irq_type_t irq_type, inst_num_t sub_inst_num);
+extern irq_mask_tr hal_irq_get_pending_mask();
+extern irq_mask_tr hal_irq_get_enabled_mask();
 
 #endif

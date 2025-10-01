@@ -30,6 +30,7 @@ static ring_buffer_t __rbuf1;
 (n == 1 ? 6 : -1))
 
 
+// TODO: I2C IRQ handing
 
 static code_t __i2c_stream_write(stream_t *stream, void *pdata, len_t size) {
     i2c_dev_t *dev = stream->impl;

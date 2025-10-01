@@ -34,7 +34,7 @@ def parse_board_code(board: str, port: str) -> BoardCode | None:
     if result and result.return_value and isinstance(result.return_value, BoardCode):
         return result.return_value
     else:
-        error(f"parse_board_code did not return a BoardCode object: {result}")
+        warn(f"parse_board_code did not return a BoardCode object: {result}")
         return None
     
 

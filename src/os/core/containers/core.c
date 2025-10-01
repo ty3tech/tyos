@@ -190,6 +190,8 @@ void container_item_reset(container_item_t *item) {
 }
 
 static code_t __container_item_init(container_item_t *item, void *container, void *value) {
+    validatecs(item != NULL, CODE_NULL_REF, "__container_item_init: item cannot be NULL");
+    validatecs(container != NULL, CODE_NULL_REF, "__container_item_init: container cannot be NULL");
     container_item_reset(item);
     item->container = container;
     item->value = value;
@@ -389,10 +391,12 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
 
             for (container_size_tr i = prev_capacity; i < new_capacity; i++) {
                 container_item_t *item = container_get_item(self, i);
-                __container_item_init(item, self, NULL);
-                // use the custom item init function if provided
-                if (self->container_item_init != NULL) {
-                    self->container_item_init(self, item, NULL);
+                if_validate (item != NULL) {
+                    __container_item_init(item, self, NULL);
+                    // use the custom item init function if provided
+                    if (self->container_item_init != NULL) {
+                        self->container_item_init(self, item, NULL);
+                    }
                 }
             }
             if (has_flags(self->flags, CONTAINER_FLAG_PREALLOC)) {

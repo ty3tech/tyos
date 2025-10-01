@@ -294,7 +294,7 @@ float ina219_get_bus_voltage(ina219_t *self, si_factor_t volt_factor) {
 
     if (cnvr && !ovf) {
         float mv = (vbus >> 3) * INA219_VBUS_LSB;
-        return convertf_si(mv, SI_FACTOR_MILLI, volt_factor);
+        return si_convertf(mv, SI_FACTOR_MILLI, volt_factor);
     } else {
         return NAN;
     }
@@ -304,7 +304,7 @@ float ina219_get_shunt_voltage(ina219_t *self, si_factor_t volt_factor) {
     uint16_t vshunt;
     ina219_read_reg(self, INA219_REG_VSHUNT, &vshunt);
     // vshunt / 100 == mV
-    return convertf_si((float)vshunt / 100, SI_FACTOR_DECI, volt_factor);
+    return si_convertf((float)vshunt / 100, SI_FACTOR_DECI, volt_factor);
 }
 
 float ina219_get_load_voltage(ina219_t *self, si_factor_t volt_factor) {
@@ -315,7 +315,7 @@ float ina219_get_load_voltage(ina219_t *self, si_factor_t volt_factor) {
 float ina219_get_current(ina219_t *self, si_factor_t afactor) {
     uint16_t cur;
     ina219_read_reg(self, INA219_REG_CURRENT, &cur);
-    return convertf_si(cur / self->current_div_ma, SI_FACTOR_MILLI, afactor);
+    return si_convertf(cur / self->current_div_ma, SI_FACTOR_MILLI, afactor);
 }
 
 // The value expected in the Power register (03h) can be calculated by multiplying the Current register value by the
@@ -325,7 +325,7 @@ float ina219_get_current(ina219_t *self, si_factor_t afactor) {
 float ina219_get_power(ina219_t *self, si_factor_t watt_factor) {
     uint16_t pwr;
     ina219_read_reg(self, INA219_REG_POWER, &pwr);
-    return convertf_si(pwr * self->power_mult_mw, SI_FACTOR_MILLI, watt_factor);
+    return si_convertf(pwr * self->power_mult_mw, SI_FACTOR_MILLI, watt_factor);
 }
 
 #endif

@@ -132,6 +132,7 @@ typedef struct __gpio_ctrl {
     struct __io_pin *pins;
     hw_claims_t claims;
     impl_t parent;
+    float vref;
     struct __board *board;
 } gpio_ctrl_t;
 

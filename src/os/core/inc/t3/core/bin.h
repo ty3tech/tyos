@@ -34,7 +34,7 @@ typedef struct {
     databounds_t bounds;
     // the number of bytes to skip before applying the selection
     // can be used to preserve fixed data at the start of the buffer or other purposes
-    size_t offset;
+    len_t offset;
 } data_selection_t;
 
 typedef struct __ibin {
@@ -176,7 +176,7 @@ extern code_t ibuf_grow(ibuf_t *self, len_t add_len);
 extern code_t ibuf_shrink(ibuf_t *self, len_t sub_len);
 len_t ibuf_copy(ibuf_t *dest, ibuf_t *src, len_t start, len_t end);
 len_t ibuf_fill(byte_t *buf, len_t buf_size, len_t start, void *pattern, len_t pattern_size, len_t total_size_to_fill);
-code_t ibuf_select(ibuf_t *buf, data_selection_t *selection, len_t row_width, uint8_t ibuf_per_unit, databounds_t bounds);
+code_t ibuf_select(ibuf_t *buf, data_selection_t *selection, len_t row_width, uint8_t ibuf_per_unit, len_t offset, databounds_t bounds);
 void ibuf_dispose(void *impl);
 
 extern bytes_t *bytes_alloc(len_t len);
@@ -188,7 +188,7 @@ extern code_t bytes_grow(bytes_t *self, len_t add_len);
 extern code_t bytes_shrink(bytes_t *self, len_t sub_len);
 len_t bytes_copy(bytes_t *dest, bytes_t *src, len_t start, len_t end);
 len_t bytes_fill(byte_t *buf, len_t buf_size, len_t start, byte_t *pattern, len_t pattern_size, len_t total_size_to_fill);
-code_t bytes_select(bytes_t *bytes, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds);
+code_t bytes_select(bytes_t *bytes, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, len_t offset, databounds_t bounds);
 void bytes_dispose(void *impl);
 
 extern blob_t *blob_alloc(len_t len);
@@ -200,7 +200,7 @@ extern code_t blob_grow(blob_t *self, len_t add_len);
 extern code_t blob_shrink(blob_t *self, len_t sub_len);
 len_t blob_copy(blob_t *dest, blob_t *src, len_t start, len_t end);
 len_t blob_fill(char *buf, len_t buf_size, len_t start, char *pattern, len_t pattern_size, len_t total_size_to_fill);
-code_t blob_select(blob_t *blob, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds);
+code_t blob_select(blob_t *blob, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, len_t offset, databounds_t bounds);
 void blob_dispose(void *impl);
 
 void data_selection_reset(data_selection_t *selection);
@@ -214,7 +214,7 @@ bin_reader_t *bin_reader_from(bin_writer_t *writer);
 void bin_reader_init(bin_reader_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior);
 void bin_reader_reset(bin_reader_t *self, len_t len);
 code_t bin_reader_change_buffer(bin_reader_t *self, ibuf_t *data, len_t len, bool reset);
-code_t bin_reader_select(bin_reader_t *self, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds);
+code_t bin_reader_select(bin_reader_t *self, len_t row_width, uint8_t bytes_per_unit, len_t offset, databounds_t bounds);
 void bin_reader_deselect(bin_reader_t *self);
 len_t bin_read_selection(bin_reader_t *self, len_t offset, len_t size, void *dest);
 len_t bin_read(bin_reader_t *self, len_t size, ibuf_t *dest);
@@ -233,7 +233,7 @@ void bin_writer_reset(bin_writer_t *self, len_t len);
 code_t bin_writer_change_buffer(bin_writer_t *self, ibuf_t *data, len_t len, bool reset);
 code_t bin_write(bin_writer_t *self, void *pvalue, len_t size);
 code_t bin_write_byte(bin_writer_t *self, void *value);
-code_t bin_writer_select(bin_writer_t *writer, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds);
+code_t bin_writer_select(bin_writer_t *writer, len_t row_width, uint8_t bytes_per_unit, len_t offset, databounds_t bounds);
 void bin_writer_deselect(bin_writer_t *writer);
 void bin_writer_dispose(void *impl);
 code_t bin_fill(bin_writer_t *self, void *pattern, len_t pattern_size, len_t total_size_to_fill);

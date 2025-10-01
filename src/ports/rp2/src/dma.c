@@ -505,13 +505,17 @@ static void __dma_transfer_finished(dma_channel_t *dma) {
 }
 
 volatile static void __dma_irq_handler(uint8_t irqn) {
+    irq_t *irq = NULL;
+
     for (int ch = 0; ch < sys.board->dma.channel_count; ch++) {
         if (dma_irqn_get_channel_status(irqn, ch)) {
             dma_irqn_acknowledge_channel(irqn, ch);
 
             dma_channel_t *dma = &sys.board->dma.channels[ch];
+            irq = dma->irq;
+            irq_begin_active(irq);
             dma->status = DMA_CH_STATUS_IDLE;
-            
+
             __dma_transfer_finished(dma);
 
             // this is called in the base io/dma code i think the intent was
@@ -539,6 +543,9 @@ volatile static void __dma_irq_handler(uint8_t irqn) {
 
     // if we reach here we didn't find a channel resonsible for the irq event...
     error(CODE_NULL_REF, "unable to ack dma_irqn%u, no dma channel claimed status", irqn);
+    if (irq != NULL) {
+        irq_end_active(irq);
+    }
 }
 
 volatile static void __dma_irq0_handler() {

@@ -1,0 +1,149 @@
+# Configuration file for t3 build system
+# Options are grouped by type, and each option has a type-specific prefix
+---
+cfg:
+    core:
+        log:
+            desc: settings for t3 logging subsystem, which can be omitted if port implements its own logging
+            ADD_NEWLINE:
+                type: bool
+                default: false
+                desc: whether or not the port adds a newline to the end of log messages
+            DEF_LOG_SEVERITY:
+                type: enum.log_severity_t
+                default: LOG_SEVERITY_DEBUG
+                desc: the default log severity level. any log messages with a severity lower than this will not be logged
+        INT16_FORMAT:
+            type: str
+            default: hi
+            desc: string format specifier for type int16_t
+        UINT16_FORMAT:
+            type: str
+            default: hu
+            desc: string format specifier for type uint16_t
+        INT32_FORMAT:
+            type: str
+            default: i
+            desc: string format specifier for type int32_t
+        UINT32_FORMAT:
+            type: str
+            default: u
+            desc: string format specifier for type uint32_t
+        INT64_FORMAT:
+            type: str
+            default: li
+            desc: string format specifier for type int64_t
+        UINT64_FORMAT:
+            type: str
+            default: lu
+            desc: string format specifier for type uint64_t
+        IMPL_HASHTABLE_KEY_STRATEGY:
+            type: def
+            default: HASHTABLE_KEY_STRATEGY_CHAINING
+            desc: the key collision strategy used by the hashtable implementation
+    gui:
+        ENGINE_MODE:
+            type: enum.gui_mode_t
+            default: GUI_MODE_IMMEDIATE
+            desc: the default GUI mode. modes are mutually exclusive and only one mode may be selected as they use similar resources and constructs that can conflict
+        COLOR_MAX_BITDEPTH:
+            type: int
+            default: 32
+            desc: maximum bitdepth for color values
+    hal:
+    io:
+        spi:
+            FALLBACK_DEFAULT_PINS:
+                type: bool
+                default: true
+                desc: whether or not to allow SPI to fallback to default pins if the requested pins cannot be used
+        uart:
+            DEFAULT_TX_PIN:
+                type: int
+                default: 0
+                desc: default UART0 TX pin, normally to use communicating with debugger
+            DEFAULT_RX_PIN:
+                type: int
+                default: 1
+                desc: default UART0 RX pin, normally to use communicating with debugger
+    ic:
+    port:
+        rp2:
+            PIO_ENABLED:
+                type: bool
+                default: false
+                desc: whether or not to enable the PIO module, which requires a compatible RP2 port
+        TICKS_TYPE:
+            type: def
+            default: unsigned long
+            desc: the base type used by the port for ticks
+        IMPL_SLEEP_MS:
+            type: bool
+            default: false
+            desc: does port implement sleep_ms?
+        IMPL_SLEEP_US:
+            type: bool
+            default: false
+            desc: does port implement sleep_us?
+        IMPL_PANIC:
+            type: bool
+            default: false
+            desc: does port implement panic?
+        IMPL_DATETIME:
+            type: bool
+            default: false
+            desc: does port implement datetime_t struct?
+        IMPL_LOGGING:
+            type: bool
+            default: false
+            desc: whether or not the port implements it's own logging
+    sys:
+        DEBUG:
+            type: bool
+            default: true
+            desc: whether or not to include debug code, such as error checks and debug logs
+        ENTRY_POINT_NAME:
+            type: def
+            default: main
+            desc: name of the entry point function (i.e. main)
+        MEM_TOTAL:
+            type: int
+            default: "(1024 * 256)"
+        FLASH_TOTAL:
+            type: int
+            default: "(1024 * 256)"
+        UPDATE_INTERVAL_MS:
+            type: int
+            default: 0
+        SYSTICK_ENABLED:
+            type: bool
+            default: false
+        SYSTICK_HZ:
+            type: int
+            default: 1000
+            depends: SYSTICK_ENABLED
+            desc: frequency of the system tick interrupt, in hertz
+        SYSCOMM_ENABLED:
+            type: bool
+            default: false
+        SYSCOMM_REQUIRE_ACKS:
+            type: bool
+            default: false
+            depends: SYSCOMM_ENABLED
+        BYTE_ORDER:
+            type: enum.byte_order_t
+            default: BYTE_ORDER_LSB
+            desc: the native byte order of the system
+        BIT_ORDER:
+            type: enum.bit_order_t
+            default: BIT_ORDER_LSB
+            desc: the native bit order of the system
+        THREADING_ENABLED:
+            type: bool
+            default: false
+        PRINT_FRAME_ALLOCS:
+            type: bool
+            default: true
+            desc: whether or not to print frame allocations/frees in debug mode
+...
+

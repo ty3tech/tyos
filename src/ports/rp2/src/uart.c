@@ -548,6 +548,9 @@ static bool __uart_has_error(uart_hw_t *hw) {
 
 /**** IRQ FUNCTIONS ****/
 static void __uart_irq_handler(uart_t *self) {
+    if (self->irq != NULL) {
+        irq_begin_active(self->irq);
+    }
     uart_inst_t *inst = self->impl;
     uart_hw_t *hw = uart_get_hw(inst);
 
@@ -576,6 +579,10 @@ static void __uart_irq_handler(uart_t *self) {
         uart_error_mask_t err_mask = __uart_get_error_mask(hw);
         __uart_clear_error_mask(hw);
         event_manager_emit(&self->irq->events, &IRQ_EVENT_ERROR, self->irq, &err_mask);
+    }
+
+    if (self->irq != NULL) {
+        irq_end_active(self->irq);
     }
 }
 

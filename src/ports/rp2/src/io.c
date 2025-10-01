@@ -4,7 +4,6 @@
 #include "t3/core/log.h"
 
 
-
 #if OS_CAPS(IO_GPIO)
 
 static bool __io_dir_convert(io_dir_t io_dir) {
@@ -395,34 +394,56 @@ static irq_event_type_t __translate_event_mask(uint32_t event_mask) {
     return events;
 }
 
+static void __dispose_irq_args(event_args_t *eargs) {
+    if (eargs != NULL && eargs->args != NULL) {
+        FREE(eargs->args);
+    }
+}
+
 static void __gpio_irq_handler(uint gpio, uint32_t event_mask) {
-    gpio_acknowledge_irq(gpio, event_mask);
+    // acknowledgement happens automatically in the pico SDK for GPIO IRQ's
+    // gpio_acknowledge_irq(gpio, event_mask);
 
     irq_t *irq = board_get_irq_type(sys.board, IRQ_TYPE_GPIO, gpio);
+    if (irq == NULL) {
+        error(CODE_NULL_REF, "no IRQ registered for GPIO %i", gpio);
+        return;
+    }
+    irq_begin_active(irq);
     io_pin_t *pin = board_get_pin(sys.board, gpio, PIN_NUM_SCHEME_GPIO);
     irq_event_type_t irq_events = __translate_event_mask(event_mask);
-    gpio_irq_event_args_t args = { .pin = pin, .event_mask = irq_events };
+    gpio_irq_event_args_t *args = MALLOC(sizeof(gpio_irq_event_args_t));
+    if (args == NULL) {
+        error(CODE_ALLOC_FAIL, "failed to allocate gpio_irq_event_args_t");
+        return;
+    }
+    args->pin = pin;
+    args->event_mask = irq_events;
 
+    // TODO: need a way to stop cascading event like this? or just let them all run
+    // and the user needs to be aware and account for it
     if (irq->handler != NULL) {
+        // call any explicitly set handler first
         irq->handler();
     }
 
-    event_manager_emit(&irq->events, &IRQ_EVENT_TRIGGERED, irq, &args);
-    event_manager_emit(&irq->events, &IRQ_EVENT_GPIO, irq, &args);
+    irq_try_raise_event(irq, &IRQ_EVENT_TRIGGERED, args, __dispose_irq_args);
+    irq_try_raise_event(irq, &IRQ_EVENT_GPIO, args, __dispose_irq_args);
 
     if (has_flags(event_mask, GPIO_IRQ_EDGE_RISE)) {
-        event_manager_emit(&irq->events, &IRQ_EVENT_EDGE_RISE, irq, pin);
-        event_manager_emit(&irq->events, &IRQ_EVENT_EDGE_CHANGE, irq, pin);
+        irq_try_raise_event(irq, &IRQ_EVENT_EDGE_RISE, args, __dispose_irq_args);
+        irq_try_raise_event(irq, &IRQ_EVENT_EDGE_CHANGE, args, __dispose_irq_args);
     } else if (has_flags(event_mask, GPIO_IRQ_EDGE_FALL)) {
-        event_manager_emit(&irq->events, &IRQ_EVENT_EDGE_FALL, irq, pin);
-        event_manager_emit(&irq->events, &IRQ_EVENT_EDGE_CHANGE, irq, pin);
+        irq_try_raise_event(irq, &IRQ_EVENT_EDGE_FALL, args, __dispose_irq_args);
+        irq_try_raise_event(irq, &IRQ_EVENT_EDGE_CHANGE, args, __dispose_irq_args);
     }
 
     if (has_flags(event_mask, GPIO_IRQ_LEVEL_HIGH)) {
-        event_manager_emit(&irq->events, &IRQ_EVENT_HIGH, irq, pin);
+        irq_try_raise_event(irq, &IRQ_EVENT_HIGH, args, __dispose_irq_args);
     } else if (has_flags(event_mask, GPIO_IRQ_LEVEL_LOW)) {
-        event_manager_emit(&irq->events, &IRQ_EVENT_LOW, irq, pin);
+        irq_try_raise_event(irq, &IRQ_EVENT_LOW, args, __dispose_irq_args);
     }
+    irq_end_active(irq);
 }
 
 code_t rp2_gpio_irq_enable(pin_number_t pin_num, irq_event_type_t event_types, bool enabled) {

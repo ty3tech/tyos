@@ -100,51 +100,71 @@ len_t event_manager_subscriber_count(event_manager_t *self, void *event_id) {
     }
 }
 
-void event_emit(event_t *event, void *sender, void *args) {
-    if (event == NULL) {
-        error(CODE_NULL_REF, "event_emit called with NULL event");
-        return;
-    }
+code_t event_emit_args(event_t *event, event_args_t *eargs) {
+    validatec(event != NULL && eargs != NULL, CODE_NULL_REF);
+    validatec(eargs->sender != NULL, CODE_INVALID_PARAM);
+
+    code_t result = CODE_SUCCESS;
+    slen_t error_count = 0;
+    slen_t success_count = 0;
 
     if (event->subscriber_count < 1) {
-        return;
+        return CODE_NO_CHANGE;
     }
-    
-    void *result = NULL;
+
+    eargs->event = event;
+    eargs->return_code = CODE_SUCCESS;
+    eargs->result = NULL;
+    eargs->state = NULL;
+
+    for (int i = 0; i < event->subscriber_count; i++) {
+        if (event->subscriptions[i].callback != NULL) {
+            eargs->state = event->subscriptions[i].state;
+
+            event->subscriptions[i].callback(eargs);
+
+            if (eargs->result != NULL && event->on_emit_result != NULL) {
+                event->on_emit_result(eargs->result);
+            }
+
+            success_count++;
+        } else {
+            error_count++;
+            error(CODE_NULL_REF, "found NULL in event callbacks[%i]", i);
+        }
+
+        eargs->state = NULL;
+        eargs->result = NULL;
+        eargs->return_code = CODE_SUCCESS;
+    }
+
+    if (event->chain_event != NULL) {
+        result = event_emit(event->chain_event, eargs->sender, eargs->args);
+    }
+
+    if (event->chain_handler != NULL) {
+        event->chain_handler(eargs);
+    }
+
+    if (error_count > 0 && success_count > 0) {
+        return CODE_PARTIAL_SUCCESS;
+    } else if (error_count > 0) {
+        return CODE_ERROR;
+    } else if (success_count > 0) {
+        return CODE_SUCCESS;
+    } else {
+        return CODE_NO_CHANGE;
+    }
+}
+
+code_t event_emit(event_t *event, void *sender, void *args) {
     event_args_t eargs = {
         .event = event,
         .sender = sender,
         .args = args,
-        .state = NULL,
-        .return_code = CODE_SUCCESS,
-        .result = NULL
     };
 
-    for (int i = 0; i < event->subscriber_count; i++) {
-        if (event->subscriptions[i].callback != NULL) {
-            eargs.state = event->subscriptions[i].state;
-
-            event->subscriptions[i].callback(&eargs);
-
-            if (eargs.result != NULL && event->on_emit_result != NULL) {
-                event->on_emit_result(result);
-            }
-        } else {
-            error(CODE_NULL_REF, "found NULL in event callbacks[%i]", i);
-        }
-
-        eargs.state = NULL;
-        eargs.result = NULL;
-        eargs.return_code = CODE_SUCCESS;
-    }
-
-    if (event->chain_event != NULL) {
-        event_emit(event->chain_event, sender, args);
-    }
-
-    if (event->chain_handler != NULL) {
-        event->chain_handler(&eargs);
-    }
+    return event_emit_args(event, &eargs);
 }
 
 void event_dispose(event_t *self) {
@@ -276,6 +296,14 @@ code_t event_manager_remove_event(event_manager_t *self, void *event_id) {
     }
 }
 
+event_t *event_manager_get_event(event_manager_t *self, void *event_id) {
+    if (!__event_manager_is_initialized(self)) {
+        error(CODE_NULL_REF, "event_manager uninitialized");
+        return NULL;
+    }
+    return hashtable_get(&self->events, event_id);
+}
+
 code_t event_manager_subscribe(event_manager_t *self, void *event_id, event_handler_t callback, void *state) {
     event_t *event = NULL;
     if (!hashtable_try_get(&self->events, event_id, (void**)&event)) {
@@ -314,7 +342,7 @@ bool event_manager_is_subscribed(event_manager_t *self, void *event_id, event_ha
 }
 
 void event_manager_emit(event_manager_t *self, void *event_id, void *sender, void *args) {
-    if (!self->is_enabled) {
+    if (!self->is_enabled || self->events.length < 1) {
         return;
     } else if (!event_manager_is_supported(self, event_id)) {
         error(CODE_INVALID_STATE, "event_manager_emit event id %p not supported", event_id);

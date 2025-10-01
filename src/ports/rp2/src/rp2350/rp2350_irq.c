@@ -163,6 +163,28 @@ inst_num_t rp2_irq_type_to_num(irq_type_t irq_type, inst_num_t sub_inst_num) {
     }
 }
 
+irq_mask_tr hal_irq_get_pending_mask() {
+    return *nvic_hw->ispr;
+}
+
+irq_mask_tr hal_irq_get_enabled_mask() {
+    return nvic_hw->icer;
+    
+#if defined(__riscv)
+    error(CODE_UNIMPLEMENTED, "hal_irq_get_enabled_mask not implemented for RISC-V on rp2350");
+    // if (enabled) {
+    //     hazard3_irqarray_clear(RVCSR_MEIFA_OFFSET, 2 * n, mask & 0xffffu);
+    //     hazard3_irqarray_clear(RVCSR_MEIFA_OFFSET, 2 * n + 1, mask >> 16);
+    //     hazard3_irqarray_set(RVCSR_MEIEA_OFFSET, 2 * n, mask & 0xffffu);
+    //     hazard3_irqarray_set(RVCSR_MEIEA_OFFSET, 2 * n + 1, mask >> 16);
+    // } else {
+    //     hazard3_irqarray_clear(RVCSR_MEIEA_OFFSET, 2 * n, mask & 0xffffu);
+    //     hazard3_irqarray_clear(RVCSR_MEIEA_OFFSET, 2 * n + 1, mask >> 16);
+    // }
+#else
+    return nvic_hw->icer;
+#endif
+}
 
 
 #endif
