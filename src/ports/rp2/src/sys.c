@@ -5,7 +5,7 @@
 #include "t3/rp2/adc.h"
 #include "t3/rp2/net.h"
 #include "t3/rp2/cpu.h"
-#include "t3/hal/proc.h"
+#include "t3/hal/cpu.h"
 #include "pico/runtime.h"
 #include "hardware/watchdog.h"
 #include "hardware/exception.h"

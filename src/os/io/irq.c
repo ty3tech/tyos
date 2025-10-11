@@ -2,6 +2,7 @@
 #include "t3/io/irq.h"
 #include "t3/hal/irq.h"
 #include "t3/hal/board.h"
+#include "t3/io/cpu.h"
 
 
 #if OS_CAPS(IO_IRQ)
@@ -276,6 +277,9 @@ code_t irq_ctrl_set_irq_active(irq_ctrl_t *self, irq_inst_num_tr irq_num, bool a
     }
 
     set_flags(self->active_irqs, irq_num, active);
+
+    set_flags(CPU_CORE_CURRENT->active_irqs, irq_num, active);
+
     return CODE_SUCCESS;
 }
 
@@ -288,6 +292,11 @@ bool irq_ctrl_is_irq_active(irq_ctrl_t *self, irq_inst_num_tr irq_num) {
 bool irq_ctrl_is_any_irq_active(irq_ctrl_t *self) {
     validatec(self != NULL, CODE_NULL_REF);
     return self->active_irqs != 0;
+}
+
+irq_mask_tr irq_ctrl_get_active_mask(irq_ctrl_t *self) {
+    validatec(self != NULL, CODE_NULL_REF);
+    return self->active_irqs;
 }
 
 irq_mask_tr irq_ctrl_get_user_mask(irq_ctrl_t *self) {

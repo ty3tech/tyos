@@ -235,15 +235,15 @@ datatype_t bitdepth_to_datatype(bitdepth_t bd) {
 color_t color_bitdepth_convert_from(color_t *self, bitdepth_t from_bitdepth, bitdepth_t target_bitdepth) {
     if (from_bitdepth == target_bitdepth) {
         return *self;
-    } else if (target_bitdepth > CFG_MOD_COLOR_MAX_BITDEPTH) {
-        target_bitdepth = CFG_MOD_COLOR_MAX_BITDEPTH;
+    } else if (target_bitdepth > CFG_GUI_COLOR_MAX_BITDEPTH) {
+        target_bitdepth = CFG_GUI_COLOR_MAX_BITDEPTH;
     }
 
     float diff = (float)target_bitdepth / from_bitdepth;
     float result = ((float)*self * diff);
 
     uint32_t max_value = MAX_BIT_VALUE(target_bitdepth);
-    // uint32_t max_value = (uint32_t)((uint64_t)((1 << (uint64_t)CFG_MOD_COLOR_MAX_BITDEPTH) - 1));
+    // uint32_t max_value = (uint32_t)((uint64_t)((1 << (uint64_t)CFG_GUI_COLOR_MAX_BITDEPTH) - 1));
     if (result > max_value) {
         return (color_t)max_value;
     }
@@ -259,18 +259,18 @@ color_t color_bitdepth_convert_from(color_t *self, bitdepth_t from_bitdepth, bit
     return (color_t)result;
 
     // if (target_bitdepth < from_bitdepth) {
-    //     float diff = (float)target_bitdepth / CFG_MOD_COLOR_MAX_BITDEPTH;
+    //     float diff = (float)target_bitdepth / CFG_GUI_COLOR_MAX_BITDEPTH;
     //     color_t result = (color_t)((float)*self * diff);
     //     return result;
     // } else if (target_bitdepth > from_bitdepth) {
-    //     float diff = (float)target_bitdepth / CFG_MOD_COLOR_MAX_BITDEPTH;
+    //     float diff = (float)target_bitdepth / CFG_GUI_COLOR_MAX_BITDEPTH;
     // } else {
     //     return *self;
     // }
 }
 
 color_t color_bitdepth_convert(color_t *self, bitdepth_t target_bitdepth) {
-    return color_bitdepth_convert_from(self, CFG_MOD_COLOR_MAX_BITDEPTH, target_bitdepth);
+    return color_bitdepth_convert_from(self, CFG_GUI_COLOR_MAX_BITDEPTH, target_bitdepth);
 }
 
 code_t color_convert(color_t *src_color, color_mode_t src_color_mode,
@@ -302,7 +302,7 @@ bool color_equals(color_t c1, color_t c2) {
 }
 
 bool color_is_visible(color_t c1) {
-    if (CFG_MOD_COLOR_MAX_BITDEPTH > 24) {
+    if (CFG_GUI_COLOR_MAX_BITDEPTH > 24) {
         
     } else {
         return true;
@@ -315,7 +315,7 @@ void color_set_mono_threshold(color_t threshold) {
 
 #if OS_CAPS(CORE_NULLABLE)
 void nullable_color_set(nullable_color_t *nullable, color_t value) {
-    nullable_set(nullable, bitdepth_to_datatype(CFG_MOD_COLOR_MAX_BITDEPTH), value);
+    nullable_set(nullable, bitdepth_to_datatype(CFG_GUI_COLOR_MAX_BITDEPTH), value);
 }
 #endif
 

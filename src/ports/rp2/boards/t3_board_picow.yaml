@@ -1,0 +1,14 @@
+t3:
+    inherits: src/ports/rp2/boards/t3_board_pico.yaml
+    specs:
+        PICO: 0
+        PICO_W: 1
+    caps:
+        hw:
+            - HW_WIFI
+            - HW_BLE
+            - HW_RTC
+    defs:
+        IP_ADDR_T
+...
+

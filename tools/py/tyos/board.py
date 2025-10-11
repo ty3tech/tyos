@@ -1,15 +1,26 @@
 from tyos.__init__ import *
 from tyos.cmd import run_cmd
 from tyos.cmd import GtrpalCommand
+from click.testing import Result
 
 
 
 
 class BoardCode(dict):
-    def __init__(self, board_code: str):
+    def __init__(self, board_code: str, tokens: list[str] = None, token_sep: str = "_"):
         super().__init__()
+        
         self.board_code = board_code
-        self.tokens = board_code.split("_")
+        
+        if is_null_or_empty(board_code):
+            raise Exception("board_code is required")
+        
+        if tokens is not None and len(tokens) > 0:
+            self.tokens = tokens
+        elif not is_null_or_empty(token_sep):
+            self.tokens = board_code.split(token_sep)
+        else:
+            self.tokens = [board_code]
         self.__names = []
         
     def add_name_sequence(self, indices: list[int | str]) -> bool:
@@ -29,10 +40,17 @@ class BoardCode(dict):
     def has_name(self) -> bool:
         return len(self.__names) > 0
 
+
 def parse_board_code(board: str, port: str) -> BoardCode | None:
-    result = run_cmd("parse_board_code", port=port, ord_args=[board], required=False)
-    if result and result.return_value and isinstance(result.return_value, BoardCode):
-        return result.return_value
+    result = run_cmd("parse_board_code", port=port, named_args=[("--board", board)], required=False)
+    if result is not None:
+        if isinstance(result, Result):
+            return result.return_value
+        elif isinstance(result, BoardCode):
+            return result
+        else:
+            warn(f"parse_board_code returned unexpected type: {type(result)}")
+            return result
     else:
         warn(f"parse_board_code did not return a BoardCode object: {result}")
         return None

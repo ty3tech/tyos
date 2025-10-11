@@ -152,7 +152,7 @@ class CapRef:
         self.is_opt = is_opt
     
     def __str__(self):
-        return f"{self.symbol} at {self.file.relative}::{self.line_num}"
+        return "\n".join(map(lambda f: f"{self.symbol} at {f.file.relative}::{f.start_line_num}", self.files)) + f"\n{self.symbol} at {self.file.relative}::{self.line_num}"
 
 def flatten_refs(refs: list[CapRef]) -> list[str]:
     results = []
@@ -161,14 +161,19 @@ def flatten_refs(refs: list[CapRef]) -> list[str]:
             for line in file_ref.lines:
                 results.append(f"{ref.symbol} at {file_ref.file.relative}::{line}")
 
+class T3CapsType(Enum):
+    HW = "HW"
+    HAL = "HAL"
+    OS = "OS"
+
 
 class Cap:
-    def __init__(self, name, type, parent=None):
+    def __init__(self, name, cap_type: T3CapsType, parent=None):
         self.name = name
-        self.type = type
+        self.type = cap_type
         self.reqs: list[Cap] | None = None
         self.parent = parent
-        self.symbol = f"CAPS_{type.upper()}_" + (f"{parent.upper()}_" if parent else "") + name #name.upper()
+        self.symbol = f"CAPS_{cap_type.value}_" + (f"{parent.upper()}_" if parent else "") + name #name.upper()
         self.refs: list[CapRef] = []
         self.opts: list[CapRef] = []
         self.deps: list[CapRef] = []
@@ -176,7 +181,7 @@ class Cap:
     
     @property
     def full_name(self):
-        return f"{self.type}_{(self.parent + '_' if self.parent else '')}{self.name}"
+        return f"{self.type.value}_{(self.parent + '_' if self.parent else '')}{self.name}"
         
     @property
     def reqs_list(self):
@@ -258,23 +263,274 @@ class Cap:
     
     def __repr__(self):
         return "%s(%r)" % (self.__class__, self.__dict__)
+    
+    def __hash__(self):
+        return hash(self.symbol)
 
 class Caps:
-    HW = "HW"
-    HAL = "HAL"
-    OS = "OS"
+    HW = T3CapsType.HW
+    HAL = T3CapsType.HAL
+    OS = T3CapsType.OS
+    CAPS_IN: "Caps" = None
 
     @staticmethod
-    async def load():
+    async def load_caps_refs_async():
         caps = load_caps_in()
         await find_caps_refs_async(caps)
         return caps
     
-    def __init__(self, hw: list[Cap], hal: list[Cap], os: list[Cap]):
-        self.hw = hw
-        self.hal = hal
-        self.os = os
-        self.all = hw + hal + os
+    @staticmethod
+    def load_caps_in() -> "Caps":
+        if Caps.CAPS_IN is None:
+            Caps.CAPS_IN = load_caps_in()
+        return Caps.CAPS_IN
+    
+    @staticmethod
+    def load_caps_list(caps_list: list) -> "Caps":
+        hw_caps, hal_caps, os_caps = [], [], []
+
+        for cap in caps_list:
+            if isinstance(cap, Cap):
+                if cap.type == Caps.HW:
+                    hw_caps.append(cap)
+                elif cap.type == Caps.HAL:
+                    hal_caps.append(cap)
+                elif cap.type == Caps.OS:
+                    os_caps.append(cap)
+                else:
+                    error(f"load_caps_dict: invalid cap type: {cap.type}")
+            elif isinstance(cap, str):
+                error(f"load_caps_dict: cap '{cap}' is a string, must be a Cap object")
+
+        return Caps(hw_caps, hal_caps, os_caps)
+    
+    @staticmethod
+    def load_caps_dict(caps_dict: dict) -> "Caps":
+        if "hw" in caps_dict or "hal" in caps_dict or "os" in caps_dict:
+            # dict contains caps groups
+            hw_caps, hal_caps, os_caps = [], [], []
+            
+            if "hw" in caps_dict:
+                for cap in caps_dict["hw"]:
+                    hw_caps.append(Cap(cap, Caps.HW))
+
+            if "hal" in caps_dict:
+                for cap in caps_dict["hal"]:
+                    hal_caps.append(Cap(cap, Caps.HAL))
+
+            def __load_caps_subgroup(grp_name, caps_grp):
+                for cap_name in caps_grp:
+                    cap: Cap = None
+                    if isinstance(cap_name, str):
+                        if is_lower(cap_name):
+                            # assume this is another sub-group?
+                            __load_caps_subgroup(cap_name, caps_grp[cap_name])
+                        else:
+                            cap = Cap(cap_name, Caps.OS, parent=grp_name.upper())
+                            os_caps.append(cap)
+                    else:
+                        for sub in cap_name:
+                            cap = Cap(sub, Caps.OS, parent=grp_name.upper())
+                            
+                            for req in cap_name[sub]:
+                                cap.add_req(req)
+                                
+                            os_caps.append(cap)
+            
+            if "os" in caps_dict:
+                for grp_name in caps_dict["os"]:
+                    __load_caps_subgroup(grp_name, caps_dict["os"][grp_name])
+
+            return Caps(hw_caps, hal_caps, os_caps)
+        else:
+            return Caps.load_caps_list(caps_dict.values())
+        
+
+    @staticmethod
+    def group_caps_dict(caps: list[Cap]) -> dict[str, list[Cap]]:
+        groups = {}
+        for cap in caps:
+            if not cap.type in groups:
+                groups[cap.type] = []
+            groups[cap.type].append(cap)
+        return groups
+    
+    @staticmethod
+    def group_caps(caps: list[Cap]) -> tuple[list[Cap], list[Cap], list[Cap]]:
+        """returns the provided caps grouped into hw, hal, os lists"""        
+        hw, hal, os = [], [], []
+        for cap in caps:
+            if cap.type == Caps.HW:
+                hw.append(cap)
+            elif cap.type == Caps.HAL:
+                hal.append(cap)
+            elif cap.type == Caps.OS:
+                os.append(cap)
+        return hw, hal, os
+
+    @staticmethod
+    def merge_caps(*caps_list: "Caps") -> "Caps":
+        caps_out = Caps()
+            
+        for caps in caps_list:
+            caps_out.merge_in(caps)
+
+        return caps_out
+
+    def __init__(self, hw_caps: list[Cap] = None, hal_caps: list[Cap] = None, os_caps: list[Cap] = None):
+        self.hw = hw_caps if hw_caps is not None else []
+        self.hal = hal_caps if hal_caps is not None else []
+        self.os = os_caps if os_caps is not None else []
+        self.all = self.hw + self.hal + self.os
+
+    @property
+    def has_any(self) -> bool:
+        return len(self.all) > 0
+    
+    def create_implicit_caps(self):
+        for hwCap in self.hw:
+            # implicitely create any missing hal caps
+            halCap = first(self.hal, lambda halCap: halCap.name == hwCap.name)
+            
+            if not halCap:
+                halCap = Cap(hwCap.name, Caps.HAL)
+                halCap.add_req(hwCap)
+                self.hal.append(halCap)
+                self.all.append(halCap)
+            else:
+                halCap.add_req(hwCap)
+
+    def find_cap(self, full_name: str, caps_type: T3CapsType = None) -> Cap | None:
+        return first(self.all, lambda cap: cap.full_name == full_name and (caps_type is None or cap.type == caps_type))
+
+    def find_caps(self, full_names: list[str], caps_type: T3CapsType = None) -> list[Cap]:
+        found = []
+        for name in full_names:
+            if caps_type is not None:
+                name = f"{caps_type.value}_" + name
+            cap = self.find_cap(name)
+            if cap:
+                found.append(cap)
+            else:
+                error(f"cap '{name}' not found")
+        return found
+
+    def has_cap(self, full_name: str, caps_type: T3CapsType = None) -> bool:
+        return self.find_cap(full_name, caps_type) is not None
+    
+    def has_caps(self, full_names: list[str], caps_type: T3CapsType = None) -> bool:
+        for name in full_names:
+            if caps_type is not None:
+                name = f"{caps_type.value}_" + name
+            if not self.has_cap(name):
+                return False
+        return True
+    
+    def append_cap(self, cap: Cap):
+        added = False
+        if cap.type == Caps.HW:
+            if cap not in self.hw:
+                self.hw.append(cap)
+                added = True
+        elif cap.type == Caps.HAL:
+            if cap not in self.hal:
+                self.hal.append(cap)
+                added = True
+        elif cap.type == Caps.OS:
+            if cap not in self.os:
+                self.os.append(cap)
+                added = True
+        else:
+            error(f"invalid cap type: {cap.type}")
+            return
+        if cap not in self.all:
+            self.all.append(cap)
+            added = True
+        return added
+
+    def append_caps(self, caps: list[Cap]):
+        count = 0
+        for cap in caps:
+            count += 1 if self.append_cap(cap) else 0
+        return count
+
+    def merge_in(self, caps_in: "Caps") -> "Caps":
+        hw_caps, hal_caps, os_caps = set(self.hw), set(self.hal), set(self.os)
+        hw_caps.update(caps_in.hw)
+        hal_caps.update(caps_in.hal)
+        os_caps.update(caps_in.os)
+        self.hw = list(hw_caps)
+        self.hal = list(hal_caps)
+        self.os = list(os_caps)
+        self.all = self.hw + self.hal + self.os
+        return self
+
+    def cross_ref_caps(self, other: "Caps", require_os_caps: bool=False) -> tuple[dict[str, Cap], dict[str, Cap]]:
+        shared = {}
+        missing = {}
+        
+        for cap in self.all:
+            if cap.type == Caps.OS and not require_os_caps:
+                # only cross ref os caps if required, otherwise assume they are always available
+                shared[cap.full_name] = cap
+                continue
+            
+            other_cap = other.find_cap(cap.full_name)
+            if other_cap:
+                shared[cap.full_name] = cap
+            else:
+                missing[cap.full_name] = cap
+        return shared, missing
+    
+    def cross_ref_reqs(self, reqs: "Caps"):
+        met = {}
+        unmet = {}
+        
+        for req in reqs.all:
+            if req.type == Caps.OS:
+                met[req.full_name] = req
+            else:
+                cap = self.find_cap(req.full_name)
+                if cap:
+                    met[req.full_name] = cap
+                else:
+                    unmet[req.full_name] = req
+        return met, unmet
+    
+    def __extract_reqs(self, cap: Cap, reqs: set[Cap]):
+        reqs.add(cap)
+        
+        if cap.reqs is not None and len(cap.reqs) > 0:
+            for req in cap.reqs:
+                if req not in reqs:
+                    reqs.add(req)
+                self.__extract_reqs(req, reqs)
+    
+    def flatten(self, update_original: bool=True) -> "Caps":
+        """flatten the caps and their requirements into a single list of unique caps"""
+        # hw_caps, hal_caps, os_caps = set(self.hw), set(self.hal), set(self.os)
+
+        all_caps = set()
+        
+        for cap in self.all:
+            self.__extract_reqs(cap, all_caps)
+
+        hw_caps = where(all_caps, lambda cap: cap.type == Caps.HW)
+        hal_caps = where(all_caps, lambda cap: cap.type == Caps.HAL)
+        os_caps = where(all_caps, lambda cap: cap.type == Caps.OS)
+
+        if update_original:
+            self.hw = hw_caps
+            self.hal = hal_caps
+            self.os = os_caps
+            self.all = self.hw + self.hal + self.os
+            return self
+        else:
+            return Caps(hw_caps, hal_caps, os_caps)
+
+    def clone(self):
+        return Caps(self.hw.copy(), self.hal.copy(), self.os.copy())
+    
 
 
 
@@ -606,7 +862,7 @@ yaml.add_representer(YmlSymbol, YmlSymbol.to_yaml)
 # yaml.add_representer(YmlCap, lambda dumper, data: dumper.represent_mapping('tag:yaml.org,2002:map', data.__dict__))
 
 async def gen_caps_out_yaml(caps: Caps | None=None):
-    caps = caps if caps else await Caps.load()
+    caps = caps if caps else await Caps.load_caps_refs_async()
     CAPS_OUT_YAML_FILE = TYOS_CONFIG_DIR["caps.out.yaml"]
     
     info(f"Generating {CAPS_OUT_YAML_FILE.relative}")
@@ -633,7 +889,7 @@ async def gen_caps_out_yaml(caps: Caps | None=None):
 
 
 async def gen_caps_out_cmake(caps=None):
-    caps = caps if caps else await Caps.load()
+    caps = caps if caps else await Caps.load_caps_refs_async()
     CAPS_OUT_CMAKE = TYOS_CMAKE_DIR["__generated/caps.out.cmake"]
     
     info(f"Generating {CAPS_OUT_CMAKE.relative}")
@@ -667,7 +923,7 @@ async def gen_caps_out_cmake(caps=None):
 
 
 async def gen_all():
-    caps = await Caps.load()
+    caps = await Caps.load_caps_refs_async()
     await gen_caps_out_yaml(caps)
     await gen_caps_out_cmake(caps)
     

@@ -1,0 +1,16 @@
+---
+t3:
+    version: 1
+    name: manifest
+    description: T3 project manifest file
+    author: Ty E. <
+    inherits: [] # other manifests to inherit from
+    cfg:
+    caps:
+    resx:
+    specs:
+    defs:
+
+
+
+...

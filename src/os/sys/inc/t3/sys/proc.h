@@ -2,7 +2,7 @@
 
 
 #include "t3/sys/core.h"
-#include "t3/hal/proc.h"
+#include "t3/hal/cpu.h"
 #include "t3/nullable.h"
 
 
@@ -10,6 +10,8 @@
 
 
 #define CFG_SYS_PROC_VERIFY_MULTICORE_LAUNCH 0
+
+#define ACTIVE_PROC (cpu_get_current()->active_proc)
 
 typedef struct {
     nullable_uint32_t proc_id;

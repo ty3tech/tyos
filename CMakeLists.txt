@@ -99,7 +99,8 @@ info("executing python cmd: pre_config")
 # py_cmd(tyos_pre_config "--port=${HAL_TARGET}")
 py_cmd(pre_config "--port=${HAL_TARGET}")
 
-include(${T3_CMAKE_PATH}/__generated/config_defaults.generated.cmake)
+# include(${T3_CMAKE_PATH}/__generated/config_defaults.generated.cmake)
+include(${T3_CMAKE_PATH}/__generated/manifest.generated.cmake)
 
 t3_add_subdirectory(${T3_ENV_PATH})
 

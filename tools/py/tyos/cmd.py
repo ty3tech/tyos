@@ -170,7 +170,7 @@ def run_cmd(cmd_name, port=None, ord_args: list[str] | None=None, named_args: li
         try:
             if cli_mode:
                 info(f"invoking cmd {cmd_name} in cli_mode")
-                result = cli.invoke(cmd, args=cmd_args, env=os.environ, catch_exceptions=True, color=True)
+                result = cli.invoke(cmd, args=cmd_args, env=os.environ, catch_exceptions=True, color=True, standalone_mode=False)
             else:
                 info(f"invoking cmd {cmd_name} in std_mode")
                 result = cmd.main(cmd_args, standalone_mode=False)
@@ -205,7 +205,7 @@ def run_cmd(cmd_name, port=None, ord_args: list[str] | None=None, named_args: li
             
             if result and isinstance(result, Result):
                 if result.exception:
-                    error(f"unhandled exception in command: {cmd_name}\n{result.exception}", result.exc_info)
+                    error(f"unhandled exception in command: {cmd_name}\n{result.exception}", result.exc_info[1])
                 if result.stdout:
                     log(result.stdout)
                 if result.stderr:

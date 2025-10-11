@@ -2,7 +2,7 @@
 
 #include "t3/core.h"
 #include "t3/containers/queue.h"
-#include "t3/hal/proc.h"
+#include "t3/hal/cpu.h"
 #include "t3/io/board.h"
 #include "t3/core/time.h"
 #include "t3/nullable.h"
@@ -29,6 +29,7 @@ typedef enum {
     OS_STATE_INITIALIZING,
     OS_STATE_STARTING,
     OS_STATE_RUNNING,
+    OS_STATE_UPDATING,
     OS_STATE_PAUSED,
     OS_STATE_SLEEPING,
     OS_STATE_RESTARTING,

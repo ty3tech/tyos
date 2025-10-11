@@ -1,0 +1,28 @@
+t3:
+    port: rp2
+    specs:
+        BOARD_ADC_VREF: 3.3
+        BOARD_GPIO_VREF: 3.3
+        HAL_TICKS_PER_SEC: 1000000
+        TICKS_TYPE: uint64_t
+    caps:
+        hw:
+            - ADC
+            - ATOMIC
+            - CLOCK
+            - CPU
+            - DIVIDER
+            - DMA
+            - GPIO
+            - I2C
+            - IRQ
+            - MATH
+            - PIO
+            - PWM_OUT
+            - RAND
+            - SPI
+            - TIME
+            - UART
+            - MULTICORE
+            - FLASH
+            - USB

@@ -2,10 +2,61 @@ from logging import fatal
 from typing import List, MutableMapping
 from tyos.__init__ import *
 from tyos.cmd import GtrpalCommand, run_cmd
+from tyos.config import T3CompDef
 import click
 from click.testing import Result
 
 __port_cmds = Hashtable()
+
+
+class T3PortSpec(T3CompDef):
+    def __init__(self, port: str, spec: str, value: Any = None, desc: str = None):
+        if is_null_or_empty(port):
+            raise Exception("port is required")
+
+        super().__init__(spec, value=value, desc=desc)
+
+        self.__port = port
+    
+    @property
+    def port(self) -> str:
+        return self.__port
+
+
+class T3PortSpecs:
+    def __init__(self, port: str, specs: list[T3PortSpec] = None):
+        self.__port = port
+        self.__specs = specs if specs is not None else []
+        
+    @property
+    def port(self) -> str:
+        return self.__port
+    
+    @property
+    def all(self) -> list[T3PortSpec]:
+        return self.__specs
+    
+    @property
+    def has_any(self) -> bool:
+        return len(self.__specs) > 0
+    
+    def has_spec(self, spec: str) -> bool:
+        return any(self.__specs, lambda s: s.name == spec)
+
+    def add_spec(self, spec: T3PortSpec | str) -> bool:
+        if isinstance(spec, str):
+            spec = T3PortSpec(self.__port, spec)
+        if not self.has_spec(spec.name):
+            self.__specs.append(spec)
+            return True
+        return False
+
+    def add_specs(self, specs: list[T3PortSpec | str]):
+        for spec in specs:
+            self.add_spec(spec)
+        
+    def merge_specs(self, specs: "T3PortSpecs"):
+        self.add_specs(specs.all)
 
 
 class PortCommand(GtrpalCommand):

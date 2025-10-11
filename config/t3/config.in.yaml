@@ -118,6 +118,9 @@ cfg:
         SYSTICK_ENABLED:
             type: bool
             default: false
+            reqs:
+                - OS_IO_CPU
+                - OS_SYS_PROC
         SYSTICK_HZ:
             type: int
             default: 1000

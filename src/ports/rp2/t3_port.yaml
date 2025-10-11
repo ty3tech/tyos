@@ -1,0 +1,25 @@
+---
+t3:
+    name: rp2
+    type: port
+    version: 1
+    description: RP2 port for T3, supporting RP2xxx based boards and microcontrollers
+    author: Ty E. <
+    port: rp2
+    specs:
+        __RP2__: 1
+    cfg:
+        core:
+            log:
+                ADD_NEWLINE: false
+        port:
+            rp2:
+                PIO_ENABLED: true
+            IMPL_SLEEP_MS: true
+            IMPL_SLEEP_US: true
+            IMPL_DATETIME: false
+            IMPL_PANIC: true
+            TICKS_TYPE: uint64_t
+        sys:
+            BYTE_ORDER: BYTE_ORDER_LSB
+...         

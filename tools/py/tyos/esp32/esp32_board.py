@@ -56,7 +56,7 @@ from tyos.board import BoardCode
 # 2. Octal SPI occupies five more GPIOs (GPIO33 ∼ GPIO37) than Quad SPI.
 # 3. The ESP32-S3FH4R2 chip is still in sample status.
 
-@click.command(cls=GtrpalCommand, help="returns the current esp-idf version number")
+@click.command(cls=GtrpalCommand, help="returns the current esp-idf tokenized board code")
 @click.option("--board", required=True, help="board code to tokenize")
 @click.pass_context
 def esp32_parse_board_code_cmd(context: click.Context, board: str):

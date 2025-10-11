@@ -1,5 +1,6 @@
 #include "t3/io/cpu.h"
 #include "t3/hal/board.h"
+#include "t3/io/irq.h"
 
 
 #if OS_CAPS(IO_CPU)
@@ -16,6 +17,8 @@ code_t cpu_init(cpu_t *cpu, cpu_id_t id) {
     cpu->type = CPU_TYPE_UNKNOWN;
     cpu->core_cnt = BOARD_CPU_CORE_COUNT;
     cpu->impl = NULL;
+    cpu->active_proc = NULL;
+    cpu->entry_proc = NULL;
 
     code_t result = hal_cpu_init(cpu);
 
@@ -49,6 +52,9 @@ code_t cpu_core_init(cpu_core_t *core, cpu_t *cpu, inst_num_t core_num) {
     core->id = (cpu->id * BOARD_CPU_CORE_COUNT) + core_num;
 #if BOARD_CPU_CORE_COUNT > 1
     core->core_num = core_num;
+#endif
+#if OS_CAPS(IO_IRQ)
+    core->active_irqs = 0;
 #endif
     core->impl = NULL;
     core->main = NULL;
@@ -198,6 +204,11 @@ code_t cpu_core_remove_proc(cpu_core_t *core, proc_t *proc) {
         return error(CODE_INVALID_STATE, "proc %x is not on cpu core %i", proc->id, core->id);
     }
 }
+
+bool cpu_core_is_in_interrupt_context(cpu_core_t *core) {
+    return core->active_irqs != 0;
+}
+
 #endif
 
 #endif

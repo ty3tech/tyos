@@ -9,7 +9,6 @@
 #include "t3/hal/spi.h"
 #include "t3/hal/i2c.h"
 #include "t3/hal/dma.h"
-#include "t3/hal/proc.h"
 #include "t3/hal/cpu.h"
 #include "t3/hal/claims.h"
 

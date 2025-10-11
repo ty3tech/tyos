@@ -1,4 +1,5 @@
-t3:
+---
+t3: 
     cfg:
         # config values for this module. keys can be absolute (CFG_CORE_LOG_DEF_LOG_SEVERITY),
         # or hierarchical and relative to the section they are in (cfg.core.log.DEF_LOG_SEVERITY)
@@ -34,3 +35,4 @@ t3:
         # included in a build if they are needed by at least one module.
         - FONT_FAMILY_ROBOTO_REGULAR
         - FONT_FAMILY_ROBOTO_BOLD
+...

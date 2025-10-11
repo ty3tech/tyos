@@ -4,6 +4,8 @@
 #include "t3/core/log.h"
 
 
+#if OS_CAPS(IO_BOARD)
+
 #if HAL_CAPS(PIO)
 #include "t3/rp2/pio.h"
 #endif
@@ -94,6 +96,8 @@ code_t board_release_pio_inst(board_t *board, pio_inst_t *pio_inst) {
     return hw_claims_release(&self->pio.claims, i);
 }
 
+#endif
+
 #if OS_CAPS(IO_CPU)
 rp2_cpu_core_t *board_get_rp2_core(inst_num_t core_num) {
     return &board_inst.rp2_cores[core_num];
@@ -109,3 +113,4 @@ rp2_cpu_core_t *board_get_other_rp2_core() {
 #endif
 
 #endif
+

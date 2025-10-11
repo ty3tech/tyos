@@ -194,7 +194,7 @@ code_t proc_run_async(proc_t *self) {
         info("hal_proc_run_async: added proc %p to scheduler %p which is already running on core%i", self->id, sched, core_num);
     }
 #else
-    proc_t *proc = ASYNC_PROC;
+    proc_t *proc = ACTIVE_PROC;
     if (proc != NULL) {
         ASYNC_PROC_SET(proc->cpu_core->id, NULL);
         debug("running async proc %x on core%i...", proc->id, get_core_num());

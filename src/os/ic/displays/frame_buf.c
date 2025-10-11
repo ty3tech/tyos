@@ -7,7 +7,7 @@
 #if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
 
 // static const len_t __buf_len = sizeof(color_t);
-#define __buf_len (CFG_MOD_COLOR_MAX_BITDEPTH / BITS_PER_BYTE) // this is the maximum size of a color_t in bytes, i.e. 4 bytes for RGB888
+#define __buf_len (CFG_GUI_COLOR_MAX_BITDEPTH / BITS_PER_BYTE) // this is the maximum size of a color_t in bytes, i.e. 4 bytes for RGB888
 static byte_t __px_buf[__buf_len] = {0}; // should this be sizeof(color_t) as well?
 static len_t __px_cnt;
 static len_t __bits_per_px;

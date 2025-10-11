@@ -67,7 +67,7 @@ ticks_t get_ticks() {
 
 #ifndef OS_LONG_FRAME_TICKS
 #if CFG_SYS_SYSTICK_ENABLED
-#define OS_LONG_FRAME_TICKS (CFG_SYS_UPDATE_INTERVAL_MS * 1000 * 1000 * 2)
+#define OS_LONG_FRAME_TICKS (CFG_SYS_SYSTICK_HZ * 1000 * 1000 * 2)
 #else
 #define OS_LONG_FRAME_TICKS 500000
 #endif
@@ -134,6 +134,7 @@ static void __os_update() {
     } else if (sys.state == OS_STATE_SLEEPING) {
         sleep_ticks(100);
     } else {
+        sys.state = OS_STATE_UPDATING;
         sys.clk.frame++;
 
 #if CFG_USR_THREADING_ENABLED
@@ -158,6 +159,30 @@ static void __os_update() {
         }
 #endif        
         PROF_FUNC(__os_end_frame, PROF_GROUP);
+        sys.state = OS_STATE_RUNNING;
+    }
+}
+
+static void __systick_handler(void) {
+    // this is called in interrupt context, so we need to be careful about what we do here
+    // we should only do the minimum amount of work necessary to handle the systick interrupt
+    // and defer any other work to the main loop
+    if (sys.state != OS_STATE_PAUSED && sys.state != OS_STATE_SLEEPING) {
+        if (sys.state == OS_STATE_UPDATING) {
+            // we are already in the middle of an update, so we can't start another one
+            // just return and let the current update finish
+            return;
+        }
+
+#if OS_CAPS_AND(IO_CPU, SYS_PROC)
+        if (cpu_is_in_interrupt_context()) {
+            // we are in interrupt context, so we can't do anything that might block
+            // just return and let the main loop handle the update
+            return;
+        }
+#else
+#error "SYSTICK handler requires IO_CPU and SYS_PROC capabilities"
+#endif
     }
 }
 
@@ -465,7 +490,7 @@ code_t os_run() {
 
 #if CFG(SYSTICK_ENABLED)
     debug("enabling systick update routine at %ims", CFG_SYS_UPDATE_INTERVAL_MS);
-    hal_sys_tick_register(__os_update, to_ticks(CFG_SYS_UPDATE_INTERVAL_MS, TIME_PREC_MS));
+    hal_sys_tick_register(__systick_handler, CFG_SYS_SYSTICK_HZ);
 #else
     while (sys.state < OS_STATE_STOP_REQUESTED) {
         __os_update();

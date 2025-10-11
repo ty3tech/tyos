@@ -1,9 +1,5 @@
-from re import I
 from tyos.__init__ import *
-from tyos.cmd import GtrpalCommand
 import jsoncfg as json
-import yaml
-import asyncio
 
 
 class VSCodeSettingsType(Enum):
@@ -403,6 +399,10 @@ def load_folder_settings(folder: PathType):
 def load_tyos_workspace_settings(load_folders: bool = False):
     file = TYOS_DIR["tyos.code-workspace"]
     settings_file = load_vscode_settings(file)
+    
+    if settings_file is None:
+        raise Exception("failed to load tyos.code-workspace file from: " + str(file.absolute))
+    
     ws_settings = None
     
     if "settings" not in settings_file:

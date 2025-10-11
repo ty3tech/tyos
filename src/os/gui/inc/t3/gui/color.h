@@ -35,27 +35,27 @@ typedef uint8_t color_ch_t;
 #define __COLOR_CONVERT_FACTOR_5 8
 #define __COLOR_CONVERT_FACTOR_6 4
 
-#if CFG_MOD_COLOR_MAX_BITDEPTH >= 32
+#if CFG_GUI_COLOR_MAX_BITDEPTH >= 32
 #define color_tr color32_t
 #define __COLOR_MODE_NATIVE COLOR_MODE_RGBA8888
 #define __COLOR_CONVERT_NATIVE __RGBA32
 #define __COLOR_MONO_THRESHOLD_8 16  
-#elif CFG_MOD_COLOR_MAX_BITDEPTH >= 16
+#elif CFG_GUI_COLOR_MAX_BITDEPTH >= 16
 #define color_tr color16_t
 #define __COLOR_MODE_NATIVE COLOR_MODE_RGB565
 #define __COLOR_CONVERT_NATIVE __RGB565
 
-#elif CFG_MOD_COLOR_MAX_BITDEPTH >= 8
+#elif CFG_GUI_COLOR_MAX_BITDEPTH >= 8
 #define color_tr color8_t
 #define __COLOR_MODE_NATIVE COLOR_MODE_GS111
 #define __COLOR_CONVERT_NATIVE __RGB111
-#elif CFG_MOD_COLOR_MAX_BITDEPTH >= 1
+#elif CFG_GUI_COLOR_MAX_BITDEPTH >= 1
 #define color_tr color1_t
 #define __COLOR_MODE_NATIVE COLOR_MODE_MONO
 #define __COLOR_CONVERT_NATIVE __MONO
 #define __COLOR_MONO_THRESHOLD_1 1
 #else
-#pragma error "CFG_MOD_COLOR_MAX_BITDEPTH is not set to a valid value"
+#pragma error "CFG_GUI_COLOR_MAX_BITDEPTH is not set to a valid value"
 #endif
 
 
@@ -112,27 +112,27 @@ typedef color_tr color_t;
 #define __RGB1(_r, _g, _b) ((color_t)(_r || _g || _b))
 
 
-#if CFG_MOD_COLOR_MAX_BITDEPTH > 24
+#if CFG_GUI_COLOR_MAX_BITDEPTH > 24
 #define RGB(_r, _g, _b) __RGB32(_r, _g, _b)
 #define RGBA(_r, _g, _b, _a) ((color_t)__RGBA32(_r, _g, _b, _a))
 #define ARGB(_a, _r, _g, _b) ((color_t)__ARGB32(_a, _r, _g, _b))
-#elif CFG_MOD_COLOR_MAX_BITDEPTH > 18
+#elif CFG_GUI_COLOR_MAX_BITDEPTH > 18
 #define RGB(_r, _g, _b) __RGB24(_r, _g, _b)
 #define RGBA(_r, _g, _b, _a) ((color_t)__RGB24(_r, _g, _b))
 #define ARGB(_a, _r, _g, _b) ((color_t)__RGB24(_r, _g, _b))
-#elif CFG_MOD_COLOR_MAX_BITDEPTH > 16
+#elif CFG_GUI_COLOR_MAX_BITDEPTH > 16
 #define RGB(_r, _g, _b) __RGB18(_r, _g, _b)
 #define RGBA(_r, _g, _b, _a) ((color_t)__RGB18(_r, _g, _b))
 #define ARGB(_a, _r, _g, _b) ((color_t)__RGB18(_r, _g, _b))
-#elif CFG_MOD_COLOR_MAX_BITDEPTH > 12
+#elif CFG_GUI_COLOR_MAX_BITDEPTH > 12
 #define RGB(_r, _g, _b) __RGB16(_r, _g, _b)
 #define RGBA(_r, _g, _b, _a) ((color_t)__RGB16(_r, _g, _b))
 #define ARGB(_a, _r, _g, _b) ((color_t)__RGB16(_r, _g, _b))
-#elif CFG_MOD_COLOR_MAX_BITDEPTH > 8
+#elif CFG_GUI_COLOR_MAX_BITDEPTH > 8
 #define RGB(_r, _g, _b) __RGB12(_r, _g, _b)
 #define RGBA(_r, _g, _b, _a) ((color_t)__RGB12(_r, _g, _b))
 #define ARGB(_a, _r, _g, _b) ((color_t)__RGB12(_r, _g, _b))
-#elif CFG_MOD_COLOR_MAX_BITDEPTH > 3
+#elif CFG_GUI_COLOR_MAX_BITDEPTH > 3
 #define RGB(_r, _g, _b) __RGB8(_r, _g, _b)
 #define RGBA(_r, _g, _b, _a) ((color_t)__RGB8(_r, _g, _b))
 #define ARGB(_a, _r, _g, _b) ((color_t)__RGB8(_r, _g, _b))

@@ -1,3 +1,4 @@
+import os
 from ty3.linq import *
 from ty3.fs import *
 from ty3.log import *
@@ -6,7 +7,8 @@ from ty3.gen import *
 from ty3.app import *
 # from ty3.proc import *
 from ty3.hash import *
-import os
+from ty3.env import *
+from ty3.config import *
 
 
 
@@ -30,3 +32,6 @@ LOG_DUMP_FILE = LOG_DIR["log.log"]
 ERR_DUMP_FILE = LOG_DIR["err.log"]
 
 DEFAULT_LOG_DIR = LOG_DIR
+
+
+ENV = EnvConfig(TYOS_DIR["tyos.env"], add_to_env=True, allow_empty=True, auto_set_default_env=True)

@@ -138,6 +138,7 @@ static void __run_async_proc() {
     //     error(CODE_INVALID_STATE, "core%i lockout victim is already initialized while launching it for the first time", core_num);
     // }
 
+#if __RP2350__
     if (!rp2_cpu_doorbell_is_valid(core->doorbell_num)) {
         // if the doorbell is not valid, we need to claim it
         // this should only happen if the core was not initialized properly
@@ -149,6 +150,9 @@ static void __run_async_proc() {
             return;
         }
     }
+#else
+    // TODO: any other means of synchronization? why not using the multicore fifo?
+#endif
     
     // if (core->doorbell_num == RP2_DOORBELL_NUM_INVALID) {
     //     // claim the doorbell for this core
@@ -173,12 +177,16 @@ static void __run_async_proc() {
     if (core0 == NULL) {
         error(CODE_NULL_REF, "__run_async_proc: board_get_other_rp2_core() returned NULL");
     } else {
+#if __RP2350__
         // attempt to inform core0 that we have launched successfully
         if (rp2_cpu_doorbell_is_valid(core0->doorbell_num)) {
             int irq_num = DOORBELL_IRQ_NUM(core0->doorbell_num);
             irq_t *irq = board_get_irq(&BOARD_LOCAL, irq_num);
             
         }
+#else
+        // TODO: any other means of synchronization? why not using the multicore fifo?
+#endif
     }
 
 #if OS_CAPS(SYS_SCHEDULER)

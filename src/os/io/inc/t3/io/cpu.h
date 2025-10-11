@@ -1,12 +1,15 @@
 #pragma once
 
 #include "t3/hal/cpu.h"
-#include "t3/hal/proc.h"
 #include "t3/clock.h"
 #include "t3/core/events.h"
 
 
 #if OS_CAPS(IO_CPU)
+
+
+#define CPU_CORE_CURRENT (cpu_get_current_core())
+#define CPU_CORE_CURRENT_IN_IRQ_CONTEXT (cpu_core_is_in_interrupt_context(CPU_CORE_CURRENT))
 
 // 0 for no limit
 #if OS_CAPS(SYS_PROC)
@@ -35,6 +38,7 @@ code_t cpu_core_run(cpu_core_t *core, code_t(*main)(void *args), void *args);
 code_t cpu_core_add_proc(cpu_core_t *core, proc_t *proc);
 code_t cpu_core_remove_proc(cpu_core_t *core, proc_t *proc);
 #endif
+bool cpu_core_is_in_interrupt_context(cpu_core_t *core);
 // clk_t *cpu_get_clk(cpu_core_t *cpu);
 
 #endif
