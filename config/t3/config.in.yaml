@@ -106,6 +106,15 @@ cfg:
             type: def
             default: main
             desc: name of the entry point function (i.e. main)
+        MEASURE_OS_FRAMES:
+            type: bool
+            default: false
+            desc: whether or not to measure the time taken by each OS frame and log any long-running frames
+        LONG_FRAME_TICKS:
+            type: int
+            default: "(CFG_SYS_SYSTICK_ENABLED ? (CFG_SYS_SYSTICK_HZ * 1000 * 1000 * 2) : 500000)"
+            desc: the threshold, in ticks, for a frame to be considered long-running
+            depends: MEASURE_OS_FRAMES
         MEM_TOTAL:
             type: int
             default: "(1024 * 256)"
@@ -126,6 +135,11 @@ cfg:
             default: 1000
             depends: SYSTICK_ENABLED
             desc: frequency of the system tick interrupt, in hertz
+        PROC_MAX_CPU_TIME_SLICE_TICKS:
+            type: int
+            default: (HAL_TICKS_PER_SEC / 100)
+            desc: maximum time slice a process may use the CPU before being preempted, in ticks
+            reqs: OS_SYS_PROC
         SYSCOMM_ENABLED:
             type: bool
             default: false

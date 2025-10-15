@@ -10,7 +10,7 @@
 #include <string.h>
 
 
-#if OS_CAPS(SYS_COMM)
+#if OS_CAPS(SYSCOM)
 
 
 #define MSG_BUF_SIZE 256

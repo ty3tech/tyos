@@ -46,7 +46,7 @@ typedef struct __sys {
     board_t *board;
     stopwatch_t clk;
     os_state_t state;
-#if OS_CAPS(SYS_COMM)
+#if OS_CAPS(SYSCOM)
     syscomm_t comm;
 #endif
 #if OS_CAPS(SYS_THREAD)

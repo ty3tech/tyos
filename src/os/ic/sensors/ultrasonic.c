@@ -141,7 +141,7 @@ double ultrasonic_sensor_measure(ultrasonic_sensor_t *self) {
     // io_pin_set_active(self->trigger, false);
     int attempts = 0;
     while (self->echo_end == 0) {
-        sleep_us(10);
+        yield();
 
         if (self->timeout > 0 && hal_get_ticks() - self->trigger_start > self->timeout) {
             error(CODE_TIMEOUT, "ultrasonic_sensor_measure timed out after %lf ms / %d attempts", from_ticks(self->timeout, TIME_PREC_MS), attempts);

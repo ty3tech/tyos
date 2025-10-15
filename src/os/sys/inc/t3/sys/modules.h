@@ -2,6 +2,7 @@
 
 #include "t3/core.h"
 #include "t3/sys/core.h"
+#include "t3/sys/proc.h"
 #include "t3/core/stream.h"
 #include "t3/containers/array.h"
 #include "t3/nullable.h"
@@ -21,6 +22,8 @@ typedef enum {
     MOD_STATE_RUNNING,
     MOD_STATE_PAUSED,
     MOD_STATE_HALTED,
+    // the module is in an error state and cannot be used without intervention
+    MOD_STATE_ERROR,
 } module_state_t;
 
 typedef enum {
@@ -64,7 +67,8 @@ typed_array_def(module_init_param, module_init_param)
 typedef struct __module_reg {
     module_init_param_t init_params;
     struct __module *module;
-    nullable_int8_t requested_core;
+    proc_t *proc;
+    nullable_uint8_t requested_core;
 #if OS_CAPS(CORE_TIME)
     nullable_ticks_t init_delay;
     nullable_ticks_t start_delay;
@@ -79,6 +83,7 @@ typedef struct __module {
     struct __sys *sys;
     module_state_t state;
     module_requirement_t *requirements;
+    proc_t *proc;
     code_t(*load)();
     code_t(*init)(module_reg_t *reg);
     code_t(*start)();
@@ -97,7 +102,7 @@ code_t start_registered_modules();
 void update_loaded_modules();
 code_t module_sys_action(struct __sys *sys, module_action_t action);
 
-code_t module_init(module_t *self, struct __sys *sys, module_reg_t *reg);
+code_t module_init(module_t *self, sys_t *sys, module_reg_t *reg);
 code_t module_start(module_t *self);
 code_t module_update(module_t *self);
 code_t module_pause(module_t *self);

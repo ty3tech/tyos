@@ -1,12 +1,12 @@
 #pragma once
 
-#include "t3/modules/template/t3_config.h"
 #include "t3/core.h"
 #include "ids.h"
 #include "t3/core/log.h"
 #include "t3/sys/os.h"
 #include "t3/sys/modules.h"
 #include "t3/sys/messages.h"
+#include "t3/sys/proc.h"
 
 typedef struct {
     module_t base;

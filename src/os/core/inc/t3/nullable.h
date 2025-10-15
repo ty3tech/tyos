@@ -74,28 +74,6 @@ typedef struct {
 
 
 
-#define __DEFAULT_VALUE_bool (bool)0
-#define __DEFAULT_VALUE__Bool __DEFAULT_VALUE_bool
-#define __DEFAULT_VALUE_char (char)0
-#define __DEFAULT_VALUE_short (short)0
-#define __DEFAULT_VALUE_int (int)0
-#define __DEFAULT_VALUE_long (long)0
-#define __DEFAULT_VALUE_float (float)0.0f
-#define __DEFAULT_VALUE_double (double)0.0
-#define __DEFAULT_VALUE_int8 (int8_t)0
-#define __DEFAULT_VALUE_int16 (int16_t)0
-#define __DEFAULT_VALUE_int32 (int32_t)0
-#define __DEFAULT_VALUE_int64 (int64_t)0
-#define __DEFAULT_VALUE_uint8 (uint8_t)0
-#define __DEFAULT_VALUE_uint16 (uint16_t)0
-#define __DEFAULT_VALUE_uint32 (uint32_t)0
-#define __DEFAULT_VALUE_uint64 (uint64_t)0
-#define __DEFAULT_VALUE_ptr NULL
-#define __DEFAULT_VALUE_string NULL
-#define __DEFAULT_VALUE_str NULL
-
-#define DEFAULT_VALUE(_type) (__DEFAULT_VALUE_##_type)
-
 #define NULLABLE_EMPTY(_type) ((nullable_##_type##_t){.has_value = false, .value = DEFAULT_VALUE(_type)})
 #define NULLABLE(_type, _value) ((nullable_##_type##_t){.has_value = true, .value = _value})
 #define NULLABLE_GET(_nullable, _default) ((_nullable).has_value ? (_nullable).value : _default)

@@ -15,6 +15,7 @@
 #include "t3/containers/sortlist.h"
 #include "t3/containers/pool.h"
 #include "t3/sys/scheduler.h"
+#include "t3/sys/context.h"
 
 
 #if OS_CAPS(SYS_MAIN)
@@ -24,28 +25,34 @@
 #define OS_SCHEDULER_COUNT (BOARD_CPU_COUNT * BOARD_CPU_CORE_COUNT)
 
 struct __sys sys;
-#if OS_CAPS(SYS_PROC)
-proc_t main_proc;
-#endif
 code_t *retval;
 #if OS_CAPS(SYS_THREAD)
 thread_t *main_thread;
 #endif
 jmp_t ex_main;
+static bool __kernel_loaded = false;
 
 #if OS_CAPS(CORE_EVENTS)
+#if !OS_CAPS(SYS_SCHEDULER)
 static queue_t __event_queue;
 static pool_t __event_pool;
 static event_coordinator_t __event_coord;
 static code_t __os_enqueue_event(event_args_t *eargs, event_handler_t dispose_callback);
 static void __process_queued_events();
 #endif
+#endif
 
 #if OS_CAPS(SYS_SCHEDULER)
-static sys_scheduler_t __schedulers[OS_SCHEDULER_COUNT];
+static sys_scheduler_t __schedulers[SYS_SCHEDULER_COUNT];
+#else
+#ifdef EVENT_COORDINATOR
+#undef EVENT_COORDINATOR 
+#endif
+#define EVENT_COORDINATOR (&__event_coord)
 #endif
 
 
+static code_t __os_shutdown();
 static int __proc_priority_compare(datatype_comparison_t *comparison);
 
 void os_switch_context(inst_num_t core_num) {
@@ -58,34 +65,48 @@ ticks_t get_ticks() {
     return sys.clk.ticks;
 }
 
-#define FRAME_INIT_BOARD 2
+frame_t get_frame() {
+    return sys.clk.frame;
+}
+
+// #define FRAME_INIT_BOARD 2
 #define FRAME_LOAD_MODULES 10
+#if OS_CAPS(SYS_SCHEDULER)
+#define FRAME_KERNEL_LOADED 20
+static void __kernel_loaded_callback(timed_func_t *timer) {
+    __kernel_loaded = true;
+}
+#else
 #define FRAME_START_MODULES 20
 #define FRAME_START_NEXT_MODULE 10
-#define MEASURE_OS_FRAME_TIME 0
-
+static void __start_modules_callback(timed_func_t *timer);
+#endif
 
 #ifndef OS_LONG_FRAME_TICKS
 #if CFG_SYS_SYSTICK_ENABLED
-#define OS_LONG_FRAME_TICKS (CFG_SYS_SYSTICK_HZ * 1000 * 1000 * 2)
+#define OS_LONG_FRAME_TICKS CFG_SYS_SYSTICK_ENABLED ? (CFG_SYS_SYSTICK_HZ * 1000 * 1000 * 2) : 500000
 #else
 #define OS_LONG_FRAME_TICKS 500000
 #endif
 #endif
 
-static void __init_board_callback(timed_func_t *timer);
+// static void __init_board_callback(timed_func_t *timer);
 static void __load_modules_callback(timed_func_t *timer);
-static void __start_modules_callback(timed_func_t *timer);
 static void __run_startup_tasks();
 
 // TODO: can we tell the compiler to place transient functions like this in the heap so we can dispose of it after startup?
 static void __os_register_init_callbacks(void *args) {
-    os_reg_func_frame(0, FRAME_INIT_BOARD, 0, PRIORITY_MAX, __init_board_callback, NULL);
+    // os_reg_func_frame(0, FRAME_INIT_BOARD, 0, PRIORITY_MAX, __init_board_callback, NULL);
     os_reg_func_frame(0, FRAME_LOAD_MODULES, 0, PRIORITY_MAX, __load_modules_callback, NULL);
+#if OS_CAPS(SYS_SCHEDULER)
+    os_reg_func_frame(0, FRAME_KERNEL_LOADED, 0, PRIORITY_MAX, __kernel_loaded_callback, NULL);
+#else
     os_reg_func_frame(0, FRAME_START_MODULES, 0, PRIORITY_MAX, __start_modules_callback, NULL);
+#endif
 }
 
 STARTUP_TASK(__os_register_init_callbacks, PRIORITY_MIN, NULL);
+
 
 static void __os_begin_frame() {
     PROF_BEGIN(os_begin_frame, PROF_GROUP);
@@ -96,18 +117,21 @@ static void __os_begin_frame() {
     stopwatch_update(&sys.clk);
     mem_update_frame(sys.clk.frame);
 
-#if MEASURE_OS_FRAME_TIME
-    if (sys.clk.elapsed_ticks > OS_LONG_FRAME_TICKS) {
+#if CFG_SYS_MEASURE_OS_FRAMES
+    if (sys.clk.elapsed_ticks > CFG_SYS_LONG_FRAME_TICKS) {
         warn("frame %llu took %llu ticks to complete", sys.clk.cur_frame, sys.clk.elapsed_ticks);
     }
 #endif
 
+#if !OS_CAPS(SYS_SCHEDULER)
     os_exec_timed_funcs(sys.clk.frame);
     __event_coord.process_queued_events();
+#endif
     // __process_queued_events();
 
     PROF_END();
 }
+
 
 static void __os_end_frame() {
 #ifdef REPORT_FRAME_ALLOCS
@@ -124,17 +148,31 @@ static void __os_end_frame() {
 #endif
 }
 
+#if OS_CAPS(SYS_SCHEDULER)
+static code_t __os_begin_frame_handler(sys_scheduler_t *self) {
+    __os_begin_frame();
+    return CODE_SUCCESS;
+}
+
+static code_t __os_end_frame_handler(sys_scheduler_t *self) {
+    __os_end_frame();
+    return CODE_SUCCESS;
+}
+#endif
+
 WEAK code_t hal_sys_update(inst_num_t core_num) {
     return CODE_SUCCESS;
 }
 
+#if !OS_CAPS(SYS_SCHEDULER)
 static void __os_update() {
+    sys.state = OS_STATE_UPDATING;
+
     if (sys.state == OS_STATE_PAUSED) {
         nop();
     } else if (sys.state == OS_STATE_SLEEPING) {
         sleep_ticks(100);
     } else {
-        sys.state = OS_STATE_UPDATING;
         sys.clk.frame++;
 
 #if CFG_USR_THREADING_ENABLED
@@ -143,14 +181,48 @@ static void __os_update() {
         }
 #endif
 
-        PROF_FUNC(__os_begin_frame, PROF_GROUP);
+        __os_begin_frame();
         
 #if CFG_SYS_SYSCOMM_ENABLED
         syscomm_update(&sys.comm);
 #endif  
 
         hal_sys_update(0);
-        PROF_FUNC(update_loaded_modules, PROF_GROUP);
+        cpu_core_t *current_core = CPU_CORE_CURRENT;
+        if (current_core == NULL) {
+            error(CODE_NULL_REF, "os_update: current cpu core is NULL");
+            return;
+        }
+#if OS_CAPS(SYS_PROC)
+        if (current_core->active_proc != NULL) {
+            if (current_core->active_proc->status == PROC_STATUS_INIT) {
+                // proc has not yet been initialized, which indicates something went wrong...
+                // try again to initialize it and if that fails, dispose of it and raise an error
+            }
+
+            if (current_core->active_proc->status == PROC_STATUS_YIELDING) {
+                // the active proc has yielded, so we need to save it's context and switch to another proc
+                
+            } else if (current_core->active_proc->status == PROC_STATUS_RESUMING) {
+                // we are resuming a yielding proc, so restore it's context
+
+            }
+            if (current_core->active_proc->status == PROC_STATUS_RUNNING) {
+                proc_t *proc = PROC_CURRENT;
+                ticks_t now = hal_get_ticks();
+                current_core->active_proc->proc_update(current_core->active_proc);
+
+                if (PROC_CURRENT == proc) {
+                    PROC_CURRENT->cpu_time += hal_get_ticks() - now;
+                } else {
+                    // proc switched itself out, so we can't account cpu time for it, it 
+                    // should be accounted for in the yield/resume logic
+                }
+            }
+        }
+#else
+        update_loaded_modules();
+#endif
 
 #if OS_CAPS(SYS_SCHEDULER)
         if (sys.board != NULL && OS_SCHEDULER_COUNT > 0) {
@@ -158,9 +230,39 @@ static void __os_update() {
             sys_scheduler_update(&__schedulers[0]);
         }
 #endif        
-        PROF_FUNC(__os_end_frame, PROF_GROUP);
-        sys.state = OS_STATE_RUNNING;
+        __os_end_frame();
     }
+    sys.state = OS_STATE_RUNNING;
+}
+
+static code_t __main_loop() {
+    code_t result = CODE_SUCCESS;
+
+#if CFG(SYSTICK_ENABLED)
+#if CFG_SYS_SYSTICK_HZ == 0
+#error "CFG_SYS_SYSTICK_HZ must be set to a non-zero value when CFG_SYS_SYSTICK_ENABLED is enabled"
+#endif
+    debug("enabling systick update routine at %ims", CFG_SYS_SYSTICK_HZ);
+    hal_sys_tick_register(__systick_handler, CFG_SYS_SYSTICK_HZ);
+#endif
+
+    while (sys.state < OS_STATE_STOP_REQUESTED) {
+        __os_update();
+
+#if CFG_SYS_UPDATE_INTERVAL_MS
+        sleep_ms(CFG_SYS_UPDATE_INTERVAL_MS);
+#endif
+    }
+
+    if (sys.state == OS_STATE_STOP_REQUESTED) {
+        result = __os_shutdown();
+    } else {
+        // otherwise shutdown is already in progress
+        // should we wait here for it to finish?
+        // can it even be triggered externally?
+    }
+
+    return result;
 }
 
 static void __systick_handler(void) {
@@ -175,16 +277,38 @@ static void __systick_handler(void) {
         }
 
 #if OS_CAPS_AND(IO_CPU, SYS_PROC)
-        if (cpu_is_in_interrupt_context()) {
+        if (CPU_CORE_CURRENT_IN_IRQ_CONTEXT) {
             // we are in interrupt context, so we can't do anything that might block
             // just return and let the main loop handle the update
             return;
         }
+
+        // otherwise force an os update to process the event queue, etc.
+        __os_update();
 #else
 #error "SYSTICK handler requires IO_CPU and SYS_PROC capabilities"
 #endif
     }
 }
+
+#endif
+
+static void __continue_loading() {
+    // during kernel initialization, we need to allow the system to process timed functions,
+    // enqueued events, etc. until it is fully loaded and we determine whether the scheduler
+    // takes over, or if we run the main loop ourselves
+    // we do this by running a few frames of the os update loop
+    __os_begin_frame();
+    
+    // during startup, we need to manually execute timed functions and process events
+    // even if the scheduler is enabled, because the scheduler is not running yet to do it for us
+    os_exec_timed_funcs(sys.clk.frame);
+    // __event_coord.process_queued_events();
+
+    __os_end_frame();
+}
+
+
 
 static code_t __os_shutdown() {
     code_t result = CODE_UNHANDLED;
@@ -208,11 +332,6 @@ static code_t __os_shutdown() {
     try(module_sys_action(&sys, MOD_ACTION_STOP));
     try(module_sys_action(&sys, MOD_ACTION_DISPOSE));
 
-#if OS_CAPS(SYS_PROC)
-    if (main_proc.proc_dispose != NULL) {
-        main_proc.proc_dispose(&main_proc);
-    }
-#endif
 
     // TODO: check all processors for dispose functions and call them
 
@@ -222,21 +341,6 @@ static code_t __os_shutdown() {
 
     return result;
 }
-
-#if OS_CAPS(SYS_PROC)
-static code_t __sys_proc_exit(proc_t *proc) {
-    // TODO: graceful shutdown/restart? do what?
-    if (main_proc.proc_dispose != NULL) {
-        return main_proc.proc_dispose(&main_proc);
-    }
-    return CODE_SUCCESS;
-}
-
-static code_t __sys_proc_update(proc_t *proc) {
-    __os_update();
-    return CODE_SUCCESS;
-}
-#endif
 
 WEAK code_t hal_io_init() {
     return CODE_UNHANDLED;
@@ -345,9 +449,42 @@ void add_startup_task(startup_task_handler_t task_handler, priority_t priority, 
     __startup_task_count++; 
 }
 
-static void __on_os_started() {
+static void __on_kernel_loaded() {
     sys.state = OS_STATE_RUNNING;
-    info("os started");
+
+    // TODO: there is a pretty major code fork if we're using the scheduler as opposed to having the
+    // kernel run everything. the kernel code should be cleaned up to remove this fork as much
+    // as possible because it's becoming harder to read and maintain, and there is a lot of duplicate
+    // code paths that need to be kept in sync. 
+
+#if OS_CAPS(SYS_SCHEDULER)
+    code_t result = CODE_SUCCESS;
+    info("kernel has finished loading, starting schedulers on all cpu cores");
+
+    // start all schedulers, they will take over from here
+    // load in a decrementing loop so the first cpu core (0.0) is started last since it is
+    // the main core and where this code is running from
+    // this ensures all other schedulers are started and running before we start the main one which
+    // will take over the main loop
+    for (inst_num_t icpu = BOARD_CPU_COUNT; icpu > 0; icpu--) {
+        for (inst_num_t icore = BOARD_CPU_CORE_COUNT; icore > 0; icore--) {
+            id8_t sched_id = ((icpu - 1) * BOARD_CPU_CORE_COUNT) + (icore - 1);
+            sys_scheduler_t *sched = &__schedulers[sched_id];
+            info("starting scheduler %i on cpu_core%i.%i", sched->id, icpu - 1, icore - 1);
+            result = sys_scheduler_start(sched);
+            if (FAILURE) {
+                fatal(result, "failed to start scheduler %i on cpu_core%i.%i", sched->id, icpu - 1, icore - 1);
+            } else {
+                info("successfully started scheduler %i on cpu_core%i.%i", sched->id, icpu - 1, icore - 1);
+            }
+        }
+    }
+#else
+    info("kernel has finished starting up, entering main loop");
+    result = __main_loop();
+
+    info("main loop has exited with code %i", result);
+#endif
 }
 
 #if OS_CAPS(SYS_SCHEDULER)
@@ -370,7 +507,12 @@ sys_scheduler_t *sys_scheduler_find_by_core_num(inst_num_t core_num) {
 }
 #endif
 
-static void __init_board_callback(timed_func_t *timer) {
+static void __init_local_board() {
+    if (sys.board != NULL) {
+        error(CODE_INVALID_STATE, "board is already initialized");
+        return;
+    }
+
     debug("initializing board");
     sys.board = &BOARD_LOCAL;
     board_t *result = board_create_local();
@@ -386,15 +528,18 @@ static void __init_board_callback(timed_func_t *timer) {
             cpu_core_t *core = &cpu->cores[icore];
             id8_t sched_id = (icpu * BOARD_CPU_CORE_COUNT) + icore;
 
-            try(sys_scheduler_init(&__schedulers[sched_id], core));
-
-
-            // if (sched_id > 0) {
-            //     sys_scheduler_start(&__schedulers[sched_id]);
-            // }
+            if (sched_id == 0) {
+                try(sys_scheduler_init(&__schedulers[sched_id], core, __os_begin_frame_handler, __os_end_frame_handler));
+            } else {
+                try(sys_scheduler_init(&__schedulers[sched_id], core, NULL, NULL));
+            }
         }
     }
 #endif
+}
+
+static void __init_board_callback(timed_func_t *timer) {
+    __init_local_board();
 }
 
 static void __load_modules_callback(timed_func_t *timer) {
@@ -405,12 +550,13 @@ static void __load_modules_callback(timed_func_t *timer) {
     }
 }
 
+#if !OS_CAPS(SYS_SCHEDULER)
 static void __start_modules_callback(timed_func_t *timer) {
     *retval = start_registered_modules();
 
     if (*retval == CODE_SUCCESS) {
         timer->repeat_type = TIMED_REPEAT_NONE;
-        __on_os_started();
+        __kernel_loaded = true;
     } else if (*retval == CODE_PARTIAL_SUCCESS) {
         timer->repeat_type = TIMED_REPEAT_REL_FRAME;
         timer->repeat = TIMED_ARGS_FRAME(FRAME_START_NEXT_MODULE);
@@ -418,10 +564,9 @@ static void __start_modules_callback(timed_func_t *timer) {
         fatal(*retval, "failed to start modules");
     }
 }
+#endif
 
-code_t os_run() {
-    __run_startup_tasks();
-    
+code_t os_run() {    
     // init memory tracking
     mem_update_frame(0);
 
@@ -432,35 +577,27 @@ code_t os_run() {
     sys.id = 0x0;
 #endif
 
+#if !OS_CAPS(SYS_SCHEDULER)
     if (irq_enqueue_event_handler == NULL) {
         // setup default event queue handler for IRQs
         irq_enqueue_event_handler = __os_enqueue_event;
     }
+#endif
 
-#if OS_CAPS(SYS_PROC)
-    main_proc.id = MAIN_PROC_ID;
-    main_proc.impl = NULL;
-    main_proc.proc_init = NULL;
-    main_proc.proc_update = __sys_proc_update;
-    main_proc.proc_dispose = __sys_proc_exit;
-    main_proc.state = PROC_STATUS_INIT;
-    main_proc.retval = CODE_SUCCESS;
-    retval = &main_proc.retval;
-#else
     code_t __retval = CODE_SUCCESS;
     retval = &__retval;
-#endif
 
-#if CFG(THREADING_ENABLED)
-    thread_schedulers_init();
-    main_thread = thread_create(THREAD_PRIORITY_MIN, &main_proc, NULL);
+// #if CFG(THREADING_ENABLED)
+//     thread_schedulers_init();
+//     main_thread = thread_create(THREAD_PRIORITY_MIN, &main_proc, NULL);
 
-    port_start_first_task();
-#endif
+//     port_start_first_task();
+// #endif
 
     stopwatch_init(&sys.clk, TIME_PREC_S, true);
     sys.clk.owner = &sys;
     
+#if !OS_CAPS(SYS_SCHEDULER)
 #if OS_CAPS(CORE_EVENTS)
     queue_config_t queue_args = QUEUE_CONFIG();
     debug_name_set(&queue_args, "os_event_queue");
@@ -481,6 +618,7 @@ code_t os_run() {
     pool_args.preserve_returned_values = true;
     // pool_args.log_config = &queue_log_config;
     try(event_pool_init(&__event_pool, &pool_args));
+#endif
 
 #if CFG(SYSCOMM_ENABLED)
     syscomm_init(&sys.comm);
@@ -488,18 +626,18 @@ code_t os_run() {
 
     sys.state = OS_STATE_STARTING;
 
-#if CFG(SYSTICK_ENABLED)
-    debug("enabling systick update routine at %ims", CFG_SYS_UPDATE_INTERVAL_MS);
-    hal_sys_tick_register(__systick_handler, CFG_SYS_SYSTICK_HZ);
-#else
-    while (sys.state < OS_STATE_STOP_REQUESTED) {
-        __os_update();
+    __init_local_board();
+    __run_startup_tasks();
+
+    while (!__kernel_loaded && sys.state < OS_STATE_STOP_REQUESTED) {
+        __continue_loading();
 
 #if CFG_SYS_UPDATE_INTERVAL_MS
         sleep_ms(CFG_SYS_UPDATE_INTERVAL_MS);
 #endif
     }
-#endif
+
+    __on_kernel_loaded();
 
     if (sys.state == OS_STATE_STOP_REQUESTED) {
         *retval = __os_shutdown();
@@ -523,7 +661,7 @@ code_t os_shutdown() {
 }
 
 
-
+#if !OS_CAPS(SYS_SCHEDULER)
 /********* QUEUED EVENTS *********/
 // TODO: move these somewhere else?
 code_t __os_enqueue_event(event_args_t *eargs, event_handler_t dispose_callback) {
@@ -588,7 +726,7 @@ static void __process_queued_events() {
         }
     } while (i < max && qe != NULL);
 }
-
+#endif
 
 
 static void __run_startup_tasks() {
@@ -628,7 +766,25 @@ static void __run_startup_tasks() {
     }
 }
 
+#if !OS_CAPS(SYS_SCHEDULER)
+WEAK void yield() {
+#if OS_CAPS(SYS_THREAD)
+    thread_yield();
+#elif OS_CAPS(SYS_PROC)
+    if_try(proc_yield()) {
+        if_try(context_store()) {
+            // switch to the next proc using the scheduler
+        }
+    }
+#else
+    // nothing to yield to, simply process any queued events
+#if OS_CAPS(CORE_EVENTS)
+    __process_queued_events();
+#endif
 
+#endif
+}
+#endif
 
 
 WEAK code_t hal_sys_translate_native_code(int native_code) {

@@ -53,6 +53,16 @@ code_t board_init(board_t *self, bool init_gpio) {
 #ifndef BOARD_PIN_COUNT
 #error "Board specifications must be defined"
 #endif
+
+    validatec(self != NULL, CODE_NULL_REF);
+    if (self->is_initialized) {
+        return error(CODE_INVALID_STATE, "board is already initialized");
+    } else {
+        // pre-emptively mark as initialized to prevent recursive init calls
+        // and errors due to requesting resources during the init process
+        self->is_initialized = true;
+    }
+
     debug("initializing board");
 
     int i = 0;
@@ -200,8 +210,21 @@ code_t board_init(board_t *self, bool init_gpio) {
     return hal_board_after_init(self);
 }
 
+static bool __validate_initialized(board_t *self) {
+    if (self == NULL) {
+        error(CODE_NULL_REF, "board is NULL");
+        return false;
+    }
+    if (!self->is_initialized) {
+        error(CODE_UNINITIALIZED, "board is not initialized");
+    }
+    return self->is_initialized;
+}
+
 #if OS_CAPS(IO_CPU)
 cpu_t *board_get_cpu(board_t *self, cpu_id_t cpu_id) {
+    if (!__validate_initialized(self)) return NULL;
+
     cpu_t *cpu = NULL;
     for (int i = 0; i < self->cpu_cnt; i++) {
         if (self->cpu[i].id == cpu_id) {
@@ -212,6 +235,8 @@ cpu_t *board_get_cpu(board_t *self, cpu_id_t cpu_id) {
 }
 
 cpu_core_t *board_get_cpu_core(board_t *self, cpu_id_t cpu_id, inst_num_t core_num) {
+    if (!__validate_initialized(self)) return NULL;
+
     if (core_num >= BOARD_CPU_CORE_COUNT) {
         error(CODE_INVALID_PARAM, "invalid core_num: %i", core_num);
         return NULL;
@@ -232,6 +257,8 @@ cpu_core_t *board_get_current_cpu_core(board_t *self) {
 }
 
 WEAK cpu_core_t *hal_board_get_available_cpu_core(board_t *self) {
+    if (!__validate_initialized(self)) return NULL;
+
     // TODO: this selection logic could be improved, and/or criteria should be configurable
     if (self == NULL) {
         error(CODE_NULL_REF, "board_get_available_cpu_core: board is NULL");
@@ -265,6 +292,8 @@ WEAK cpu_core_t *hal_board_get_available_cpu_core(board_t *self) {
 }
 
 WEAK code_t hal_board_get_available_cpu(board_t *self, cpu_t **out_cpu) {
+    if (!__validate_initialized(self)) return CODE_UNINITIALIZED;
+
     validatec(self != NULL, CODE_NULL_REF);
     validatec(out_cpu != NULL, CODE_NULL_REF);
 
@@ -289,6 +318,8 @@ WEAK code_t hal_board_get_available_cpu(board_t *self, cpu_t **out_cpu) {
 }
 
 cpu_t *board_get_available_cpu(board_t *self) {
+    if (!__validate_initialized(self)) return NULL;
+
     cpu_t *out_cpu = NULL;
     if_try(hal_board_get_available_cpu(self, &out_cpu)) {
         return out_cpu;
@@ -306,6 +337,8 @@ cpu_core_t *board_get_available_cpu_core(board_t *self) {
 #if OS_CAPS(IO_GPIO)
 /* does not check or guarantee a claim on the returned pin */
 __attribute__((weak)) io_pin_t *board_get_pin(board_t *self, pin_number_t pin_num, pin_num_scheme_t scheme) {
+    if (!__validate_initialized(self)) return NULL;
+
     return gpio_ctrl_get_pin(&self->gpio, pin_num, scheme);
     
     // if (pin_num < 0 || pin_num >= self->io_pin_cnt) {
@@ -317,6 +350,8 @@ __attribute__((weak)) io_pin_t *board_get_pin(board_t *self, pin_number_t pin_nu
 
 
 __attribute__((weak)) bool board_can_claim_pin(board_t *self, pin_number_t pin_num, pin_num_scheme_t scheme) {
+    if (!__validate_initialized(self)) return false;
+
     return !hw_claims_is_claimed(&self->gpio.claims, pin_num) 
         && (pin_num >= 0 && pin_num < self->io_pin_cnt)
         && !io_pin_is_reserved(pin_num, scheme);
@@ -324,6 +359,8 @@ __attribute__((weak)) bool board_can_claim_pin(board_t *self, pin_number_t pin_n
 
 // TODO: claim owner to be passed in. can verify if is already owned. allow for multiple claimants?
 io_pin_t *board_claim_pin(board_t *self, pin_number_t pin_num, pin_num_scheme_t scheme) {
+    if (!__validate_initialized(self)) return NULL;
+
     if (io_pin_is_reserved(pin_num, scheme)) {
         error(CODE_INVALID_PARAM, "pin %i is reserved", pin_num);
         return NULL;
@@ -341,6 +378,8 @@ io_pin_t *board_claim_pin(board_t *self, pin_number_t pin_num, pin_num_scheme_t 
 }
 
 bool board_try_claim_pin(board_t *self, pin_number_t pin_num, pin_num_scheme_t scheme, io_pin_t *out_pin) {
+    if (!__validate_initialized(self)) return false;
+
     return gpio_ctrl_try_claim_pin(&self->gpio, pin_num, scheme, out_pin != NULL ? &out_pin : NULL);
     
     // if (!board_can_claim_pin(self, pin_num)) {
@@ -359,6 +398,8 @@ bool board_try_claim_pin(board_t *self, pin_number_t pin_num, pin_num_scheme_t s
 }
 
 bool board_release_pin(board_t *self, pin_number_t pin_num, pin_num_scheme_t scheme) {
+    if (!__validate_initialized(self)) return false;
+
     io_pin_t *pin = board_get_pin(self, pin_num, scheme);
     if (pin == NULL) {
         error(CODE_INVALID_ARGS, "invalid pin_num: %i", pin_num);
@@ -371,6 +412,8 @@ bool board_release_pin(board_t *self, pin_number_t pin_num, pin_num_scheme_t sch
 
 #if OS_CAPS(IO_PWM_OUT)
 code_t board_claim_available_pwmout(board_t *self, pwmout_t **out_pwmout) {
+    if (!__validate_initialized(self)) return CODE_UNINITIALIZED;
+
     try_fail(board_get_available_pwmout(self, out_pwmout));
 
     if (*out_pwmout == NULL) {
@@ -385,6 +428,8 @@ code_t board_claim_available_pwmout(board_t *self, pwmout_t **out_pwmout) {
 }
 
 code_t board_claim_pwmout(board_t *self, inst_num_t inst_num, pwmout_t **out_pwmout) {
+    if (!__validate_initialized(self)) return CODE_UNINITIALIZED;
+
     validatec(self != NULL, CODE_NULL_REF);
     validatec(out_pwmout != NULL, CODE_NULL_REF);
 
@@ -402,6 +447,8 @@ code_t board_claim_pwmout(board_t *self, inst_num_t inst_num, pwmout_t **out_pwm
 }
 
 code_t board_get_available_pwmout(board_t *self, pwmout_t **out_pwmout) {
+    if (!__validate_initialized(self)) return CODE_UNINITIALIZED;
+
     validatec(self != NULL, CODE_NULL_REF);
     validatec(out_pwmout != NULL, CODE_NULL_REF);
 
@@ -415,6 +462,8 @@ code_t board_get_available_pwmout(board_t *self, pwmout_t **out_pwmout) {
 }
 
 code_t board_get_pwmout(board_t *self, inst_num_t inst_num, pwmout_t **out_pwmout) {
+    if (!__validate_initialized(self)) return CODE_UNINITIALIZED;
+
     validatec(self != NULL, CODE_NULL_REF);
     validatec(out_pwmout != NULL, CODE_NULL_REF);
 
@@ -430,6 +479,8 @@ code_t board_get_pwmout(board_t *self, inst_num_t inst_num, pwmout_t **out_pwmou
 
 #if OS_CAPS(IO_UART)
 __attribute__((weak)) uart_t *board_get_uart(board_t *self, inst_num_t inst_num) {
+    if (!__validate_initialized(self)) return NULL;
+
     // TODO: validation, return code_t
     return &self->uart[inst_num];
 }
@@ -437,6 +488,8 @@ __attribute__((weak)) uart_t *board_get_uart(board_t *self, inst_num_t inst_num)
 
 #if OS_CAPS(IO_SPI)
 __attribute__((weak)) spi_bus_t *board_get_spi(board_t *self, inst_num_t inst_num) {
+    if (!__validate_initialized(self)) return NULL;
+
     // TODO: validation, return code_t
     if (inst_num >= BOARD_SPI_COUNT) {
         error(CODE_INVALID_INST, "invalid spi number: %i", inst_num);
@@ -448,6 +501,8 @@ __attribute__((weak)) spi_bus_t *board_get_spi(board_t *self, inst_num_t inst_nu
 
 #if OS_CAPS(IO_ADC)
 __attribute__((weak)) input_adc_t *board_get_adc(board_t *self, inst_num_t inst_num) {
+    if (!__validate_initialized(self)) return NULL;
+
     // TODO: validation, return code_t
     if (inst_num >= BOARD_ADC_COUNT) {
         error(CODE_INVALID_INST, "invalid adc number: %i", inst_num);
@@ -458,6 +513,8 @@ __attribute__((weak)) input_adc_t *board_get_adc(board_t *self, inst_num_t inst_
 }
 
 input_adc_t *board_claim_adc(board_t *self, inst_num_t inst_num) {
+    if (!__validate_initialized(self)) return NULL;
+
     input_adc_t *adc = board_get_adc(self, inst_num);
     if (adc == NULL) {
         error(CODE_INVALID_PARAM, "invalid adc number: %i", inst_num);
@@ -474,6 +531,8 @@ input_adc_t *board_claim_adc(board_t *self, inst_num_t inst_num) {
 
 #if OS_CAPS(IO_DMA)
 dma_channel_t *board_get_dma_ch(board_t *self, inst_num_t inst_num) {
+    if (!__validate_initialized(self)) return NULL;
+
     if (inst_num >= BOARD_DMA_CH_COUNT) {
         error(CODE_INVALID_PARAM, "invalid dma channel number: %i", inst_num);
         return NULL;
@@ -482,6 +541,8 @@ dma_channel_t *board_get_dma_ch(board_t *self, inst_num_t inst_num) {
 }
 
 __attribute__((weak)) code_t board_claim_dma_ch(board_t *self, inst_num_t inst_num, dma_channel_t **dma_out) {
+    if (!__validate_initialized(self)) return CODE_UNINITIALIZED;
+
     if (hw_claims_try(&self->dma.claims, inst_num, true)) {
         *dma_out = &self->dma.channels[inst_num];
         debug("dma channel %i claimed", inst_num);
@@ -491,10 +552,12 @@ __attribute__((weak)) code_t board_claim_dma_ch(board_t *self, inst_num_t inst_n
     return CODE_SUCCESS;
 }
 
-__attribute__((weak)) code_t hal_board_claim_available_dma_ch(board_t *board, inst_num_t *ch_out) {
+__attribute__((weak)) code_t hal_board_claim_available_dma_ch(board_t *self, inst_num_t *ch_out) {
+    if (!__validate_initialized(self)) return CODE_UNINITIALIZED;
+
     // return first inst from board that isn't in used
-    for (int i = 0; i < board->dma.channel_count; i++) {
-        if (!hw_claims_is_claimed(&board->dma.claims, i)) {
+    for (int i = 0; i < self->dma.channel_count; i++) {
+        if (!hw_claims_is_claimed(&self->dma.claims, i)) {
             *ch_out = i;
             return CODE_SUCCESS;
         }
@@ -502,18 +565,22 @@ __attribute__((weak)) code_t hal_board_claim_available_dma_ch(board_t *board, in
     return CODE_RESOURCE_UNAVAILABLE;
 }
 
-code_t board_claim_available_dma_ch(board_t *board, dma_channel_t **dma_out) {
+code_t board_claim_available_dma_ch(board_t *self, dma_channel_t **dma_out) {
+    if (!__validate_initialized(self)) return CODE_UNINITIALIZED;
+
     inst_num_t ch_out;
-    code_t result = hal_board_claim_available_dma_ch(board, &ch_out);
+    code_t result = hal_board_claim_available_dma_ch(self, &ch_out);
 
     if (result == CODE_SUCCESS) {
-        return board_claim_dma_ch(board, ch_out, dma_out);
+        return board_claim_dma_ch(self, ch_out, dma_out);
     } else {
         return error(result, "failed to find available dma channel");
     }
 }
 
 __attribute__((weak)) code_t board_release_dma_ch(board_t *self, inst_num_t inst_num) {
+    if (!__validate_initialized(self)) return CODE_UNINITIALIZED;
+
     if (hw_claims_try(&self->dma.claims, inst_num, false)) {
         return CODE_SUCCESS;
     } else {
@@ -524,10 +591,14 @@ __attribute__((weak)) code_t board_release_dma_ch(board_t *self, inst_num_t inst
 
 #if OS_CAPS(IO_IRQ)
 bool board_irq_inst_num_is_valid(board_t *self, inst_num_t inst_num) {
+    if (!__validate_initialized(self)) return false;
+
     return (inst_num >= 0 && inst_num < self->irq.irq_cnt);
 }
 
 irq_t *board_get_irq(board_t *self, inst_num_t inst_num) {
+    if (!__validate_initialized(self)) return NULL;
+
     if (inst_num >= self->irq.irq_cnt) {
         error(CODE_INVALID_PARAM, "invalid irq number: %i", inst_num);
         return NULL;
@@ -538,6 +609,8 @@ irq_t *board_get_irq(board_t *self, inst_num_t inst_num) {
 
 // TODO: irq claims to prevent conflicts
 irq_t *board_get_irq_type(board_t *self, irq_type_t type, inst_num_t sub_inst_num) {
+    if (!__validate_initialized(self)) return NULL;
+
     inst_num_t irq_inst = hal_irq_get_type_inst(type, sub_inst_num);
     irq_t *irq = board_get_irq(self, irq_inst);
 
@@ -554,6 +627,8 @@ irq_t *board_get_irq_type(board_t *self, irq_type_t type, inst_num_t sub_inst_nu
 }
 
 irq_t *board_get_gpio_irq(board_t *self, pin_number_t pin_num) {
+    if (!__validate_initialized(self)) return NULL;
+
     irq_t *irq = board_get_irq_type(self, IRQ_TYPE_GPIO, pin_num);
     irq->sub_inst_num = pin_num;
     return irq;
@@ -622,16 +697,22 @@ code_t io_pin_irq_remove_callback(io_pin_t *self, event_handler_t callback) {
 }
 
 irq_mask_tr board_get_irq_user_mask(board_t *self) {
+    if (!__validate_initialized(self)) return 0;
+
     return irq_ctrl_get_user_mask(&self->irq);
 }
 
 irq_mask_tr board_get_irq_hardware_mask(board_t *self) {
+    if (!__validate_initialized(self)) return 0;
+
     return irq_ctrl_get_hardware_mask(&self->irq);
 }
 #endif
 
 #if OS_CAPS(IO_I2C)
 i2c_t *board_get_i2c(board_t *self, inst_num_t inst) {
+    if (!__validate_initialized(self)) return NULL;
+
     if (inst >= BOARD_I2C_COUNT) {
         error(CODE_INVALID_PARAM, "invalid i2c number: %i", inst);
         return NULL;

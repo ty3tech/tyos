@@ -52,7 +52,14 @@ typed_pool_def(event, queued_event);
 typedef code_t (*enqueue_event_handler_t)(event_args_t *eargs, event_handler_t dispose_callback);
 
 
+#if !OS_CAPS(SYS_SCHEDULER)
+#ifndef EVENT_COORDINATOR
 extern event_coordinator_t *event_coordinator;
+#define EVENT_COORDINATOR event_coordinator
+#endif
+#else
+#define EVENT_COORDINATOR ((event_coordinator_t *)NULL)
+#endif
 
 
 event_t *event_create();

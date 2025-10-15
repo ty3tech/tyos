@@ -41,7 +41,14 @@ static code_t __pico_board_init(pico_board_t *self) {
     // sleep_ms(100);
 #endif
 
-    return board_init(self->base, true);
+    code_t result = board_init(self->base, true);
+
+#if OS_CAPS(IO_CPU)
+    // must call rp2_cpu_init after board_init to ensure the board and its cpus/irqs are initialized first
+    rp2_cpu_init();
+#endif
+    
+    return result;
 }
 
 code_t hal_board_init(board_t *self) {

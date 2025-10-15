@@ -92,6 +92,8 @@ os:
         - TEXT
         - TIME:
             - HAL_TIME
+        - TIMED_FUNCS:
+            - OS_CORE_TIME
     ic:
         - DISPLAY_MGR:
             - OS_IC_DISPLAYS
@@ -300,29 +302,39 @@ os:
             - OS_CORE_LINKLIST
             - OS_CORE_POOL
             - OS_IO_IRQ
-        - COMM:
-            - OS_CORE_EVENTS
-            - OS_CORE_HASHTABLE
-            - OS_CORE_LINKLIST
-            - OS_CORE_SERIALIZATION
+        - CONTEXT:
+            - OS_IO_CPU
+        - DOORBELL:
+            - OS_IO_CPU
+            - OS_SYS_MULTICORE
         - IPC:
             - OS_SYS_PROC
             - OS_CORE_STREAM
-        - MODULES:
-            - OS_CORE_EVENTS
-            - OS_CORE_HASHTABLE
-            - OS_CORE_ARRAYLIST
+        - KERNEL
         - MAIN:
             - OS_SYS_MODULES
             - OS_CORE_TIME
             - OS_CORE_LINKLIST
+        - MODULES:
+            - OS_CORE_EVENTS
+            - OS_CORE_HASHTABLE
+            - OS_CORE_ARRAYLIST
+        - MULTICORE:
+            - OS_IO_CPU
         - PROC:
             - OS_IO_CPU
         - SCHEDULER:
+            - OS_SYS_KERNEL
             - HAL_MULTICORE
             - OS_CORE_EVENTS
             - OS_CORE_TIME
             - OS_SYS_PROC
+        - SYSCOM:
+            - OS_CORE_EVENTS
+            - OS_CORE_HASHTABLE
+            - OS_CORE_LINKLIST
+            - OS_CORE_SERIALIZATION
+        - TASK
         - THREAD:
             - OS_IO_IRQ
     shared:

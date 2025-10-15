@@ -10,7 +10,7 @@
 
 
 
-#if OS_CAPS(CORE_TIME)
+#if OS_CAPS(CORE_TIMED_FUNCS)
 
 //======== TIMED_FUNCS ========//
 
@@ -22,115 +22,22 @@
 static bool __timed_funcs_initialized = false;
 static idgen_t __timed_func_idgen = IDGEN_INIT;
 
-// TODO: should we use a pool for these? seems like a good candidate
-// TODO: should we use a linklist for these? seems like a good candidate. i think it was
-// created before linklist existed
-// TODO: can we merge frame_func and timed_func? the answer is yes.
-// typedef struct __timed_func {
-//     id32_t id;
-//     void (*func)(void *state);
-//     ticks_t target_ticks;
-//     ticks_t repeat;
-//     void *state;
-//     struct __timed_func *next;
-// } timed_func_t;
-
-static timed_func_t *__exec_func = NULL;
+#if OS_CAPS(IO_CPU)
+#define EXEC_FUNC CPU_CORE_CURRENT->exec_timed_func
+#define TIMED_FUNCS CPU_CORE_CURRENT->timed_funcs
+#else
+static timed_func_t *EXEC_FUNC = NULL;
+static sortlist_t TIMED_FUNCS;
+#endif
 static pool_t __timed_func_pool;
-static sortlist_t __timed_funcs;
 
 static component_log_t __log;
-#define __verbose(_msg, ...) component_verbose(&__log, __FILE__ "::" LINE_NUM_STR "[" STR(__ASSERT_FUNC) "]: " _msg OPT_VARGS(__VA_ARGS__))
+#define __verbose(_msg, ...) component_verbose(&__log, __FILE__ "::" LINE_NUM_STR "[%s]: " _msg, __ASSERT_FUNC OPT_VARGS(__VA_ARGS__))
 #define __debug(...) component_debug(&__log, __VA_ARGS__)
 #define __info(...) component_info(&__log, __VA_ARGS__)
 #define __warn(...) component_warn(&__log, __VA_ARGS__)
 #define __error(_code, ...) component_error(&__log, _code, __VA_ARGS__)
 #define __fatal(_code, ...) component_fatal(&__log, _code, __VA_ARGS__)
-
-static bool __timed_func_is_ready(timed_func_t *timer) {
-    if (timer == NULL) {
-        __error(CODE_NULL_REF, "__timed_func_is_ready: timer is NULL");
-        return false;
-    }
-    if (timer->trigger_type == TIMED_TRIGGER_PREDICATE) {
-        return timer->trigger.predicate(timer);
-    } else if (timer->trigger_type == TIMED_TRIGGER_DELAY) {
-        // TIMED_TRIGGER_DELAY should calculate the abs_frame when it is registered and change it's trigger type
-        __error(CODE_INVALID_STATE, "__timed_func_is_ready: relative time trigger should not reach here");
-    } else if (timer->trigger_type == TIMED_TRIGGER_REL_FRAME) {
-        // TIMED_TRIGGER_REL_FRAME should calculate the abs_frame when it is registered and change it's trigger type
-        __error(CODE_INVALID_STATE, "__timed_func_is_ready: relative frame trigger should not reach here");
-    } else if (timer->trigger_type == TIMED_TRIGGER_ABS_FRAME) {
-        return timer->trigger.frame <= sys.clk.frame;
-    } else if (timer->trigger_type == TIMED_TRIGGER_PULSE) {
-        return *((byte_t *)timer->trigger.pulse_addr) > 0;
-    } else if (timer->trigger_type == TIMED_TRIGGER_TIME) {
-        return sys.clk.ticks >= timer->trigger.ticks;
-    } else {
-        __error(CODE_INVALID_STATE, "timed_func_calc_score: invalid trigger type %u", timer->trigger_type);
-        return false;
-    }
-}
-
-static uint32_t __timed_func_calc_score(timed_func_t *timer) {
-    if (timer->trigger_type == TIMED_TRIGGER_PREDICATE) {
-        bool rdy = timer->trigger.predicate(timer);
-        if (rdy) {
-            return timer->priority;
-        } else {
-            return __POSTPONE_SCORE;
-        }
-    } else if (timer->trigger_type == TIMED_TRIGGER_DELAY) {
-        return timer->trigger.ticks + timer->priority;
-    } else if (timer->trigger_type == TIMED_TRIGGER_REL_FRAME) {
-        // TIMED_TRIGGER_REL_FRAME should calculate the abs_frame when it is registered and change it's trigger type
-        __error(CODE_INVALID_STATE, "timed_func_calc_score: relative frame trigger should not reach here");
-    } else if (timer->trigger_type == TIMED_TRIGGER_ABS_FRAME) {
-        long diff = timer->trigger.frame - sys.clk.frame;
-        if (diff > 0) {
-            return diff + timer->priority;
-        } else {
-            // if diff is negative, compensate for the timer's priority, or cancel it out completely
-            if (-diff > timer->priority) {
-                return 0;
-            } else {
-                return timer->priority + diff;
-            }
-        }
-    } else if (timer->trigger_type == TIMED_TRIGGER_PULSE) {
-        bool pulse_active = *((byte_t *)timer->trigger.pulse_addr);
-        if (pulse_active) {
-            return timer->priority;
-        } else {
-            return __POSTPONE_SCORE;
-        }
-    } else if (timer->trigger_type == TIMED_TRIGGER_TIME) {
-        long diff = timer->trigger.ticks - sys.clk.ticks;
-        if (diff > 0) {
-            return diff + timer->priority;
-        } else {
-            // if diff is negative, compensate for the timer's priority, or cancel it out completely
-            if (-diff > timer->priority) {
-                return 0;
-            } else {
-                return timer->priority + diff;
-            }
-        }
-    } else {
-        __error(CODE_INVALID_STATE, "timed_func_calc_score: invalid trigger type %u", timer->trigger_type);
-        return 0;
-    }
-}
-
-static int __timed_func_compare(datatype_comparison_t *compare) {
-    timed_func_t *func_a = compare->a;
-    timed_func_t *func_b = compare->b;
-
-    uint32_t a_score = __timed_func_calc_score(func_a);
-    uint32_t b_score = __timed_func_calc_score(func_b);
-
-    return a_score - b_score;
-}
 
 static code_t __place_timed_func(timed_func_t *func) {
     validate(func != NULL);
@@ -140,7 +47,7 @@ static code_t __place_timed_func(timed_func_t *func) {
     // transform any relative frame or time triggers into absolute ones so that we don't have 
     // to keep track of when they were registered and can just use the current frame/ticks
 
-    // TODO: this can be very confusing for users, if the register a relative delay trigger,
+    // TODO: this can be very confusing for users, if they register a relative delay trigger,
     // and attempt to re-use it later, it will be converted to an absolute trigger
     // and will either trigger immediately or not at all, depending on the current time
     // we really should find a better way to handle this
@@ -152,18 +59,18 @@ static code_t __place_timed_func(timed_func_t *func) {
         func->trigger_type = TIMED_TRIGGER_TIME;
     }
 
-    return sortlist_add(&__timed_funcs, func);
+    return sortlist_add(&TIMED_FUNCS, func);
 }
 
 static timed_func_t *__find_timed_func(id32_t func_id) {
     timed_func_t *tf = NULL;
 
-    if (__exec_func != NULL && __exec_func->id == func_id) {
-        return __exec_func;
+    if (EXEC_FUNC != NULL && EXEC_FUNC->id == func_id) {
+        return EXEC_FUNC;
     }
 
-    for (int i = 0; i < __timed_funcs.count; i++) {
-        if_try(sortlist_get_at(&__timed_funcs, i, (void **)&tf)) {
+    for (int i = 0; i < TIMED_FUNCS.count; i++) {
+        if_try(sortlist_get_at(&TIMED_FUNCS, i, (void **)&tf)) {
             if (tf->id == func_id) {
                 return tf;
             }
@@ -174,13 +81,16 @@ static timed_func_t *__find_timed_func(id32_t func_id) {
     return NULL;
 }
 
-static code_t __remove_timed_func(id32_t func_id) {
+static code_t __remove_timed_func(id32_t func_id, timed_func_t **out_timer) {
     timed_func_t *tf = NULL;
 
-    for (int i = 0; i < __timed_funcs.count; i++) {
-        if_try(sortlist_get_at(&__timed_funcs, i, (void **)&tf)) {
+    for (int i = 0; i < TIMED_FUNCS.count; i++) {
+        if_try(sortlist_get_at(&TIMED_FUNCS, i, (void **)&tf)) {
             if (tf->id == func_id) {
-                sortlist_remove_at(&__timed_funcs, i);
+                sortlist_remove_at(&TIMED_FUNCS, i);
+                if (out_timer != NULL) {
+                    *out_timer = tf;
+                }
                 return CODE_SUCCESS;
             }
         } else {
@@ -192,7 +102,7 @@ static code_t __remove_timed_func(id32_t func_id) {
 }
 
 len_t os_clear_timed_funcs() {
-    return sortlist_clear(&__timed_funcs);
+    return sortlist_clear(&TIMED_FUNCS);
 }
 
 static id32_t __os_reg_timed_func(timed_func_t *tf) {
@@ -215,7 +125,7 @@ static id32_t __os_reg_timed_func(timed_func_t *tf) {
 
 static id32_t __os_rereg_timed_func(id32_t id, timed_func_t *tf) {
     if (id > 0) {
-        if (__exec_func == NULL || __exec_func->id != id) {
+        if (EXEC_FUNC == NULL || EXEC_FUNC->id != id) {
             timed_func_t *existing = __find_timed_func(id);
             if (existing != NULL) {
                 if (existing != tf) {
@@ -230,10 +140,18 @@ static id32_t __os_rereg_timed_func(id32_t id, timed_func_t *tf) {
     return __os_reg_timed_func(tf);
 }
 
+static void __timed_func_dispose(timed_func_t *timer) {
+    if (timer == NULL) return;
+    
+    if (pool_try_return(&__timed_func_pool, timer)) {
+        // only reset the time if it was allocated from the pool
+        timed_func_reset(timer);
+    }
+}
 
 // TODO: OS level interrupt to stop a timed function in progress? sounds risky
 code_t os_stop_timed_func(id32_t func_id) {
-    if (__exec_func != NULL && __exec_func->id == func_id) {
+    if (EXEC_FUNC != NULL && EXEC_FUNC->id == func_id) {
         // TODO: maybe we want to allow this? add a flagged_for_removal field or something?
         // especially for recurring funcs, seems like the place you would generally want to stop them
         // is from within the callback itself
@@ -241,71 +159,75 @@ code_t os_stop_timed_func(id32_t func_id) {
         return CODE_INVALID_STATE;
     }
     
-    return __remove_timed_func(func_id);
-}
+    timed_func_t *timer = NULL;
+    code_t result = __remove_timed_func(func_id, &timer);
 
-static void __timed_func_dispose(timed_func_t *timer) {
-    if (pool_try_return(&__timed_func_pool, timer)) {
-        // only reset the time if it was allocated from the pool
-        timed_func_reset(timer);
+    if (timer != NULL) {
+        __timed_func_dispose(timer);
+    } else if (result == CODE_NOT_FOUND) {
+        __warn("timed function %u not found", func_id);
+    } else if (FAILURE) {
+        __error(result, "failed to remove timed function %u", func_id);
     }
+
+    return result;
 }
 
 code_t os_exec_timed_funcs(frame_t frame) {
     if (!__timed_funcs_initialized) return CODE_UNINITIALIZED;
 
-    if (__exec_func != NULL) {
-        return __error(CODE_INVALID_STATE, "timed function %u is already executing", __exec_func->id);
+    if (EXEC_FUNC != NULL) {
+        return __error(CODE_INVALID_STATE, "timed function %u is already executing", EXEC_FUNC->id);
     }
 
     
-    if (__timed_funcs.count == 0) {
+    if (TIMED_FUNCS.count == 0) {
         return CODE_SUCCESS;
-    } else if (__timed_funcs.auto_sort) {
+    } else if (TIMED_FUNCS.auto_sort) {
         // if the list is set to auto-sort, we need to disable it while we process
         // otherwise, we could end up with a circular list. the process routine expects items
         // that are re-registered to be at the end of the list, and if we auto-sort
         // they could end up anywhere
         // warn("os_exec_timed_funcs: timed_funcs list is set to auto-sort, this can cause problems. disabling while processing...");
-        __timed_funcs.auto_sort = false;
-    } else if (!__timed_funcs.is_sorted) {
-        if_not_try(sortlist_sort(&__timed_funcs)) {
+        TIMED_FUNCS.auto_sort = false;
+    } else if (!TIMED_FUNCS.is_sorted) {
+        if_not_try(sortlist_sort(&TIMED_FUNCS)) {
             return __error(CODE_INVALID_STATE, "failed to sort timed functions");
         }
     }
     
-    bool auto_sort_revert = __timed_funcs.auto_sort;
+    bool auto_sort_revert = TIMED_FUNCS.auto_sort;
     
     code_t result = CODE_SUCCESS;
     timed_func_t *prev = NULL;
-    timed_func_t *tf = sortlist_peek_head(&__timed_funcs);
-    timed_func_t *tail = sortlist_peek_tail(&__timed_funcs);
+    timed_func_t *tf = sortlist_peek_head(&TIMED_FUNCS);
+    timed_func_t *tail = sortlist_peek_tail(&TIMED_FUNCS);
 
     if (tf == NULL) {
-        return __error(CODE_NULL_REF, "timed_funcs head is NULL but count is %u", __timed_funcs.count);
+        return __error(CODE_NULL_REF, "timed_funcs head is NULL but count is %u", TIMED_FUNCS.count);
     }
 
-    while (tf != NULL && __timed_func_is_ready(tf)) {
-        if (__exec_func != NULL) {
-            return __error(CODE_INVALID_STATE, "timed function %u is already executing", __exec_func->id);
+    while (tf != NULL && timed_func_is_ready(tf)) {
+        if (EXEC_FUNC != NULL) {
+            return __error(CODE_INVALID_STATE, "timed function %u is already executing", EXEC_FUNC->id);
         }
 
         if (prev != NULL && tf == prev) {
             return __error(CODE_INVALID_STATE, "timed function list has a circular reference, func_id=%u", tf->id);
         }
         
-        tf = sortlist_dequeue(&__timed_funcs);
+        tf = sortlist_dequeue(&TIMED_FUNCS);
 
         if (tf == NULL) {
             return __error(CODE_NULL_REF, "failed to dequeue timed function");
         }
         
-        __exec_func = tf;
-        timed_func_handler_t callback = __exec_func->callback;
+        EXEC_FUNC = tf;
+        timed_func_handler_t callback = EXEC_FUNC->callback;
 
         if (callback == NULL) {
             __error(CODE_INVALID_STATE, "timed function %u has no function", tf->id);
-            __exec_func = NULL;
+            EXEC_FUNC = NULL;
             continue;
         }
 
@@ -313,50 +235,50 @@ code_t os_exec_timed_funcs(frame_t frame) {
         
         callback(tf);
 
-        if (__exec_func->repeat_type == TIMED_REPEAT_ONCE) {
-            __exec_func->trigger_type = TIMED_TRIGGER_REL_FRAME;
-            __exec_func->trigger.frame = sys.clk.frame + 1;
-            __exec_func->repeat_type = TIMED_REPEAT_NONE;
-            __exec_func->repeat.frame = 0;
-        } else if (__exec_func->repeat_type == TIMED_REPEAT_REL_FRAME) {
-            __exec_func->trigger_type = TIMED_TRIGGER_REL_FRAME;
-            __exec_func->trigger.frame = __exec_func->repeat.frame;
-        } else if (__exec_func->repeat_type == TIMED_REPEAT_ABS_FRAME) {
-            __exec_func->trigger_type = TIMED_TRIGGER_ABS_FRAME;
-            __exec_func->trigger.frame = __exec_func->repeat.frame;
-        } else if (__exec_func->repeat_type == TIMED_REPEAT_PULSE) {
-            __exec_func->trigger_type = TIMED_TRIGGER_PULSE;
-            __exec_func->trigger.pulse_addr = __exec_func->repeat.pulse_addr;
-        } else if (__exec_func->repeat_type == TIMED_REPEAT_TIME) {
-            __exec_func->trigger_type = TIMED_TRIGGER_TIME;
-            __exec_func->trigger.ticks = __exec_func->repeat.ticks;
-        } else if (__exec_func->repeat_type == TIMED_REPEAT_DELAY) {
-            __exec_func->trigger_type = TIMED_TRIGGER_DELAY;
-            __exec_func->trigger.ticks = __exec_func->repeat.ticks;
-        } else if (__exec_func->repeat_type == TIMED_REPEAT_COUNTDOWN) {
-            if (__exec_func->repeat.count > 0) {
-                __exec_func->repeat.count--;
-                __exec_func->trigger_type = TIMED_TRIGGER_IMMEDIATE;
+        if (EXEC_FUNC->repeat_type == TIMED_REPEAT_ONCE) {
+            EXEC_FUNC->trigger_type = TIMED_TRIGGER_REL_FRAME;
+            EXEC_FUNC->trigger.frame = sys.clk.frame + 1;
+            EXEC_FUNC->repeat_type = TIMED_REPEAT_NONE;
+            EXEC_FUNC->repeat.frame = 0;
+        } else if (EXEC_FUNC->repeat_type == TIMED_REPEAT_REL_FRAME) {
+            EXEC_FUNC->trigger_type = TIMED_TRIGGER_REL_FRAME;
+            EXEC_FUNC->trigger.frame = EXEC_FUNC->repeat.frame;
+        } else if (EXEC_FUNC->repeat_type == TIMED_REPEAT_ABS_FRAME) {
+            EXEC_FUNC->trigger_type = TIMED_TRIGGER_ABS_FRAME;
+            EXEC_FUNC->trigger.frame = EXEC_FUNC->repeat.frame;
+        } else if (EXEC_FUNC->repeat_type == TIMED_REPEAT_PULSE) {
+            EXEC_FUNC->trigger_type = TIMED_TRIGGER_PULSE;
+            EXEC_FUNC->trigger.pulse_addr = EXEC_FUNC->repeat.pulse_addr;
+        } else if (EXEC_FUNC->repeat_type == TIMED_REPEAT_TIME) {
+            EXEC_FUNC->trigger_type = TIMED_TRIGGER_TIME;
+            EXEC_FUNC->trigger.ticks = EXEC_FUNC->repeat.ticks;
+        } else if (EXEC_FUNC->repeat_type == TIMED_REPEAT_DELAY) {
+            EXEC_FUNC->trigger_type = TIMED_TRIGGER_DELAY;
+            EXEC_FUNC->trigger.ticks = EXEC_FUNC->repeat.ticks;
+        } else if (EXEC_FUNC->repeat_type == TIMED_REPEAT_COUNTDOWN) {
+            if (EXEC_FUNC->repeat.count > 0) {
+                EXEC_FUNC->repeat.count--;
+                EXEC_FUNC->trigger_type = TIMED_TRIGGER_IMMEDIATE;
             }
 
-            if (__exec_func->repeat.count == 0) {
-                __exec_func->repeat_type = TIMED_REPEAT_NONE;
-                __exec_func->trigger_type = TIMED_TRIGGER_NONE;
+            if (EXEC_FUNC->repeat.count == 0) {
+                EXEC_FUNC->repeat_type = TIMED_REPEAT_NONE;
+                EXEC_FUNC->trigger_type = TIMED_TRIGGER_NONE;
             }
         }
 
-        tf = sortlist_peek_head(&__timed_funcs);
+        tf = sortlist_peek_head(&TIMED_FUNCS);
 
         // if __exec_func re-registered itself, and the list was empty, it could end up being at the head again
         // otherwise, if we see it again, it could indicate a circular reference
-        if (tf == __exec_func && __exec_func->repeat_type == TIMED_REPEAT_NONE) {
+        if (tf == EXEC_FUNC && EXEC_FUNC->repeat_type == TIMED_REPEAT_NONE) {
             result = __error(CODE_INVALID_STATE, "timed function list has a circular reference, func_id=%u", tf->id);
-            __exec_func = NULL;
+            EXEC_FUNC = NULL;
             break;
         }
         
-        prev = __exec_func;
-        __exec_func = NULL;
+        prev = EXEC_FUNC;
+        EXEC_FUNC = NULL;
 
         if (prev->repeat_type == TIMED_REPEAT_NONE) {
             __timed_func_dispose(prev);
@@ -372,12 +294,12 @@ code_t os_exec_timed_funcs(frame_t frame) {
         }
     }
 
-    if (__exec_func != NULL) {
-        result = __error(CODE_INVALID_STATE, "timed function %u is still executing after exiting loop", __exec_func->id);
+    if (EXEC_FUNC != NULL) {
+        result = __error(CODE_INVALID_STATE, "timed function %u is still executing after exiting loop", EXEC_FUNC->id);
     }
 
-    __exec_func = NULL;
-    __timed_funcs.auto_sort = auto_sort_revert;
+    EXEC_FUNC = NULL;
+    TIMED_FUNCS.auto_sort = auto_sort_revert;
 
     return result;
 }
@@ -402,7 +324,7 @@ id32_t os_timed_func(id32_t existing_id_or_zero, timed_trigger_type_t trigger_ty
         timed_func_t *tf = __find_timed_func(existing_id_or_zero);
 
         if (tf != NULL) {
-            if (__exec_func != NULL && __exec_func == tf) {
+            if (EXEC_FUNC != NULL && EXEC_FUNC == tf) {
                 __warn("os_timed_func: timed function %u is already executing", tf->id);
                 return tf->id;
             }
@@ -490,21 +412,22 @@ static void __init_timed_funcs(void *args) {
     pool_cfg.log_config = &log_cfg;
     pool_init(&__timed_func_pool, &pool_cfg);
 
+#if !OS_CAPS(IO_CPU)
     log_cfg.tag = "timed_funcs_list";
+
     sortlist_config_t list_cfg = SORTLIST_CONFIG();
     debug_name_set(&list_cfg, "timed_funcs_list");
     list_cfg.item_type.datatype = DATATYPE_OBJECT;
     list_cfg.item_type.size_hint = sizeof(timed_func_t);
-    list_cfg.compare = __timed_func_compare;
+    list_cfg.compare = timed_func_compare;
     list_cfg.allow_duplicates = false;
     list_cfg.auto_sort = true;
-    pool_cfg.log_config = &log_cfg;
-    sortlist_init(&__timed_funcs, &list_cfg);
-
-    component_log_init(&__log, &__timed_funcs, "timed_funcs", &log_cfg);
+    list_cfg.log_config = &log_cfg;
+    sortlist_init(&TIMED_FUNCS, &list_cfg);
+#endif
 }
 
-STARTUP_TASK(__init_timed_funcs, SET_PRIORITY(PRIORITY_MAX, -10), NULL);
+STARTUP_TASK(__init_timed_funcs, SET_PRIORITY(PRIORITY_MAX, -9), NULL);
 
 
 #endif

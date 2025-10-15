@@ -526,10 +526,10 @@ typedef struct {
     datatype_t datatype;
 } smart_array_t; 
 
-
-#define IDGEN_INIT { \
-    .__next_id = 1 \
+#define IDGEN_INIT_AT(_start_id) { \
+    .__next_id = _start_id \
 }
+#define IDGEN_INIT IDGEN_INIT_AT(1)
 
 #define IDGEN_CREATE(_name) \
 static idgen_t __##_name##_ids = IDGEN_INIT

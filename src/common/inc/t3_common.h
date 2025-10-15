@@ -225,6 +225,33 @@ extern void raise_error_type(int err_type);
 extern void raise_error_type_msg(int err_type, char *msg, ...);
 
 
+#define __DEFAULT_VALUE_bool (bool)0
+#define __DEFAULT_VALUE__Bool __DEFAULT_VALUE_bool
+#define __DEFAULT_VALUE_char (char)0
+#define __DEFAULT_VALUE_short (short)0
+#define __DEFAULT_VALUE_int (int)0
+#define __DEFAULT_VALUE_long (long)0
+#define __DEFAULT_VALUE_float (float)0.0f
+#define __DEFAULT_VALUE_double (double)0.0
+#define __DEFAULT_VALUE_int8 (int8_t)0
+#define __DEFAULT_VALUE_int16 (int16_t)0
+#define __DEFAULT_VALUE_int32 (int32_t)0
+#define __DEFAULT_VALUE_int64 (int64_t)0
+#define __DEFAULT_VALUE_uint8 (uint8_t)0
+#define __DEFAULT_VALUE_uint16 (uint16_t)0
+#define __DEFAULT_VALUE_uint32 (uint32_t)0
+#define __DEFAULT_VALUE_uint64 (uint64_t)0
+#define __DEFAULT_VALUE_inst_num_t (inst_num_t)0
+#define __DEFAULT_VALUE_ticks_t (ticks_t)0
+#define __DEFAULT_VALUE_number 0
+#define __DEFAULT_VALUE_num __DEFAULT_VALUE_number
+#define __DEFAULT_VALUE_ptr NULL
+#define __DEFAULT_VALUE_string __DEFAULT_VALUE_ptr
+#define __DEFAULT_VALUE_str __DEFAULT_VALUE_string
+
+#define DEFAULT_VALUE(_type) (__DEFAULT_VALUE_##_type)
+
+
 // TODO: add NOTICE level betweeb INFO and WARN?
 typedef enum {
     LOG_VERBOSE = 0,

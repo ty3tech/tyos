@@ -85,6 +85,38 @@ void module_register_handler(void *args) {
     module_register(*(module_reg_t *)args);
 }
 
+static code_t __module_proc_init(proc_t *proc) {
+    module_t *module = (module_t *)proc->impl;
+    if (module == NULL) {
+        return error(CODE_NULL_REF, "__module_proc_init: proc impl is NULL");
+    }
+    return module_update(module);
+}
+
+static code_t __module_proc_start(proc_t *proc) {
+    module_t *module = (module_t *)proc->impl;
+    if (module == NULL) {
+        return error(CODE_NULL_REF, "__module_proc_start: proc impl is NULL");
+    }
+    return module_start(module);
+}
+
+static code_t __module_proc_update(proc_t *proc) {
+    module_t *module = (module_t *)proc->impl;
+    if (module == NULL) {
+        return error(CODE_NULL_REF, "__module_proc_update: proc impl is NULL");
+    }
+    return module_update(module);
+}
+
+static code_t __module_proc_dispose(proc_t *proc) {
+    module_t *module = (module_t *)proc->impl;
+    if (module == NULL) {
+        return error(CODE_NULL_REF, "__module_proc_dispose: proc impl is NULL");
+    }
+    return module_dispose(module);
+}
+
 static void __load_module(void *value, index_t i, void *args) {
     sys_t *sys = args;
     module_reg_t *reg = (module_reg_t *)value;
@@ -112,21 +144,24 @@ static void __load_module(void *value, index_t i, void *args) {
         // TODO: arraylist
         sys->modules[i] = module;
         
-        module_init(module, sys, reg);
+        if_try(module_init(module, sys, reg)) {
+#if OS_CAPS(SYSCOM)
+            stream_t *comm_send, *comm_receive;
+            code_t code = module_get_comm_streams(module, &comm_send, &comm_receive);
 
-    #if OS_CAPS(SYS_COMM)
-        stream_t *comm_send, *comm_receive;
-        code_t code = module_get_comm_streams(module, &comm_send, &comm_receive);
+            if (code != CODE_SUCCESS) {
+                // this should fail eventually when all modules have comm
+                warn("failed to get comm streams from module with code: %i", code);
+            } else {
+                syscomm_add_module(&sys->comm, module, comm_send, comm_receive);
+            }
+#endif
 
-        if (code != CODE_SUCCESS) {
-            // this should fail eventually when all modules have comm
-            warn("failed to get comm streams from module with code: %i", code);
+            __loaded_mod_count++;
         } else {
-            syscomm_add_module(&sys->comm, module, comm_send, comm_receive);
+            error(result, "failed to initialize module %s with code: %i", debug_name_get(module), result);
+            sys->modules[i] = NULL;
         }
-    #endif
-
-        __loaded_mod_count++;
     }
 
     __modreg->base.mem->try_free(reg);
@@ -184,12 +219,48 @@ code_t module_init(module_t *self, sys_t *sys, module_reg_t *reg) {
     code_t result = CODE_UNHANDLED;
     self->sys = sys;
 
+    if (self->proc == NULL) {
+        self->proc = reg->proc;
+
+        if (self->proc == NULL) {
+            self->proc = MALLOC0_FROM(__modreg->base.mem, sizeof(proc_t));
+            validate_alloc(self->proc);
+        }
+    }
+
+    proc_config_t cfg = PROC_CONFIG();
+    cfg.name = debug_name_get(self);
+    cfg.impl = self;
+    cfg.priority = PRIORITY_DEFAULT;
+    cfg.init = __module_proc_init;
+    cfg.start = __module_proc_start;
+    cfg.update = __module_proc_update;
+    cfg.dispose = __module_proc_dispose;
+    cfg.state = NULL;
+    cfg.target_cpu_core_num = reg->requested_core;
+    cfg.impl = self;
+
+    if (!cfg.target_cpu_core_num.has_value) {
+        cfg.target_cpu_core_num = NULLABLE(uint8, 0);
+    }
+    
+    result = proc_init(self->proc, &cfg);
+    if (FAILURE) {
+        TRY_FREE_FROM(__modreg->base.mem, self->proc);
+        return error(result, "failed to initialize module %s proc with code: %i", debug_name_get(self), result);
+    }
+
+    cpu_core_add_proc(self->proc->cpu_core, self->proc);
+
     if (self->init != NULL) {
         debug("initializing module %x", self->id);
         result = self->init(reg);
 
         if (SUCCESS) {
             self->state = MOD_STATE_INITIALIZED;
+        } else {
+            self->state = MOD_STATE_ERROR;
+            return error(result, "module %x failed to initialize with code: %i", self->id, result);
         }
     } else {
         warn("module %x has no init function", self->id);
@@ -224,8 +295,21 @@ code_t module_start(module_t *self) {
 code_t module_update(module_t *self) {
     validate(self != NULL);
 
+#if OS_CAPS(IO_CPU)
+    if (self->proc->cpu_core != CPU_CORE_CURRENT) {
+        return error(CODE_INVALID_STATE, "module %x is being updated on core%i but is assigned to core%i", self->id, CPU_CORE_CURRENT_NUM, self->proc->cpu_core->core_num);
+    }
+#endif
+
     if (self->state == MOD_STATE_IDLE) {
         if (self->update != NULL) {
+#if OS_CAPS(SYS_PROC)
+            // TODO: ensure the module's proc is the active proc on the core
+            // really this should be handled elsewhere, either by the scheduler or kernel
+            // but for now we will do it here to be sure until all other paths are
+            // fleshed out
+            cpu_core_active_proc_set(self->proc->cpu_core, self->proc);
+#endif
             self->state = MOD_STATE_RUNNING;
             code_t result = self->update();
             self->state = MOD_STATE_IDLE;
@@ -376,8 +460,7 @@ code_t module_sys_action(sys_t *sys, module_action_t action) {
         if (sys->modules[i] != NULL) {
             switch (action) {
                 case MOD_ACTION_INIT:
-                    result = module_init(sys->modules[i], sys, NULL);
-                    break;
+                    return error(CODE_INVALID_ACTION, "MOD_ACTION_INIT should not be called from module_sys_action, use load_registered_modules instead");
                 case MOD_ACTION_START:
                     result = module_start(sys->modules[i]);
                     break;
@@ -414,10 +497,11 @@ void update_loaded_modules() {
     
     for (i = 0; i < __loaded_mod_count; i++) {
         if (sys.modules[i] != NULL) {
+            module_t *mod = sys.modules[i];
 #if MEASURE_MODULE_UPDATE_TIME
             ticks_t start = hal_get_ticks();
 #endif
-result = module_update(sys.modules[i]);
+            result = module_update(mod);
 #if MEASURE_MODULE_UPDATE_TIME
             ticks_t end = hal_get_ticks();
 #endif

@@ -8,7 +8,8 @@
 WEAK void wait_for_os_exit() {
 #if OS_CAPS(CORE_TIME)
 #include "t3/core/time.h"
-    sleep_ms(1000);
+    nop();
+    // sleep_ms(1000);
 #endif
 }
 

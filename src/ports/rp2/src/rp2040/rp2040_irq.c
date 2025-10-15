@@ -61,7 +61,7 @@ inst_num_t rp2_irq_type_to_num(irq_type_t irq_type, inst_num_t sub_inst_num) {
     } else if (irq_type == IRQ_TYPE_DMA) {
         return (inst_num_t)clampu32(DMA_IRQ_0 + sub_inst_num, DMA_IRQ_0, DMA_IRQ_1);
     } else if (irq_type == IRQ_TYPE_GPIO) {
-        return (inst_num_t)clampu32(SIO_IRQ_PROC0 + get_core_num(), SIO_IRQ_PROC0, SIO_IRQ_PROC1);
+        return (inst_num_t)clampu32(SIO_IRQ_PROC0 + sub_inst_num, SIO_IRQ_PROC0, SIO_IRQ_PROC1);
         // return (inst_num_t)IO_IRQ_BANK0;
     } else if (irq_type == IRQ_TYPE_I2C) {
         return (inst_num_t)clampu32(I2C0_IRQ + sub_inst_num, I2C0_IRQ, I2C1_IRQ);

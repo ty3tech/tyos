@@ -1,5 +1,6 @@
 #pragma once
 
+#include "t3/core/time.h"
 #include "t3/hal/core.h"
 #include "t3/hal/irq.h"
 #if OS_CAPS(SYS_PROC)
@@ -16,6 +17,8 @@ typedef struct __cpu cpu_t;
 typedef struct __cpu_core cpu_core_t;
 typedef struct __proc proc_t;
 
+
+typedef code_t (*cpu_core_entry_t)(void *args);
 
 typedef enum {
     CPU_ARCHITECTURE_UNKNOWN,
@@ -53,13 +56,18 @@ typedef struct __cpu_core {
 #endif
 #if OS_CAPS(SYS_PROC)
     sortlist_t procs;
+    proc_t *active_proc;
 #endif
     code_t result;
-    code_t(*main)(void *args);
+    cpu_core_entry_t main;
 #if OS_CAPS(CORE_EVENTS)
     event_t on_proc_added;
     event_t on_proc_removed;
     event_t on_idle;
+#endif
+#if OS_CAPS(CORE_TIMED_FUNCS)
+    sortlist_t timed_funcs;
+    timed_func_t *exec_timed_func;
 #endif
 #if OS_CAPS(IO_IRQ)
     irq_mask_tr active_irqs; // bitmask of active irqs
@@ -74,8 +82,8 @@ typedef struct __cpu {
     inst_num_t core_cnt;
     cpu_core_t cores[BOARD_CPU_CORE_COUNT];
     impl_t impl;
-    proc_t *active_proc;
-    proc_t *entry_proc;
+    // proc_t *active_proc;
+    // proc_t *entry_proc;
 } cpu_t;
 
 extern code_t hal_cpu_init(cpu_t *cpu);
@@ -86,6 +94,7 @@ extern inst_num_t hal_cpu_get_core_num();
 // called when a cpu core has become empty of processes
 extern code_t hal_cpu_core_empty(cpu_core_t *core);
 extern cpu_t *hal_cpu_get_current();
+extern code_t hal_cpu_core_run(inst_num_t core_num, cpu_core_entry_t entry_func, bool force, ticks_t await_ready_timeout, void *entry_args);
 
 
 
@@ -101,6 +110,10 @@ typedef enum {
     PROC_STATUS_PAUSED,
     PROC_STATUS_SLEEPING,
     PROC_STATUS_IDLE,
+    // the proc has yielded, either voluntarily or involuntarily, and it waiting to be resumed
+    PROC_STATUS_YIELDING,
+    // the proc is being resumed after yielding and needs it's context restored
+    PROC_STATUS_RESUMING,
     PROC_STATUS_STOP_REQUESTED,
     PROC_STATUS_STOPPING,
     PROC_STATUS_STOPPED,
@@ -111,7 +124,19 @@ typedef enum {
 // TODO: determine if this is needed or safe... procs should eventually run autonomously
 // and each scheduler will interrupt the current proc and switch context when needed
 typedef enum {
+    // synchronous procs run in the context of the cpu core and block it running procedurally
+    // until they yield or exit. this does not mean they cannot be interrupted by the scheduler,
+    // it simply means they have an entry function and run to completion unless interrupted
+    // by the scheduler.
     PROC_RUN_MODE_SYNCHRONOUS,
+    // asynchronous procs implement an update function that is called by the scheduler/os on each
+    // frame, and generally yield control back to the scheduler when they are done processing for that frame.
+    // this is the preferred method for most procs as it allows for better multitasking and
+    // responsiveness, as well as easier integration with other asynchronous systems like IO and networking.
+    // this does not mean they cannot have an entry function, but it is not required. 
+    // it is also not guaranteed that the update function will not be interrupted by the scheduler 
+    // if it runs too long, so async procs should be designed to have lightweight update functions,
+    // and are generally more callback/event/timer driven and responsive to external events.
     PROC_RUN_MODE_ASYNCHRONOUS,
 } proc_run_mode_t;
 
@@ -133,10 +158,22 @@ typedef struct {
 
 // supports prioritizable_i interface
 typedef struct __proc {
+    char *name;
     priority_t priority;
     proc_id_t id;
     cpu_core_t *cpu_core;
     proc_run_mode_t run_mode;
+    ticks_t start_time; // ticks when the proc was started
+    ticks_t cpu_time; // total cpu time used by the proc
+    ticks_t yield_time; // total cpu time yielded, either voluntarily or not, by the proc
+    ticks_t update_start; // ticks when the last update started
+    ticks_t yield_start; // ticks when the last yield started
+    // cpu time credit for the proc, used in determining when it should be scheduled next
+    // this is accumulated over time based on the proc's priority and the system load
+    // and is decremented when the proc is scheduled to run
+    // certain actions such as actively yielding may also increase the credit,
+    // conversely, blocking on IO or other waits may decrease it
+    int64_t cpu_credit;
 #if OS_CAPS(SYS_IPC)
     stream_t ipc_stream;
 #endif

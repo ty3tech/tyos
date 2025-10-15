@@ -6,11 +6,15 @@
 
 #if OS_CAPS(IO_CPU)
 
-#ifndef CFG_RP2_CPU_CORE_DEADLOCK_VICTIM
-#define CFG_RP2_CPU_CORE_DEADLOCK_VICTIM 1
-#endif
-#define RP2_DOORBELL_NUM_INVALID -1
 
+
+typedef struct {
+    bool is_running;
+    cpu_core_entry_t entry;
+    ticks_t await_ready_timeout;
+    void *entry_args;
+    irq_t *sio_irq;
+} rp2_cpu_core_state;
 
 typedef struct {
     cpu_core_t *base;
@@ -18,8 +22,10 @@ typedef struct {
     int doorbell_num;
 #endif
     bool is_deadlock_victim;
+    rp2_cpu_core_state state;
 } rp2_cpu_core_t;
 
+void rp2_cpu_init();
 void rp2_cpu_core1_reset();
 inst_num_t get_other_core_num();
 #if __RP2350__

@@ -58,6 +58,9 @@ typedef struct {
 #endif
 
 
+/* yields the current unit of execution to allow the system to schedule other tasks 
+and run any queued events */
+extern void yield(void);
 
 extern code_t handle_error_code(code_t os_code, int native_code, bool panic_on_err, catch_t catch, 
     void *stack_ptr, const char_t *file, int line, const char_t *function, const char_t *expression);

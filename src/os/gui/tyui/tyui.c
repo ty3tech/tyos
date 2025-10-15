@@ -144,3 +144,4 @@ code_t tyui_scene_init(tyui_scene_t *self, tyui_interface_t *iface, char *name,
 }
 
 #endif
+

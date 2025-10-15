@@ -4,6 +4,7 @@
 #include "t3/math.h"
 #include "t3/core/log.h"
 #include "t3/hal/time.h"
+#include "t3/hal/cpu.h"
 
 
 #if OS_CAPS(CORE_TIME)
@@ -56,6 +57,11 @@ time_base_t from_ticks(ticks_t ticks, time_prec_t prec) {
 WEAK ticks_t get_ticks() {
     return hal_get_ticks();
     // return get_absolute_time()._private_us_since_boot;
+}
+
+WEAK frame_t get_frame() {
+    static frame_t frame = 0;
+    return frame++;
 }
 
 time_base_t time_elapsed(time_base_t start, time_base_t end, time_prec_t from, time_prec_t to) {
@@ -490,6 +496,21 @@ float counter_per_second(counter_t *self) {
 
 
 //**** TIMED_FUNC ****//
+#if OS_CAPS(CORE_TIMED_FUNCS)
+
+#include "t3/containers/sortlist.h"
+
+
+#define __POSTPONE_SCORE 0xfffffff0
+static component_log_t *__timed_funcs_log;
+#define __verbose(_msg, ...) component_verbose(__timed_funcs_log, __FILE__ "::" LINE_NUM_STR "[" STR(__ASSERT_FUNC) "]: " _msg OPT_VARGS(__VA_ARGS__))
+#define __debug(...) component_debug(__timed_funcs_log, __VA_ARGS__)
+#define __info(...) component_info(__timed_funcs_log, __VA_ARGS__)
+#define __warn(...) component_warn(__timed_funcs_log, __VA_ARGS__)
+#define __error(_code, ...) component_error(__timed_funcs_log, _code, __VA_ARGS__)
+#define __fatal(_code, ...) component_fatal(__timed_funcs_log, _code, __VA_ARGS__)
+
+
 WEAK id32_t timed_func_register(timed_func_t *self) {
     error(CODE_UNIMPLEMENTED, "timed_func_register: not implemented");
     return ID32_INVALID;
@@ -548,4 +569,105 @@ code_t timed_func_init(timed_func_t *self, timed_trigger_type_t trigger_type, ti
 //     return CODE_SUCCESS;
 // }
 
+
+WEAK bool timed_func_is_ready(timed_func_t *timer) {
+    if (timer == NULL) {
+        __error(CODE_NULL_REF, "timed_func_is_ready: timer is NULL");
+        return false;
+    }
+    if (timer->trigger_type == TIMED_TRIGGER_PREDICATE) {
+        return timer->trigger.predicate(timer);
+    } else if (timer->trigger_type == TIMED_TRIGGER_DELAY) {
+        // TIMED_TRIGGER_DELAY should calculate the abs_frame when it is registered and change it's trigger type
+        __error(CODE_INVALID_STATE, "timed_func_is_ready: relative time trigger should not reach here");
+    } else if (timer->trigger_type == TIMED_TRIGGER_REL_FRAME) {
+        // TIMED_TRIGGER_REL_FRAME should calculate the abs_frame when it is registered and change it's trigger type
+        __error(CODE_INVALID_STATE, "timed_func_is_ready: relative frame trigger should not reach here");
+    } else if (timer->trigger_type == TIMED_TRIGGER_ABS_FRAME) {
+        return timer->trigger.frame <= get_frame();
+    } else if (timer->trigger_type == TIMED_TRIGGER_PULSE) {
+        return *((byte_t *)timer->trigger.pulse_addr) > 0;
+    } else if (timer->trigger_type == TIMED_TRIGGER_TIME) {
+        return get_ticks() >= timer->trigger.ticks;
+    } else {
+        __error(CODE_INVALID_STATE, "timed_func_calc_score: invalid trigger type %u", timer->trigger_type);
+        return false;
+    }
+}
+
+uint32_t timed_func_calc_score(timed_func_t *timer) {
+    if (timer->trigger_type == TIMED_TRIGGER_PREDICATE) {
+        bool rdy = timer->trigger.predicate(timer);
+        if (rdy) {
+            return timer->priority;
+        } else {
+            return __POSTPONE_SCORE;
+        }
+    } else if (timer->trigger_type == TIMED_TRIGGER_DELAY) {
+        return timer->trigger.ticks + timer->priority;
+    } else if (timer->trigger_type == TIMED_TRIGGER_REL_FRAME) {
+        // TIMED_TRIGGER_REL_FRAME should calculate the abs_frame when it is registered and change it's trigger type
+        __error(CODE_INVALID_STATE, "timed_func_calc_score: relative frame trigger should not reach here");
+    } else if (timer->trigger_type == TIMED_TRIGGER_ABS_FRAME) {
+        long diff = timer->trigger.frame - get_frame();
+        if (diff > 0) {
+            return diff + timer->priority;
+        } else {
+            // if diff is negative, compensate for the timer's priority, or cancel it out completely
+            if (-diff > timer->priority) {
+                return 0;
+            } else {
+                return timer->priority + diff;
+            }
+        }
+    } else if (timer->trigger_type == TIMED_TRIGGER_PULSE) {
+        bool pulse_active = *((byte_t *)timer->trigger.pulse_addr);
+        if (pulse_active) {
+            return timer->priority;
+        } else {
+            return __POSTPONE_SCORE;
+        }
+    } else if (timer->trigger_type == TIMED_TRIGGER_TIME) {
+        long diff = timer->trigger.ticks - get_ticks();
+        if (diff > 0) {
+            return diff + timer->priority;
+        } else {
+            // if diff is negative, compensate for the timer's priority, or cancel it out completely
+            if (-diff > timer->priority) {
+                return 0;
+            } else {
+                return timer->priority + diff;
+            }
+        }
+    } else {
+        __error(CODE_INVALID_STATE, "timed_func_calc_score: invalid trigger type %u", timer->trigger_type);
+        return 0;
+    }
+}
+
+WEAK int timed_func_compare(datatype_comparison_t *compare) {
+    timed_func_t *func_a = compare->a;
+    timed_func_t *func_b = compare->b;
+
+    uint32_t a_score = timed_func_calc_score(func_a);
+    uint32_t b_score = timed_func_calc_score(func_b);
+
+    return a_score - b_score;
+}
+
+extern code_t time_funcs_set_log(component_log_t *log) {
+    if (log == NULL) {
+        return error(CODE_NULL_REF, "time_funcs_set_log: log is NULL");
+    }
+    if (__timed_funcs_log != NULL) {
+        warn("time_funcs_set_log: log is already set, overwriting");
+    }
+    __timed_funcs_log = log;
+    return CODE_SUCCESS;
+}
+
+
 #endif
+
+#endif
+

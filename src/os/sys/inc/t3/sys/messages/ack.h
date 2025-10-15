@@ -4,7 +4,7 @@
 #include "t3/sys/comm.h"
 
 
-#if OS_CAPS(SYS_COMM)
+#if OS_CAPS(SYSCOM)
 
 
 extern runtime_info_t syscomm_msg_ack_runtime;

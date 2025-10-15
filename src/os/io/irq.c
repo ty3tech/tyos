@@ -8,8 +8,10 @@
 #if OS_CAPS(IO_IRQ)
 
 
+#ifndef IRQ_EVENT_HANDLER
 enqueue_event_handler_t irq_enqueue_event_handler = NULL;
-
+#define IRQ_EVENT_HANDLER irq_enqueue_event_handler
+#endif
 
 irq_event_t IRQ_EVENT_TRIGGERED = 1;
 irq_event_t IRQ_EVENT_RX = 2;

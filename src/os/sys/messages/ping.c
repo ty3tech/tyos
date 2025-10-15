@@ -2,7 +2,7 @@
 #include "t3/sys/messages/ping.h"
 
 
-#if OS_CAPS(SYS_COMM)
+#if OS_CAPS(SYSCOM)
 
 
 static serialized_fields_t __msg_fields = {

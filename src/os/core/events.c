@@ -371,15 +371,17 @@ void event_manager_set_enabled(event_manager_t *self, bool enabled) {
 
 
 /********* QUEUED EVENTS *********/
+#if !OS_CAPS(SYS_SCHEDULER)
 event_coordinator_t *event_coordinator = NULL;
+#endif
 
 code_t event_enqueue_args(event_args_t *eargs, event_handler_t dispose_callback) {
-    if (event_coordinator != NULL && event_coordinator->enqueue_event != NULL) {
-        return event_coordinator->enqueue_event(eargs, dispose_callback);
+    if (EVENT_COORDINATOR != NULL && EVENT_COORDINATOR->enqueue_event != NULL) {
+        return EVENT_COORDINATOR->enqueue_event(eargs, dispose_callback);
     } else {
-        if (event_coordinator == NULL) {
+        if (EVENT_COORDINATOR == NULL) {
             warn("event_enqueue_args called but no event_coordinator initialized, emitting immediately");
-        } else if (event_coordinator->enqueue_event == NULL) {
+        } else if (EVENT_COORDINATOR->enqueue_event == NULL) {
             warn("event_enqueue_args called but event_coordinator has no enqueue_event function, emitting immediately");
         }
 
@@ -410,15 +412,16 @@ code_t event_coordinator_init(event_coordinator_t *self,
     validatec(self != NULL, CODE_NULL_REF);
     validatec(enqueue_event != NULL, CODE_NULL_REF);
     validatec(process_queued_events != NULL, CODE_NULL_REF);
-        
-    if (event_coordinator != NULL) {
-        return error(CODE_INVALID_STATE, "an event_coordinator already initialized, to replace it first call event_coordinator_dispose");
-    }
-    
+
     self->enqueue_event = enqueue_event;
     self->process_queued_events = process_queued_events;
 
+#if !OS_CAPS(SYS_SCHEDULER)
+    if (event_coordinator != NULL) {
+        return error(CODE_PARTIAL_SUCCESS, "an event_coordinator already initialized, to replace it first call event_coordinator_dispose");
+    }
     event_coordinator = self;
+#endif
     
     return CODE_SUCCESS;
 }

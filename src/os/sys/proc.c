@@ -109,16 +109,19 @@ code_t proc_init(proc_t *self, proc_config_t *config) {
             }
         }
         
-        // last attempt to find any available core to run on
-        core = board_get_available_cpu_core(&BOARD_LOCAL);
-
         if (core == NULL) {
-            return error(CODE_INVALID_PARAM, "proc_init: failed to find any available cpu_core and none was provided");
-        } 
+            // last attempt to find any available core to run on
+            core = board_get_available_cpu_core(&BOARD_LOCAL);
+
+            if (core == NULL) {
+                return error(CODE_INVALID_PARAM, "proc_init: failed to find any available cpu_core and none was provided");
+            } 
+        }
     }
 
     try_fail(__proc_reset(self));
     
+    self->name = config->name;
     self->id = NULLABLE_GET(config->proc_id, PROC_ID_INVALID);
     if (self->id == PROC_ID_INVALID) {
         self->id = idgen_next(&__idgen);
@@ -130,13 +133,30 @@ code_t proc_init(proc_t *self, proc_config_t *config) {
     self->proc_update = config->update;
     self->proc_dispose = config->dispose;
     self->proc_error = config->error_handler;
+    self->run_mode = config->run_mode;
     self->state = config->state;
+    self->impl = config->impl;
+    self->start_time = 0;
+    self->cpu_time = 0;
+    self->yield_time = 0;
+    self->update_start = 0;
+    self->yield_start = 0;
+    self->cpu_credit = 0;
+
+    if (self->name == NULL) {
+        self->name = MALLOC0(12);
+        snprintf(self->name, 12, "proc%x", self->id);
+    }
 
     // TODO: ipc_stream init
     
     if_try(hal_proc_init(self)) {
-        if (self->status == PROC_STATUS_INIT) {
-            self->status = PROC_STATUS_READY;
+        if (self->status != PROC_STATUS_READY) {
+            if (self->status == PROC_STATUS_INIT) {
+                self->status = PROC_STATUS_READY;
+            } else {
+                warn("proc_init: hal_proc_init set proc %x to unexpected status: %i", self->id, self->status);
+            }
         }
         return CODE_SUCCESS;
     } else {
@@ -146,6 +166,9 @@ code_t proc_init(proc_t *self, proc_config_t *config) {
 }
 
 code_t proc_run_async(proc_t *self) {
+    validatecs(self != NULL, CODE_NULL_REF, "proc_run_async: proc is NULL");
+    validatecs(self->proc_start != NULL || self->proc_update != NULL, CODE_NULL_REF, "proc_run_async: proc must have at least a start or update handler, or both");
+
     if (self->status != PROC_STATUS_READY) {
         return error(CODE_INVALID_STATE, "proc %x is not ready to run with status: %i", self->id, self->status);
     }
@@ -194,14 +217,9 @@ code_t proc_run_async(proc_t *self) {
         info("hal_proc_run_async: added proc %p to scheduler %p which is already running on core%i", self->id, sched, core_num);
     }
 #else
-    proc_t *proc = ACTIVE_PROC;
-    if (proc != NULL) {
-        ASYNC_PROC_SET(proc->cpu_core->id, NULL);
-        debug("running async proc %x on core%i...", proc->id, get_core_num());
-        proc_monitor(proc);
-    } else {
-        error(CODE_NULL_REF, "no async proc to run on core%i", get_core_num());
-    }
+    cpu_core_active_proc_set(self->cpu_core, self);
+    debug("running proc %x synchronously on core%i...", self->id, CPU_CORE_CURRENT_NUM);
+    proc_monitor(self);
 #endif
 
     // if (self->cpu_core->procs.count > 0) {
@@ -372,6 +390,82 @@ void proc_monitor(proc_t *self) {
     __proc_try_dispose(self);
 }
 
+code_t proc_start(proc_t *self) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(self->proc_start != NULL, CODE_NULL_REF);
+    validatecsf(self->status > PROC_STATUS_INIT && self->status < PROC_STATUS_RUNNING, CODE_INVALID_STATE, "proc %x is not ready to start with status: %i", self->id, self->status);
+    self->status = PROC_STATUS_STARTING;
+    self->start_time = hal_get_ticks();
+    self->update_start = hal_get_ticks();
+    if_try(self->proc_start(self)) {
+        if (self->status == PROC_STATUS_STARTING) {
+            // proc did not change it's status, so we assume it is now running
+            self->status = PROC_STATUS_RUNNING;
+        }
+        return CODE_SUCCESS;
+    } else {
+        code_t handle_code = _os_code;
+        if (self->proc_error != NULL) {
+            handle_code = self->proc_error(self, handle_code);
+        }
+
+        if (handle_code != CODE_SUCCESS) {
+            try(proc_stop(self));
+        }
+        try(proc_exit(self, handle_code));
+        return _os_code;
+    }
+}
+
+code_t proc_update(proc_t *self) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(self->proc_update != NULL, CODE_NULL_REF);
+    validatec(self->status == PROC_STATUS_RUNNING, CODE_INVALID_STATE);
+    return self->proc_update(self);
+}
+
+static code_t __proc_yield(proc_t *self) {
+    if (!proc_is_active(self)) {
+        return error(CODE_INVALID_STATE, "proc %x is not active, cannot yield", self->id);
+    }
+    self->status = PROC_STATUS_YIELDING;
+    ticks_t time_slice = hal_get_ticks() - self->update_start;
+    self->cpu_time += time_slice;
+
+    if (CFG_SYS_PROC_MAX_CPU_TIME_SLICE_TICKS > 0) {
+        int64_t credit = (int64_t)time_slice - CFG_SYS_PROC_MAX_CPU_TIME_SLICE_TICKS;
+        self->cpu_credit += credit;
+    }
+
+    self->update_start = 0;
+    self->yield_start = hal_get_ticks();
+    return CODE_SUCCESS;
+}
+
+code_t proc_yield() {
+    if (PROC_CURRENT != NULL) {
+        return __proc_yield(PROC_CURRENT);
+    }
+    return CODE_UNHANDLED;
+}
+
+code_t __proc_resume(proc_t *self) {
+    if (self->status != PROC_STATUS_YIELDING) {
+        return error(CODE_INVALID_STATE, "proc %x is not yielding, cannot resume", self->id);
+    }
+    self->status = PROC_STATUS_RESUMING;
+    self->yield_time += hal_get_ticks() - self->yield_start;
+    self->yield_start = 0;
+    self->update_start = hal_get_ticks();
+    return CODE_SUCCESS;
+}
+
+code_t proc_resume() {
+    if (PROC_CURRENT != NULL) {
+        return __proc_resume(PROC_CURRENT);
+    }
+    return CODE_UNHANDLED;
+}
 
 // called to immediately stop the proc without waiting for the next update or proc_dispose. can be safely called by the proc
 // if it has already disposed itself, otherwise use proc_stop
@@ -444,6 +538,10 @@ void proc_sleep(proc_t *self, ticks_t ticks) {
 
 bool proc_is_running(proc_t *self) {
     return self->status > PROC_STATUS_READY && self->status < PROC_STATUS_STOPPED;
+}
+
+bool proc_is_active(proc_t *self) {
+    return self->status > PROC_STATUS_INIT && self->status < PROC_STATUS_YIELDING;
 }
 
 __attribute__((weak)) code_t hal_proc_exit(proc_t *self) {

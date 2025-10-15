@@ -33,6 +33,7 @@ typedef struct {
 // and they allow for boards that might have a variable number of certain peripherals...
 typedef struct __board {
     board_config_t config;
+    bool is_initialized;
     void *impl;
 #if OS_CAPS(IO_CPU)
     inst_num_t cpu_cnt;

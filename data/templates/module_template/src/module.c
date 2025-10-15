@@ -1,6 +1,8 @@
 #include "t3/modules/template/module.h"
 
 
+static proc_t __module_proc = {0};
+
 
 static code_t __module_load() {
     // template_mod.base.sys will be initialized at this point and any additional loading can be done
