@@ -118,10 +118,6 @@ inst_num_t hal_irq_get_type_inst(irq_type_t irq_type, inst_num_t sub_inst_num) {
     return rp2_irq_type_to_num(irq_type, sub_inst_num);
 }
 
-void hal_irq_disable_all() {
-    irq_set_mask_enabled(BOARD_IRQ_COUNT, false);
-}
-
 static code_t __validate_irq(irq_t *irq) {
     if (irq->inst_num > RP2_IRQ_MAX) {
         return error(CODE_INVALID_PARAM, "irq number %i is out of range", irq->inst_num);
@@ -316,6 +312,28 @@ code_t hal_irq_set_priority(irq_t *irq, priority_t new_priority) {
     return CODE_SUCCESS;
 }
 
+static bool __irq_state_saved = false;
+static volatile uint32_t __irq_iser_state = 0;
+
+code_t hal_irq_disable_all() {
+    if (__irq_state_saved) {
+        return error(CODE_INVALID_STATE, "hal_irq_disable_all: irq state has already been saved, must call hal_irq_enable_all before calling hal_irq_disable_all again");
+    }
+    __irq_iser_state = nvic_hw->iser; // save current state
+    __irq_state_saved = true;
+    nvic_hw->iser = 0; // disable all interrupts
+    return CODE_SUCCESS;
+}
+
+code_t hal_irq_enable_all() {
+    if (!__irq_state_saved) {
+        return error(CODE_INVALID_STATE, "hal_irq_enable_all: irq state was not previously saved by calling hal_irq_disable_all");
+    }
+    nvic_hw->iser = __irq_iser_state; // restore previous state
+    __irq_iser_state = 0;
+    __irq_state_saved = false;
+    return CODE_SUCCESS;
+}
 
 //**** IRQ EVENTS ****//
 // void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler) {

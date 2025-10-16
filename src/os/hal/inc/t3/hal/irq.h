@@ -118,6 +118,7 @@ typedef struct __irq {
     irq_inst_num_tr sub_inst_num;
     irq_type_t type;
     bool enabled; // status? 
+    bool enqueue_events; // whether to enqueue events or emit directly
     priority_t priority;
     irq_handler_tr handler;
     impl_t impl;
@@ -133,6 +134,8 @@ typedef struct {
 extern code_t hal_irq_init(irq_t *self);
 extern code_t hal_irq_enable(irq_t *self);
 extern code_t hal_irq_disable(irq_t *self);
+extern code_t hal_irq_disable_all();
+extern code_t hal_irq_enable_all();
 extern code_t hal_irq_set_priority(irq_t *irq, priority_t new_priority);
 extern inst_num_t hal_irq_get_type_inst(irq_type_t irq_type, inst_num_t sub_inst_num);
 extern irq_mask_tr hal_irq_get_pending_mask();

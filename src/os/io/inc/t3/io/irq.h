@@ -24,7 +24,7 @@
 #define IRQ_PRIORITY_HW_DEF (IRQ_PRIORITY_HW_MIN + (IRQ_PRIORITY_HW_MAX - IRQ_PRIORITY_HW_MIN) / 2)
 
 #define IRQ_CONTEXT_ACTIVE (irq_ctrl_is_any_irq_active(&BOARD_LOCAL.irq))
-
+#define IRQ_CURRENT (irq_get_current_active())
 
 extern enqueue_event_handler_t irq_enqueue_event_handler;
 
@@ -45,11 +45,16 @@ code_t irq_emit_event(event_t *event, void *sender, void *args, event_handler_t 
 code_t irq_emit_event_args(event_t *event, event_args_t *eargs, event_handler_t dispose_callback);
 code_t irq_enable(irq_t *self);
 code_t irq_disable(irq_t *self);
+code_t irq_disable_all();
+code_t irq_enable_all();
 // to be called by the HAL when an IRQ context is entered
 code_t irq_begin_active(irq_t *self);
 // to be called by the HAL when an IRQ context is exited
 code_t irq_end_active(irq_t *self);
-// code_t irq_set_enabled(irq_t *self, bool enabled);
+// get the currently active IRQ (top of the IRQ stack) or NULL if none are active
+irq_t *irq_get_current_active(void);
+// set whether events are enqueued/deferred or emitted directly
+code_t irq_enqueue_events_set(irq_t *self, bool enqueue);
 code_t irq_priority(irq_t *irq, priority_t new_priority);
 bool irq_is_pending(irq_t *self);
 

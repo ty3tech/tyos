@@ -3,6 +3,7 @@
 #include "t3/hal/irq.h"
 #include "t3/hal/board.h"
 #include "t3/io/cpu.h"
+#include "t3/containers/stack.h"
 
 
 #if OS_CAPS(IO_IRQ)
@@ -12,6 +13,8 @@
 enqueue_event_handler_t irq_enqueue_event_handler = NULL;
 #define IRQ_EVENT_HANDLER irq_enqueue_event_handler
 #endif
+
+static stack_t __irq_stack = {0};
 
 irq_event_t IRQ_EVENT_TRIGGERED = 1;
 irq_event_t IRQ_EVENT_RX = 2;
@@ -43,6 +46,7 @@ void irq_init(irq_t *self, irq_inst_num_tr inst_num) {
     self->priority = PRIORITY_MIN;
     self->flags = IRQ_FLAG_NONE;
     self->event_types = IRQ_EVENT_TYPE_NONE;
+    self->enqueue_events = CFG_IO_IRQ_ENQUEUE_EVENTS;
 
     event_manager_config_t mgr_cfg = EVENT_MANAGER_CONFIG(
         .event_id_type = HASHTABLE_KEY_INT,
@@ -125,6 +129,56 @@ code_t irq_disable(irq_t *self) {
     return result;
 }
 
+static code_t __hal_irq_set_enabled_all(bool enable) {
+    uint8_t success = 0;
+    uint8_t fail = 0;
+
+    for (uint8_t i = 0; i < BOARD_LOCAL.irq.irq_cnt; i++) {
+        irq_t *irq = &BOARD_LOCAL.irq.irqs[i];
+        if (irq->enabled != enable) {
+            if (enable) {
+                if_try(irq_enable(irq)) {
+                    success++;
+                } else {
+                    fail++;
+                }
+            } else {
+                if_try(irq_disable(irq)) {
+                    success++;
+                } else {
+                    fail++;
+                }
+            }
+        }
+    }
+
+    if (success == 0 && fail == 0) {
+        return CODE_NO_CHANGE;
+    } else if (fail == 0) {
+        return CODE_SUCCESS;
+    } else if (success == 0) {
+        return error(_os_code, "__hal_irq_set_enabled_all: failed to %s any irqs", enable ? "enable" : "disable");
+    } else {
+        return error(CODE_PARTIAL_SUCCESS, "__hal_irq_set_enabled_all: %u irqs %s, %u failed", success, fail, enable ? "enabled" : "disabled");
+    }
+}
+
+WEAK code_t hal_irq_disable_all() {
+    return __hal_irq_set_enabled_all(false);
+}
+
+WEAK code_t hal_irq_enable_all() {
+    return __hal_irq_set_enabled_all(true);
+}
+
+code_t irq_disable_all() {
+    return hal_irq_disable_all();
+}
+
+code_t irq_enable_all() {
+    return hal_irq_enable_all();
+}
+
 // code_t irq_set_enabled(irq_t *self, bool enabled) {
 //     if (enabled) {
 //         return irq_enable(self);
@@ -145,19 +199,26 @@ code_t irq_emit_event_args(event_t *event, event_args_t *eargs, event_handler_t 
     eargs->return_code = CODE_SUCCESS;
     eargs->result = NULL;
     
-    if (IRQ_CONTEXT_ACTIVE && CFG_IO_IRQ_ENQUEUE_EVENTS) {
-        if (irq_enqueue_event_handler != NULL) {
-            return irq_enqueue_event_handler(eargs, dispose_callback);
-        } else {
-            return event_enqueue_args(eargs, dispose_callback);
+    if (IRQ_CONTEXT_ACTIVE) {
+        irq_t *current_irq = irq_get_current_active();
+        if (current_irq == NULL) {
+            return error(CODE_INVALID_STATE, "irq_emit_event_args: no current active irq in irq context");
         }
-    } else {
-        event_emit_args(event, eargs);
-        if (dispose_callback != NULL) {
-            dispose_callback(eargs);
+        
+        if (current_irq->enqueue_events) {
+            if (irq_enqueue_event_handler != NULL) {
+                return irq_enqueue_event_handler(eargs, dispose_callback);
+            } else {
+                return event_enqueue_args(eargs, dispose_callback);
+            }
         }
-        return CODE_SUCCESS;
     }
+
+    event_emit_args(event, eargs);
+    if (dispose_callback != NULL) {
+        dispose_callback(eargs);
+    }
+    return CODE_SUCCESS;
 }
 
 code_t irq_emit_event(event_t *event, void *sender, void *args, event_handler_t dispose_callback) {
@@ -247,16 +308,35 @@ void irq_set_event_types(irq_t *self, irq_event_type_t event_types) {
 // to be called by the HAL when an IRQ context is entered
 code_t irq_begin_active(irq_t *self) {
     validatec(self != NULL, CODE_NULL_REF);
-    return irq_ctrl_set_irq_active(&BOARD_LOCAL.irq, self->inst_num, true);
+    try_fail_seq(
+        irq_ctrl_set_irq_active(&BOARD_LOCAL.irq, self->inst_num, true),
+        stack_push(&__irq_stack, self)
+    );
+    return CODE_SUCCESS;
 }
 
 // to be called by the HAL when an IRQ context is exited
 code_t irq_end_active(irq_t *self) {
     validatec(self != NULL, CODE_NULL_REF);
-    return irq_ctrl_set_irq_active(&BOARD_LOCAL.irq, self->inst_num, false);
+    code_t result = irq_ctrl_set_irq_active(&BOARD_LOCAL.irq, self->inst_num, false);
+    irq_t *top = stack_peek(&__irq_stack);
+    validatecsf(top == self, CODE_INVALID_STATE, "irq_end_active: irq being ended is not at the top of the irq stack. got irq[%i], expected irq[%i]", self->inst_num, top != NULL ? top->inst_num : -1);
+    stack_pop(&__irq_stack);
+    return result;
 }
 
+irq_t *irq_get_current_active(void) {
+    return stack_peek(&__irq_stack);
+}
 
+code_t irq_enqueue_events_set(irq_t *self, bool enqueue) {
+    validatec(self != NULL, CODE_NULL_REF);
+    if (self->enqueue_events == enqueue) {
+        return CODE_NO_CHANGE;
+    }
+    self->enqueue_events = enqueue;
+    return CODE_SUCCESS;
+}
 
 
 
@@ -326,6 +406,23 @@ irq_mask_tr irq_ctrl_get_hardware_mask(irq_ctrl_t *self) {
 WEAK irq_mask_tr hal_irq_get_pending_mask() {
     return BOARD_LOCAL.irq.active_irqs;
 }
+
+static bool __irq_initialized = false;
+static void __initialize_irq(void *args) {
+    if (__irq_initialized) return;
+    __irq_initialized = true;
+
+    stack_config_t cfg = STACK_CONFIG(
+        debug_name_init("irq_stack")
+        .auto_expand = true,
+        .init_capacity = 4,
+    );
+    if_not_try(stack_init(&__irq_stack, &cfg)) {
+        fatal(CODE_UNINITIALIZED, "failed to initialize irq stack");
+    }
+}
+
+STARTUP_TASK(__initialize_irq, PRIORITY_DEFAULT, NULL);
 
 
 #endif
