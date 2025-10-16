@@ -446,7 +446,7 @@ color_channels_t color_channels_random(bool rand_alpha);
 color_t color_random(color_mode_t color_mode);
 #endif
 
-len_t color_get_bytes(color_t *color, color_mode_t color_mode, len_t *out_px_cnt, len_t *out_bits_per_px, uint8_t *buf);
+len_t color_get_bytes(color_t *color, color_mode_t color_mode, len_t *out_px_cnt, slen_t *out_bits_per_px, uint8_t *buf);
 len_t color_pack_bytes(color_t *color, color_mode_t color_mode, dim_t total_px, 
     pt1_t px_start, pt1_t *px_offset, uint8_t *px_buf);
 bitdepth_t color_mode_bitdepth(color_mode_t color_mode);

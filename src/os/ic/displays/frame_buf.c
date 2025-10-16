@@ -10,7 +10,6 @@
 #define __buf_len (CFG_GUI_COLOR_MAX_BITDEPTH / BITS_PER_BYTE) // this is the maximum size of a color_t in bytes, i.e. 4 bytes for RGB888
 static byte_t __px_buf[__buf_len] = {0}; // should this be sizeof(color_t) as well?
 static len_t __px_cnt;
-static len_t __bits_per_px;
 static len_t __total_px;
 static pt1_t __px_offset;
 
@@ -205,12 +204,10 @@ static code_t __frame_buf_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1
     if (x < 0 || x >= rect2_width(&surface->rect) || y < 0 || y >= rect2_height(&surface->rect) ) {
         return CODE_UNHANDLED;
     }
-    
 
     frame_buf_t *self = surface->impl;
 
-    bitdepth_t bitdepth = color_mode_bitdepth(surface->color_mode);
-    slen_t bytes_per_px = bitdepth / 8;
+    slen_t bitdepth = (slen_t)color_mode_bitdepth(surface->color_mode);
     __frame_buf_set_addr_win(self, x, y, 1, 1);
 
     if (bitdepth == 1) {
@@ -221,7 +218,7 @@ static code_t __frame_buf_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1
         // the order of bits, i.e. COL_PAGE vs ROW_PAGE
         divmodu32_result_t divmod = divmodu32(y, 8);
         pt1_t buf_index = (x * (self->height / 8)) + divmod.quotient;
-        byte_t px_data = ((byte_t*)self->writer.data->buf)[buf_index];
+        byte_t px_data = ((byte_t*)self->writer.data->buf)[self->buffer_offset + buf_index];
 
         if (color_meets_mono_threshold(color)) {
             px_data |= (0x01 << divmod.remainder);
@@ -233,10 +230,12 @@ static code_t __frame_buf_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1
     } else if (bitdepth < 8) {
         // TODO: COLOR_MODE_GRAY111
     } else {
-        if (__bits_per_px % 8 > 0) {
+        if (bitdepth % 8 > 0) {
             // TODO: COLOR_MODE_RGB444, etc.
         } else {
             // good ol fashioned 8-bit-based color
+            slen_t bytes_per_px = bitdepth / 8;
+
             len_t px_len;
             if (surface->alpha_compositing_op != ALPHA_COMPOSITING_NONE && alpha > 0 && alpha < 255) {
                 byte_t bytes_read[__buf_len];
@@ -257,9 +256,9 @@ static code_t __frame_buf_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1
                 color_channels_t blended_ch;
                 color_channels_composite(&read_ch, &write_ch, ALPHA_MODE_NONE, ALPHA_MODE_STRAIGHT, ALPHA_COMPOSITING_OVER, &blended_ch);
                 color_t blended_color = color_channels_convert(&blended_ch, surface->color_mode, &color);
-                px_len = color_get_bytes(&blended_color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
+                px_len = color_get_bytes(&blended_color, surface->color_mode, &__px_cnt, &bitdepth, __px_buf);
             } else {
-                px_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
+                px_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &bitdepth, __px_buf);
             }
 
             if (px_len != bytes_per_px) {

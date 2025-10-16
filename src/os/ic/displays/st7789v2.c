@@ -428,15 +428,17 @@ display_driver_t display_driver_st7789v2 = (display_driver_t){
             COLOR_MODE_RGB666,
         }
     },
+    .mode_change = {
+        .mode_change_type = DBUS_MODE_CHANGE_TYPE_PIN,
+        .pins_cad = DBUS_CAD_011,
+    },
     .default_color_mode = COLOR_MODE_RGB565,
     .init_seq = __st7789v2_init_seq,
     .reset_seq = __st7789v2_hw_reset_seq,
     .set_addr_win_seq = __st7789v2_set_addr_win_seq,
     .addr_win_bitdepth = 16,
-    .cmd_mode = IO_PIN_ACTIVE_LOW,
     .cs_mode = IO_PIN_ACTIVE_LOW,
     .rst_mode = IO_PIN_ACTIVE_LOW,
-    .dbus_cad = DBUS_CAD_011,
     .use_seq_for_pin_ops = false,
 };
 

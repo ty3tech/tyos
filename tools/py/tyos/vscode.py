@@ -70,6 +70,10 @@ class VSCodeSettingsFile:
 
 
 class VSCodeSettings:
+    @staticmethod
+    def load_all() -> "VSCodeSettings":
+        return load_all_settings()
+    
     def __init__(self, raise_errors: bool = True):
         self.user: VSCodeSettingsFile | None = None
         self.workspace: VSCodeSettingsFile | None = None
@@ -459,7 +463,7 @@ def load_settings_type(type: VSCodeSettingsType, folder: PathType = None, mods: 
     else:
         raise Exception("unsupported settings type: " + str(type))
 
-def load_all_settings(all_settings: VSCodeSettings = None, mods: list[str] = None):
+def load_all_settings(all_settings: VSCodeSettings = None, mods: list[str] = None) -> VSCodeSettings:
     if all_settings is None:
         all_settings = VSCodeSettings(raise_errors=False)
         

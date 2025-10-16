@@ -112,7 +112,7 @@ len_t color_pack_bytes(color_t *color, color_mode_t color_mode, dim_t total_px,
     }
 }
 
-len_t color_get_bytes(color_t *color, color_mode_t color_mode, len_t *out_px_cnt, len_t *out_bits_per_px, uint8_t *buf) {
+len_t color_get_bytes(color_t *color, color_mode_t color_mode, len_t *out_px_cnt, slen_t *out_bits_per_px, uint8_t *buf) {
     color_t color_converted = 0;
     if (color_mode == COLOR_MODE_DEFAULT) {
         return 0; // no color mode defined

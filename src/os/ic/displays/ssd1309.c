@@ -121,18 +121,18 @@ display_driver_t display_driver_ssd1309 = {
             COLOR_MODE_MONO
         }
     },
+    .mode_change = {
+        .mode_change_type = DBUS_MODE_CHANGE_TYPE_PIN,
+        .pins_cad = DBUS_CAD_001, // DC is pin 0
+    },
     .init_seq = __ssd1309_128x64_noname_init_seq,
     .set_addr_win_seq = __ssd1309_set_addr_win_seq,
     // use default sequences for the rest
     .reset_seq = NULL,
-    .cmd_mode_seq = NULL,
     .select_seq = NULL,
     .deselect_seq = NULL,
-    .data_mode_seq = NULL,
-    .cmd_mode = IO_PIN_ACTIVE_LOW,
     .rst_mode = IO_PIN_ACTIVE_LOW,
     .cs_mode = IO_PIN_ACTIVE_LOW,
-    .dbus_cad = DBUS_CAD_001,
     .use_seq_for_pin_ops = false,
     .rst_interval_ms = 100,
 };

@@ -459,7 +459,7 @@ void display_set_resolution() {
 static byte_t __px_buf[4] = {0,0,0,0};
 static len_t __buf_len;
 static len_t __px_cnt;
-static len_t __bits_per_px;
+static slen_t __bits_per_px;
 static dim_t __total_px;
 // static pt1_t __px_offset;
 

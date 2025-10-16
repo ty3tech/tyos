@@ -1,6 +1,7 @@
 #include "t3/cli.h"
 #include "t3/str.h"
 #include "t3/core/events.h"
+#include "t3/core/time.h"
 #include "t3/core/stream.h"
 #include "t3/containers/pool.h"
 #include "t3/containers/arraylist.h"

@@ -240,7 +240,7 @@ code_t display_mgr_add_ssd1309_spi(display_mgr_t *self, display_mgr_display_conf
 
     io_pin_t *rst = board_get_pin(board, config->bus_config.spi.rst, PIN_NUM_SCHEME_GPIO);
 
-    try_fail(__init_spi(self, &config->bus_config));
+    try_fail(__init_spi(self, config));
 
     __ensure_component(display_t, config->display, display_allocd);
     
@@ -268,7 +268,7 @@ code_t display_mgr_add_ssd1351_spi(display_mgr_t *self, display_mgr_display_conf
 
     __ensure_component(display_t, config->display, display_allocd);
     
-    try_fail(__init_spi(self, &config->bus_config));
+    try_fail(__init_spi(self, config));
 
     if_not_try(display_init_spi4(config->display, &display_driver_ssd1351, config->bus_config.spi.spi_slave, 
         dc, rst, &DISPLAY_CONFIG(
@@ -296,16 +296,16 @@ code_t display_mgr_add_st7735_spi(display_mgr_t *self, display_mgr_display_confi
 
     __ensure_component(display_t, config->display, display_allocd);
 
-    try_fail(__init_spi(self, &config->bus_config));
+    try_fail(__init_spi(self, config));
 
     if_not_try(st7735_spi_init(config->display, config->bus_config.spi.spi_slave, dc, rst, blk, 
-        config->rotation, &config->resolution)) {
+        config->rotation, config->resolution)) {
         __revert_component(config->display, display_allocd);
         return error(_os_code, "failed to initialize st7735 spi");
     }
 
     if (config->display->set_backlight != NULL) {
-        config->display->set_backlight(&config->display, 1.0);
+        config->display->set_backlight(config->display, 1.0);
     }
 
     return __display_mgr_add_display(self, config->display, config);
@@ -327,7 +327,7 @@ code_t display_mgr_add_st7789v2_spi(display_mgr_t *self, display_mgr_display_con
     __ensure_component(display_t, config->display, display_allocd);
     __ensure_component(st7789v2_t, config->display_impl, display_impl_allocd);
 
-    try_fail(__init_spi(self, &config->bus_config));
+    try_fail(__init_spi(self, config));
 
     if_not_try(st7789v2_spi_init((st7789v2_t *)config->display_impl, config->display,
         config->bus_config.spi.spi_slave, dc, rst, blk,

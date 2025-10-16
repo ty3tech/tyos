@@ -393,9 +393,9 @@ static code_t __st7735_display_set_backlight(display_t *display, float value) {
 // #endif
 
 static code_t __st7735_set_rotation(st7735_t *self, drawing_surface_rotation_t r, bool send_cmd) {
-    self->display->rotation = r % 4;
+    self->display->surface.rotation = r % 4;
 
-    switch (self->display->rotation) {
+    switch (self->display->surface.rotation) {
         case DRAWING_SURFACE_ROTATION_0:
             self->madctl.mx = true;
             self->madctl.my = true;
@@ -474,7 +474,7 @@ static code_t __st7735_display_init_rotation(display_t *self, drawing_surface_ro
 
 static byte_t *__st7735_get_init_args(display_t *display, byte_t init_args_data[DISPLAY_INIT_ARGS_LEN]) {
     st7735_t *self = display->impl;
-    __st7735_set_rotation(self, display->rotation, false);
+    __st7735_set_rotation(self, display->surface.rotation, false);
     init_args_data[0] = __st7735_madctl_to_reg(self->madctl);
     return init_args_data;
 }

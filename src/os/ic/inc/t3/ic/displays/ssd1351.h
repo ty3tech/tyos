@@ -65,45 +65,6 @@ static const byte_t __ssd1351_set_addr_win_seq[] = {
     DBUS_END_SEQ()
 };
 
-display_driver_t display_driver_ssd1351 = {
-    debug_name_init("ssd1351_driver")
-    .width = SSD1351_DRIVER_WIDTH,
-    .height = SSD1351_DRIVER_HEIGHT,
-    .supported_interfaces = {
-        .interfaces = (display_bus_interface_t[]){
-            DISPLAY_BUS_INTERFACE_PARALLEL6800,
-            DISPLAY_BUS_INTERFACE_PARALLEL8080,
-            DISPLAY_BUS_INTERFACE_SPI4,
-            DISPLAY_BUS_INTERFACE_SPI3,
-            DISPLAY_BUS_INTERFACE_I2C
-        },
-        .len = 5,
-    },
-    .max_speed_hz = FREQ_MHZ(10),
-    .supported_color_modes = {
-        .len = 1,
-        .modes = (color_mode_t[]){
-            COLOR_MODE_RGB565,
-            COLOR_MODE_RGB444,
-            COLOR_MODE_RGB666
-        }
-    },
-    .default_color_mode = COLOR_MODE_RGB565,
-    .init_seq = __ssd1351_std_init_seq,
-    .set_addr_win_seq = __ssd1351_set_addr_win_seq,
-    // use default sequences for the rest
-    .reset_seq = NULL,
-    .cmd_mode_seq = NULL,
-    .select_seq = NULL,
-    .deselect_seq = NULL,
-    .data_mode_seq = NULL,
-    .cmd_mode = IO_PIN_ACTIVE_LOW,
-    .rst_mode = IO_PIN_ACTIVE_LOW,
-    .cs_mode = IO_PIN_ACTIVE_LOW,
-    .dbus_cad = DBUS_CAD_011,
-    .use_seq_for_pin_ops = false,
-    .rst_interval_ms = 200,
-};
-
+extern display_driver_t display_driver_ssd1351;
 
 #endif

@@ -1,0 +1,67 @@
+---
+t3:
+    name: display_test
+    version: 0.0.1
+    desc: test module for display drivers and GUI libraries
+    type: mod
+    mod:
+        name: display_test
+        type: system
+    cfg:
+        # config values for this module. keys can be absolute (CFG_CORE_LOG_DEF_LOG_SEVERITY),
+        # or hierarchical and relative to the section they are in (cfg.core.log.DEF_LOG_SEVERITY)
+        sys:
+            SYSTICK_ENABLED: true
+            SYSTICK_HZ: 1000
+    reqs:
+        # capabilities that this module requires. these are used to determine if a module can be
+        # included in a build based on the target platform's capabilities. 
+        # including any caps with dependencies will automatically include those dependencies.
+        os:
+            - CORE_TIMED_FUNCS
+            - CORE_RAND
+            - CORE_MATH2DF
+            - CORE_PERF
+            - CORE_LOG
+            - CORE_CLI
+
+            - IO_BOARD
+            - IO_CPU
+            - IO_UART
+            - IO_SPI
+            - IO_I2C
+            - IO_DMA
+            - IO_IRQ
+            - IO_ADC
+            - IO_PWM_OUT
+            - IO_CONTROLS
+            - IO_IRQ
+
+            - IC_DISPLAYS
+            - IC_DISPLAYS_FRAME_BUF
+            - IC_DISPLAYS_SSD1306
+            - IC_DISPLAYS_SSD1309
+            - IC_DISPLAYS_SSD1351
+            - IC_DISPLAYS_ST7735
+            - IC_DISPLAYS_ST7789v2
+
+            - GUI_DRAWING
+            - GUI_CANVAS
+            - GUI_INPUT
+            - GUI_FONTS
+            - GUI_THEME
+            - GUI_ELEMENTS
+            - GUI_ASCII_FONTS
+            - GUI_GFX_FONTS
+            - GUI_MCU_FONTS
+            - GUI_NUKLEAR
+
+            - SYS_PROC
+            - SYS_SCHEDULER
+            - SYS_TASK
+    resx:
+        # resources that this module requires. these are used to ensure that resources are only
+        # included in a build if they are needed by at least one module.
+        - FONT_FAMILY_ROBOTO_REGULAR
+        - FONT_FAMILY_ROBOTO_BOLD
+...

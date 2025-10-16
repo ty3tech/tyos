@@ -5,7 +5,7 @@ from tyos.cmd import *
 from tyos.config import *
 from tyos.mod import *
 from tyos.manifest import *
-from tyos.vscode import *
+from tyos.vscode import VSCodeSettings
 from tyos.board import parse_board_code
 
 
@@ -15,6 +15,8 @@ cmake_config_file = TYOS_CMAKE_DIR["config.cmake"]
 cmake_manifest_file = TYOS_CMAKE_DIR["__generated/manifest.generated.cmake"]
 config_out_file = TYOS_CMAKE_DIR["__generated/config.generated.cmake"]
 config_def_file = TYOS_CMAKE_DIR["__generated/config_defaults.generated.cmake"]
+
+vscode = VSCodeSettings.load_all()
 
 def __header_section_comment(title: str) -> str:
     return f"\n\n/******** [{title}] ********/\n\n"
@@ -418,6 +420,12 @@ def gen_build_manifest(inc_mods: list[str] = None, port: str = None, board_code:
     port_dir = TYOS_DIR[f"src/ports/{port}"]
     ext_out_file = TYOS_DIR["src/common/ext/t3/t3_config.h"]
     ext_out_file.write(generated_template_file.read_all())
+    
+    if inc_mods is None:
+        inc_mods = []
+    
+    inc_mods = set(inc_mods)
+    inc_mods.update(vscode.get_array("t3.modulesIncluded"))
 
     configurator = T3Configurator()
     modules = load_modules(inc_mods)
@@ -487,7 +495,7 @@ def gen_build_manifest(inc_mods: list[str] = None, port: str = None, board_code:
     cmake_file = configurator.generate_cmake_manifest()
     cmake_manifest_file.write(cmake_file)
 
-    info("gen_build_config_out finished successfully")
+    info("gen_build_manifest finished successfully")
 
 class MemRegionUsage:
     def __init__(self, name: str, used: int, size: int, pct_used: float):
@@ -809,5 +817,6 @@ def generate_config_header():
     
 if __name__ == "__main__":
     gen_config_in()
-    gen_build_manifest(["srsense"], "rp2", "pico", [], [], [], True)
+    gen_build_manifest()
+    # gen_build_manifest(["srsense"], "rp2", "pico", [], [], [], True)
     
