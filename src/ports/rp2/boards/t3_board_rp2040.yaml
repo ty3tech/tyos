@@ -1,8 +1,16 @@
-t3:
+board:
     inherits: rp2xxx.yaml
+    cpu: "arm_cortex_m0plus"
     specs:
         __RP2040__: 1
         RP2_CHIPSET: "RP2040"
+
+
+        CPU1_BRAND: "arm"
+        CPU1_MODEL: "cortex_m0plus"
+        CPU1_CORES: 2
+        CPU1_SPEED: 133000000
+        
         BOARD_ROM_START: 0x00000000U
         BOARD_ROM_END: 0x10000000U
         BOARD_FLASH_START: 0x10000000U

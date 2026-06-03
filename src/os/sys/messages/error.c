@@ -2,7 +2,7 @@
 #include "t3/str.h"
 
 
-#if OS_CAPS(SYSCOM)
+#if OS_CAPS(SYS_SYSCOM)
 
 
 static serialized_fields_t __msg_fields = {

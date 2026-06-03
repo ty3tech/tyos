@@ -63,6 +63,7 @@ typedef struct __display {
     display_dim_t height;
     // drawing_surface_rotation_t rotation;
     display_window_t win;
+    display_addressing_mode_t addressing_mode;
     code_t (*set_addr_win)(display_t *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h);
 #if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
     size_t (*calc_frame_buf_size)(display_t *display);
@@ -93,6 +94,7 @@ typedef struct {
     drawing_surface_rotation_t rotation;
     size2_t *resolution;
     color_mode_t color_mode;
+    display_addressing_mode_t addressing_mode;
     code_t (*set_rotation)(display_t *display, drawing_surface_rotation_t rot);
     code_t (*set_backlight)(display_t *display, float brightness);
     code_t (*set_color_mode)(display_t *display, color_mode_t color_mode);
@@ -121,6 +123,7 @@ typedef struct {
 #define DISPLAY_CONFIG_DEFAULTS \
     .display_impl = NULL, \
     .rotation = DRAWING_SURFACE_ROTATION_0, \
+    .addressing_mode = DISPLAY_ADDRESSING_MODE_DEFAULT, \
     .resolution = NULL, \
     .color_mode = COLOR_MODE_DEFAULT, \
     .set_rotation = NULL, \
@@ -155,7 +158,8 @@ code_t display_init_spi4(display_t *self, display_driver_t *driver,
 #endif
 
 code_t display_init(display_t *self, display_driver_t *driver, display_config_t *params);
-code_t display_set_color_mode(color_mode_t color_mode);
+color_mode_t display_get_color_mode(display_t *self);
+code_t display_set_color_mode(display_t *self, color_mode_t color_mode);
 code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color);
 code_t display_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color, uint8_t alpha);
 code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
@@ -167,6 +171,7 @@ size2_t display_get_resolution(display_t *display);
 pt2_t display_get_win_offset(display_t *self);
 bounds2_t display_get_bounds(display_t *display);
 drawing_surface_rotation_t display_get_rotation(display_t *display);
+display_addressing_mode_t display_get_addressing_mode(display_t *self);
 code_t display_reset(display_t *display, bool hard_reset);
 code_t display_reinit(display_t *self, byte_t *init_args);
 

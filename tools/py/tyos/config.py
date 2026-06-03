@@ -1,4 +1,3 @@
-from numpy import recarray
 import yaml
 import json
 from tyos.__init__ import *

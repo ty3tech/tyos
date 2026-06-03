@@ -223,6 +223,7 @@ typedef struct __display_bus_custom_interface {
 
 
 code_t display_bus_init(display_bus_t *self, display_driver_t *driver, display_bus_config_t *params);
+code_t display_bus_set_mode(display_bus_t *self, dbus_mode_t mode);
 code_t display_bus_write_data(display_bus_t *self, void *data, len_t len);
 code_t display_bus_reset(display_bus_t *self);
 code_t display_bus_run_seq(display_bus_t *self, display_bus_seq_t seq, byte_t *data_args);

@@ -37,11 +37,21 @@ typedef enum {
     DMA_PERIPH_UNKNOWN,
 } dma_periph_type_t;
 
+// TODO: the status terminology can be a bit confusing here... active may indicate that
+// a tranfer is ongoing, but in our case active means 'activated' by user code and ready to start transfers
+// 'initialized' means the channel has been setup but not yet activated by the user, and therefor
+// not yet ready to start transfers, and 'busy' means a transfer is ongoing...
+// not sure if a better naming scheme is possible without being too verbose
 typedef enum {
+    // dma channel is not yet initialized by the system and is not ready to be activated by user code
     DMA_CH_STATUS_UNINITIALIZED,
+    // dma channel is initialized and ready to be activated by user code, but not yet ready to start transfers
     DMA_CH_STATUS_INACTIVE,
+    // dma channel is initialized, activated, and ready to start transfers but currently idle and not transferring
     DMA_CH_STATUS_IDLE,
+    // dma channel is currently performing a transfer
     DMA_CH_STATUS_BUSY,
+    // dma channel encountered an error that needs to be resolved
     DMA_CH_STATUS_ERROR,
 } dma_ch_status_t;
 
@@ -101,7 +111,9 @@ extern code_t hal_dma_deinit(dma_channel_t *dma);
 extern code_t hal_dma_ch_start(dma_channel_t *dma);
 extern code_t hal_dma_ch_stop(dma_channel_t *dma);
 extern code_t hal_dma_find_unused_channel(struct __board *board, inst_num_t *ch_out);
-extern bool hal_dma_is_ch_busy(dma_channel_t *self);
+extern bool hal_dma_ch_can_activate(dma_channel_t *self);
+extern bool hal_dma_ch_is_active(dma_channel_t *self);
+extern bool hal_dma_ch_is_busy(dma_channel_t *self);
 extern code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout);
 uint32_t hal_dma_ch_get_transfer_remaining(dma_channel_t *self);
 code_t hal_dma_ch_change_src(dma_channel_t *dma);

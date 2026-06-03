@@ -45,8 +45,8 @@ void measure_freqs(void) {
 }
 
 code_t hal_time_init() {
-    timer_hw->dbgpause = 0;
-    clocks_init();
+    // timer_hw->dbgpause = 0;
+    // clocks_init();
     // alarm_pool_init_default();
     // measure_freqs();
     hashtable_config_t config = HASHTABLE_CONFIG();

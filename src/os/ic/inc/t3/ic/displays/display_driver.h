@@ -5,6 +5,8 @@
 #include "t3/hal/serial.h"
 
 
+#if OS_CAPS(IC_DISPLAYS)
+
 typedef enum {
     DISPLAY_DRIVER_NONE = 0,
     DISPLAY_DRIVER_SSD1306,
@@ -16,6 +18,35 @@ typedef enum {
 } display_driver_type_t;
 
 
+typedef enum {
+    DISPLAY_ADDRESSING_MODE_DEFAULT = 0,
+    // In horizontal addressing mode, after the display RAM is read/written, the column address pointer is increased
+    // automatically by 1. If the column address pointer reaches column end address, the column address pointer is
+    // reset to column start address and page address pointer is increased by 1. The sequence of movement of the
+    // page and column address point for horizontal addressing mode is shown in Figure 10-3. When both column
+    // and page address pointers reach the end address, the pointers are reset to column start address and page start
+    // address
+    DISPLAY_ADDRESSING_MODE_HORIZONTAL = 1,
+    // In vertical addressing mode, after the display RAM is read/written, the page address pointer is increased
+    // automatically by 1. If the page address pointer reaches the page end address, the page address pointer is reset
+    // to page start address and column address pointer is increased by 1. The sequence of movement of the page
+    // and column address point for vertical addressing mode is shown in Figure 10-4. When both column and page
+    // address pointers reach the end address, the pointers are reset to column start address and page start address
+    DISPLAY_ADDRESSING_MODE_VERTICAL = 2,
+    // In page addressing mode, after the display RAM is read/written, the column address pointer is increased
+    // automatically by 1. If the column address pointer reaches column end address, the column address pointer is
+    // reset to column start address and page address pointer is not changed. Users have to set the new page and
+    // column addresses in order to access the next page RAM content. 
+    // In normal display data RAM read or write and page addressing mode, the following steps are required to
+    // define the starting RAM access pointer location:
+    // • Set the page start address of the target display location by command B0h to B7h.
+    // • Set the lower start column address of pointer by command 00h~0Fh.
+    // • Set the upper start column address of pointer by command 10h~1Fh.
+    // For example, if the page address is set to B2h, lower column address is 03h and upper column address is 10h,
+    // then that means the starting column is SEG3 of PAGE2. 
+    DISPLAY_ADDRESSING_MODE_PAGE = 4,
+    DISPLAY_ADDRESSING_MODE_ALL = DISPLAY_ADDRESSING_MODE_HORIZONTAL | DISPLAY_ADDRESSING_MODE_VERTICAL | DISPLAY_ADDRESSING_MODE_PAGE,
+} display_addressing_mode_t;
 
 
 // TODO: instead of bus_interface, driver should have supported_interfaces
@@ -34,6 +65,8 @@ typedef struct {
     io_pin_active_mode_t rst_mode;
     color_modes_t supported_color_modes;
     color_mode_t default_color_mode;
+    display_addressing_mode_t supported_addressing_modes;
+    display_addressing_mode_t default_addressing_mode;
     display_bus_interfaces_t supported_interfaces;
     uint32_t max_speed_hz;
     uint8_t addr_win_bitdepth;
@@ -43,6 +76,7 @@ typedef struct {
     byte_t *(*alloc_px_buf)(display_t *display, size_t buf_size);
     len_t (*calc_px_buf_size)(display_t *display, size2_t area);
     byte_t *(*init_px_buf)(display_t *display, byte_t *buf, len_t buf_size);
+    byte_t (*get_i2c_ctrl_byte)(display_t *display, bool is_data);
 } display_driver_t;
 
 #define DISPLAY_DRIVER_DEFAULTS \
@@ -53,6 +87,8 @@ typedef struct {
     .max_speed_hz = FREQ_MHZ(10), \
     .supported_color_modes = {0}, \
     .default_color_mode = COLOR_MODE_DEFAULT, \
+    .supported_addressing_modes = DISPLAY_ADDRESSING_MODE_DEFAULT, \
+    .default_addressing_mode = DISPLAY_ADDRESSING_MODE_DEFAULT, \
     .init_seq = NULL, \
     .reset_seq = NULL, \
     .set_addr_win_seq = NULL, \
@@ -75,3 +111,4 @@ typedef struct {
     __VA_ARGS__ \
 })
 
+#endif

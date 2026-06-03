@@ -4,6 +4,9 @@ t3_find_var(PICO_BOARD)
 
 info("initializing pico SDK")
 
+
+t3_add_subdirectory(${T3_PORTS_PATH}/arm)
+
 t3_add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/lib)
 t3_add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/src)
 
@@ -27,12 +30,12 @@ function (rp2_post_config_exe)
     endif()
     
 
-    if (EXISTS ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/link/${PICO_BOARD}.ld)
-        info("Configuring ${HAL_LIB_NAME} for RP2, setting linker script to: ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/link/${PICO_BOARD}.ld")
-        pico_set_linker_script(${HAL_LIB_NAME} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/link/${PICO_BOARD}.ld)
-    else()
-        info("Configuring ${HAL_LIB_NAME} for RP2, using default sdk linker script")
-    endif()
+    # if (EXISTS ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/link/${PICO_BOARD}.ld)
+    #     info("Configuring ${HAL_LIB_NAME} for RP2, setting linker script to: ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/link/${PICO_BOARD}.ld")
+    #     pico_set_linker_script(${HAL_LIB_NAME} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/link/${PICO_BOARD}.ld)
+    # else()
+    #     info("Configuring ${HAL_LIB_NAME} for RP2, using default sdk linker script")
+    # endif()
     
     # TODO: scan all dirs looking for .pio files and compile them here
     # if ("${HAL_TARGET}" STREQUAL "rp2")

@@ -145,7 +145,7 @@ static void __load_module(void *value, index_t i, void *args) {
         sys->modules[i] = module;
         
         if_try(module_init(module, sys, reg)) {
-#if OS_CAPS(SYSCOM)
+#if OS_CAPS(SYS_SYSCOM)
             stream_t *comm_send, *comm_receive;
             code_t code = module_get_comm_streams(module, &comm_send, &comm_receive);
 

@@ -1,4 +1,3 @@
-from matplotlib.pylab import f
 from tyos import vscode
 from tyos.__init__ import *
 from ty3.text import *
@@ -649,8 +648,13 @@ class T3Configurator:
             log(f"adding CAPS to config_generated: {caps}")
             
             header += _header_section_comment("BEGIN CAPS DEFINITIONS")
+            
             for cap in caps.all:
-                header += f"\n#define CAPS_{cap} 1"
+                if cap.reqs and len(cap.reqs) > 0:
+                    for req in cap.reqs:
+                        header += f"\n#define {req} 1"
+                        
+                header += f"\n#define {cap} 1"
 
             header += _header_section_comment("END CAPS DEFINITIONS")
         else:
@@ -732,21 +736,41 @@ class T3Configurator:
         
         return header
     
-    def generate_cmake_manifest(self):
+    def generate_cmake_config(self):
         cmake = ""
-        caps = self.__gather_caps(verify_reqs=True)
+        opts = self.__gather_cfgs()
         defs = self.__gather_defs()
         specs = self.__gather_specs()
-        opts = self.__gather_cfgs()
         
         if len(opts) > 0:
-            cmake += "beginsection(\"T3_MANIFEST_CAPS\")\n\n"
+            cmake += "beginsection(\"T3_MANIFEST_CONFIG\")\n\n"
             for _, opt in opts.items():
                 if opt.value_type == T3ConfigType.BOOL:
                     cmake += f"set({opt.full_name} {'True' if opt.value else 'False'} CACHE BOOL \"{opt.desc if opt.desc else '(no description)'}\")\n"
                 else:
                     cmake += f"set({opt.full_name} \"{opt.value}\" CACHE STRING \"{opt.desc if opt.desc else '(no description)'}\")\n"
             cmake += "\nendsection()\n"
+            
+        if specs is not None and specs.has_any:
+            cmake += "\n\nbeginsection(\"T3_MANIFEST_SPECS\")\n\n"
+            for spec in specs.all:
+                cmake += f"t3_add_board_specs({spec.name} {spec.value})\n"
+            cmake += "\nendsection()\n"
+        
+        if len(defs) > 0:
+            cmake += "\n\nbeginsection(\"T3_MANIFEST_DEFS\")\n\n"
+            for compdef in defs:
+                if compdef.value is not None:
+                    cmake += f"t3_add_def({compdef.name}={compdef.value})\n"
+                else:
+                    cmake += f"t3_add_def({compdef.name})\n"
+            cmake += "\nendsection()\n"
+
+        return cmake
+
+    def generate_cmake_reqs(self):
+        cmake = ""
+        caps = self.__gather_caps(verify_reqs=True)
 
         if caps is not None and caps.has_any:
             hw_caps, hal_caps, os_caps = "", "", ""
@@ -772,21 +796,6 @@ class T3Configurator:
             if len(os_caps) > 0:
                 cmake += f"t3_add_os_reqs(\n{os_caps})\n"
                 
-            cmake += "\nendsection()\n"
-
-        if specs is not None and specs.has_any:
-            cmake += "\n\nbeginsection(\"T3_MANIFEST_SPECS\")\n\n"
-            for spec in specs.all:
-                cmake += f"t3_add_board_specs({spec.name} {spec.value})\n"
-            cmake += "\nendsection()\n"
-        
-        if len(defs) > 0:
-            cmake += "\n\nbeginsection(\"T3_MANIFEST_DEFS\")\n\n"
-            for compdef in defs:
-                if compdef.value is not None:
-                    cmake += f"t3_add_def({compdef.name}={compdef.value})\n"
-                else:
-                    cmake += f"t3_add_def({compdef.name})\n"
             cmake += "\nendsection()\n"
 
         return cmake

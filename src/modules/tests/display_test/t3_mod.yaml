@@ -38,6 +38,7 @@ t3:
             - IO_IRQ
 
             - IC_DISPLAYS
+            - IC_DISPLAY_MGR
             - IC_DISPLAYS_FRAME_BUF
             - IC_DISPLAYS_SSD1306
             - IC_DISPLAYS_SSD1309

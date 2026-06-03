@@ -1,6 +1,8 @@
 #include "t3/ic/displays/ssd1351.h"
 
 
+#if OS_CAPS(IC_DISPLAYS_SSD1351)
+
 // static const byte_t __ssd1351_std_init_seq[] = {
 //     DBUS_BEGIN_SEQ(),
 
@@ -293,3 +295,5 @@ display_driver_t display_driver_ssd1351 = {
     .use_seq_for_pin_ops = false,
     .rst_interval_ms = 200,
 };
+
+#endif

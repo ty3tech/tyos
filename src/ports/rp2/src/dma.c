@@ -92,7 +92,7 @@ static enum dma_channel_transfer_size __convert_dma_size(dma_size_t size) {
 static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int64_t *dreq_out) {
     if (periph->type == DMA_PERIPH_RAM) {
         *dreq_out = -1;
-        // read/write address should already be set by the os code (dma_ch_activate)
+        // read/write address should already be set by the os code (dma_ch_activate_periphs)
 #if OS_CAPS(IO_ADC)
     } else if (periph->type == DMA_PERIPH_ADC) {
         *dreq_out = DREQ_ADC;
@@ -255,59 +255,53 @@ static code_t __dma_periph_finish(dma_periph_t *periph) {
     return CODE_SUCCESS;
 }
 
-code_t hal_dma_ch_change_src(dma_channel_t *dma) {
+code_t __hal_dma_ch_update_periph(dma_channel_t *dma, dma_target_t periph_target) {
     validate(dma != NULL);
     validate(dma->impl != NULL);
     rp2_dma_channel_t *rp2_dma = dma->impl;
 
-    if (dma->status != DMA_CH_STATUS_IDLE) {
-        return error(CODE_INVALID_STATE, "dma channel %i is not idle, cannot change src", dma->channel);
+    if (dma_ch_is_busy(dma)) {
+        return error(CODE_INVALID_STATE, "dma channel %i is busy, cannot change src", dma->channel);
     }
-    
-    dma->src.dir = DMA_DIR_TX;
-    
-    try(__dma_periph_config(dma, &dma->src, &rp2_dma->src_dreq));
-    if (rp2_dma->src_dreq >= 0) {
-        if (rp2_dma->dst_dreq >= 0) {
+
+    dma_periph_t *periph = (periph_target == DMA_TARGET_SRC) ? &dma->src : &dma->dst;
+    int64_t *dreq_out = (periph_target == DMA_TARGET_SRC) ? &rp2_dma->src_dreq : &rp2_dma->dst_dreq;
+    periph->dir = (periph_target == DMA_TARGET_SRC) ? DMA_DIR_TX : DMA_DIR_RX;
+
+    dma_periph_t *other_periph = (periph_target == DMA_TARGET_SRC) ? &dma->dst : &dma->src;
+    int64_t *other_dreq = (periph_target == DMA_TARGET_SRC) ? &rp2_dma->dst_dreq : &rp2_dma->src_dreq;
+
+    try(__dma_periph_config(dma, periph, dreq_out));
+    if (*dreq_out >= 0) {
+        if (*other_dreq >= 0) {
             warn("both periphs returned a valid dreq, [src: type=%i, dreq=%i] , [dst: type=%i, dreq=%i]",
-                dma->src.type, rp2_dma->src_dreq, dma->dst.type, rp2_dma->dst_dreq);
+                dma->src.type, *dreq_out, dma->dst.type, *other_dreq);
         }
         // debug("setting dreq %i for src", src_dreq);
-        channel_config_set_dreq(&rp2_dma->hw_cfg, (uint)rp2_dma->src_dreq);
+        channel_config_set_dreq(&rp2_dma->hw_cfg, (uint)*dreq_out);
     }
 
-    channel_config_set_read_increment(&rp2_dma->hw_cfg, dma->src.auto_increment);
-
-    if (dma->src.read_addr == NULL) {
-        return error(CODE_INVALID_STATE, "dma [src: type=%i] has no read_addr", dma->src.type);
+    if (periph_target == DMA_TARGET_SRC) {
+        channel_config_set_read_increment(&rp2_dma->hw_cfg, dma->src.auto_increment);
+        if (dma->src.read_addr == NULL) {
+            return error(CODE_INVALID_STATE, "dma [src: type=%i] has no read_addr", dma->src.type);
+        }
+    } else {
+        channel_config_set_write_increment(&rp2_dma->hw_cfg, dma->dst.auto_increment);
+        if (dma->dst.write_addr == NULL) {
+            return error(CODE_INVALID_STATE, "dma [dst: type=%i] has no write_addr", dma->dst.type);
+        }
     }
 
     return CODE_SUCCESS;
 }
 
+code_t hal_dma_ch_change_src(dma_channel_t *dma) {
+    return __hal_dma_ch_update_periph(dma, DMA_TARGET_SRC);
+}
+
 code_t hal_dma_ch_change_dst(dma_channel_t *dma) {
-    validate(dma != NULL);
-    validate(dma->impl != NULL);
-    rp2_dma_channel_t *rp2_dma = dma->impl;
-    dma->dst.dir = DMA_DIR_RX;
-
-    try(__dma_periph_config(dma, &dma->dst, &rp2_dma->dst_dreq));
-    if (rp2_dma->dst_dreq >= 0) {
-        if (rp2_dma->src_dreq >= 0) {
-            warn("both periphs returned a valid dreq, [src: type=%i, dreq=%i] , [dst: type=%i, dreq=%i]",
-                dma->src.type, rp2_dma->src_dreq, dma->dst.type, rp2_dma->dst_dreq);
-        }
-        // debug("setting dreq %i for dst", dst_dreq);
-        channel_config_set_dreq(&rp2_dma->hw_cfg, (uint)rp2_dma->dst_dreq);
-    }
-    
-    channel_config_set_write_increment(&rp2_dma->hw_cfg, dma->dst.auto_increment);
-
-    if (dma->dst.write_addr == NULL) {
-        return error(CODE_INVALID_STATE, "dma [dst: type=%i] has no write_addr", dma->dst.type);
-    }
-
-    return CODE_SUCCESS;
+    return __hal_dma_ch_update_periph(dma, DMA_TARGET_DEST);
 }
 
 static void __rp2_dma_ch_reset(rp2_dma_channel_t *rp2_dma, dma_channel_t *dma) {
@@ -346,6 +340,8 @@ code_t hal_dma_ch_activate(dma_channel_t *dma) {
     // set these again just in case they've changed
     dma->src.dir = DMA_DIR_TX;
     dma->dst.dir = DMA_DIR_RX;
+
+    // TODO: can we call __hal_dma_ch_update_periph here twice instead of duplicating code?
     
     try(__dma_periph_config(dma, &dma->src, &rp2_dma->src_dreq));
     if (rp2_dma->src_dreq >= 0) {
@@ -438,7 +434,7 @@ code_t hal_board_claim_available_dma_ch(board_t *self, inst_num_t *ch_out) {
     return CODE_SUCCESS;
 }
 
-bool hal_dma_is_ch_busy(dma_channel_t *self) {
+bool hal_dma_ch_is_busy(dma_channel_t *self) {
     return dma_channel_is_busy(self->channel);
 }
 
@@ -537,12 +533,14 @@ volatile static void __dma_irq_handler(uint8_t irqn) {
                 }
             }
             
-            return; // assumes there is only 1 event per channel per irqn
+            goto cleanup; // assumes there is only 1 event per channel per irqn
         }
     }
 
     // if we reach here we didn't find a channel resonsible for the irq event...
     error(CODE_NULL_REF, "unable to ack dma_irqn%u, no dma channel claimed status", irqn);
+
+cleanup:
     if (irq != NULL) {
         irq_end_active(irq);
     }

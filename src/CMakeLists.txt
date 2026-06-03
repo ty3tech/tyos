@@ -45,6 +45,11 @@ t3_add_defs(${hal_board_upper})
 
 t3_get_port_caps()
 
+# now that we have loaded our port and its caps, we can load the build reqs to 
+# ensure all requirements are satisfied
+include(${T3_CMAKE_PATH}/__generated/reqs.generated.cmake)
+
+
 info("importing MOD caps/resx files")
 foreach(inc_mod ${INCLUDE_MODULES})
     if (EXISTS ${inc_mod})
@@ -158,9 +163,9 @@ endforeach()
 
 t3_configure_all()
 
-info("GENERATING CONFIG_BUILD: ${T3_SRC_PATH}/common/inc/t3_config_generated.h")
-var(CFG_USR_IMPL_HASHTABLE)
-configure_file(${T3_CMAKE_PATH}/__generated/config.generated.cmake ${T3_SRC_PATH}/common/inc/t3_config_generated.h)
+# info("GENERATING CONFIG_BUILD: ${T3_SRC_PATH}/common/inc/t3_config_generated.h")
+# var(CFG_USR_IMPL_HASHTABLE)
+# configure_file(${T3_CMAKE_PATH}/__generated/config.generated.cmake ${T3_SRC_PATH}/common/inc/t3_config_generated.h)
 
 pack(modules ${INCLUDE_MODULES})
 # global_read(modules MODULES_ENABLED)

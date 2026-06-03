@@ -10,7 +10,7 @@
 #include "t3/sys/modules.h"
 
 
-#if OS_CAPS(SYSCOM)
+#if OS_CAPS(SYS_SYSCOM)
 
 
 #define SYSCOMM_MSG_CTOR_PRI 2000

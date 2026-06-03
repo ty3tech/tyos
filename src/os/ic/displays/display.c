@@ -52,28 +52,33 @@ static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_
 
     bitdepth_t bitdepth = color_mode_bitdepth(self->surface.color_mode);
     uint16_t col_end = x0 + (w - 1);
-    uint16_t page_end;
+    uint16_t row_end;
 
     // TODO: this is super flimsy, but if it works need to make this more configurable based on 
     // ram write direction, etc.
+
+    // TODO: does addressing mode really affect this? or only memory remaps?
+    display_addressing_mode_t addr_mode = display_get_addressing_mode(self);
+
     if (bitdepth < 8) {
         y0 /= (8 / bitdepth);
-        page_end = y0 + ((h - 1) / (8 / bitdepth));
+        row_end = y0 + (((h / (8 / bitdepth))) - 1);
     } else {
-        page_end = y0 + (h - 1);
+        row_end = y0 + (h - 1);
     }
 
     size2_t res = display_get_resolution(self);
     
-    if (display_get_orientation(self) == DISPLAY_ORIENTATION_HORIZONTAL) {
-        if (col_end >= res.width || page_end >= res.height) {
-            return error(CODE_OUT_OF_BOUNDS, "address window out of bounds: col_end=%d (res.width=%d), page_end=%d (res.height=%d)", 
-                col_end, res.width, page_end, res.height);
+    if (addr_mode == DISPLAY_ADDRESSING_MODE_HORIZONTAL) {
+    // if (display_get_orientation(self) == DISPLAY_ORIENTATION_HORIZONTAL) {
+        if (col_end >= res.width || row_end >= res.height) {
+            return error(CODE_OUT_OF_BOUNDS, "address window out of bounds: col_end=%d (res.width=%d), row_end=%d (res.height=%d)", 
+                col_end, res.width, row_end, res.height);
         }
     } else {
-        if (col_end >= res.height || page_end >= res.width) {
-            return error(CODE_OUT_OF_BOUNDS, "address window out of bounds: col_end=%d (res.height=%d), page_end=%d (res.width=%d)", 
-                col_end, res.height, page_end, res.width);
+        if (col_end >= res.height || row_end >= res.width) {
+            return error(CODE_OUT_OF_BOUNDS, "address window out of bounds: col_end=%d (res.height=%d), row_end=%d (res.width=%d)", 
+                col_end, res.height, row_end, res.width);
         }
     }
 
@@ -118,7 +123,7 @@ static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_
     } else {
         return display_bus_run_seq(&self->bus, self->driver->set_addr_win_seq, 
             (byte_t[4]) { x0 + offset.x, (byte_t)col_end + offset.x, \
-                y0 + offset.y, (byte_t)page_end + offset.y });
+                y0 + offset.y, (byte_t)row_end + offset.y });
     }
 
     
@@ -313,6 +318,16 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     self->set_rotation = NULL;
     self->get_serial_config = _OR_(params->get_serial_config, __display_get_serial_config_default);
     self->set_color_mode = _OR_(params->set_color_mode, NULL);
+    self->addressing_mode = _OR_(params->addressing_mode, driver->default_addressing_mode);
+
+    if (self->addressing_mode == DISPLAY_ADDRESSING_MODE_DEFAULT) {
+        self->addressing_mode = driver->default_addressing_mode;
+
+        if (self->addressing_mode == DISPLAY_ADDRESSING_MODE_DEFAULT) {
+            error(CODE_UNSUPPORTED, "display addressing mode could not be determined from params or driver defaults, defaulting to HORIZONTAL");
+            self->addressing_mode = DISPLAY_ADDRESSING_MODE_HORIZONTAL;
+        }
+    }
 
     self->set_addr_win = __display_set_addr_win;
     self->reset = __display_reset;
@@ -479,15 +494,17 @@ static code_t __display_alloc_px_data(display_t *self, dim_t w, dim_t h, byte_t 
         }
     }
 
+    if (__total_px <= CFG_IC_DISPLAYS_PX_BUF_MAX_STACK_SIZE) {
+        return CODE_UNHANDLED;
+    }
+
     if (self->driver->alloc_px_buf != NULL) {
         *px_data = self->driver->alloc_px_buf(self, __total_px);
     }
 
     if (*px_data == NULL) {
-        if (__total_px > CFG_IC_DISPLAYS_PX_BUF_MAX_STACK_SIZE) {
-            *px_data = MALLOC(__total_px);
-            validate_alloc(px_data);
-        }
+        *px_data = MALLOC(__total_px);
+        validate_alloc(px_data);
     }
 
     return CODE_SUCCESS;
@@ -503,7 +520,8 @@ static code_t __display_alloc_px_data(display_t *self, dim_t w, dim_t h, byte_t 
     is_allocd = px_data != NULL; \
     if (px_data == NULL) { \
         if (CFG_IC_DISPLAYS_PX_BUF_ALWAYS_ALLOC) { \
-            px_data = MALLOC(__total_px); \
+            px_data = MALLOC0(__total_px); \
+            is_allocd = px_data != NULL; \
         } else { \
             byte_t tmp[__total_px]; \
             px_data = tmp; \
@@ -784,6 +802,46 @@ drawing_surface_t *display_get_surface(display_t *self) {
         return NULL;
     }
     return &self->surface;
+}
+
+color_mode_t display_get_color_mode(display_t *self) {
+    if (self->surface.color_mode == COLOR_MODE_DEFAULT) {
+        return self->driver->default_color_mode;
+    } else {
+        return self->surface.color_mode;
+    }
+}
+
+code_t display_set_color_mode(display_t *self, color_mode_t color_mode) {
+    if (self->set_color_mode != NULL) {
+        return self->set_color_mode(self, color_mode);
+    } else {
+        if (color_mode == self->surface.color_mode) {
+            return CODE_NO_CHANGE;
+        } else if (color_mode == COLOR_MODE_DEFAULT) {
+            // don't actually look up the default color mode, just set it as default
+            // so that when 'get' is called it will return the correct value
+            // so we can differentiate between explicitly set color modes and default
+            self->surface.color_mode = color_mode;
+            return CODE_SUCCESS;
+        } else {
+            for (int i = 0; i < self->driver->supported_color_modes.len; i++) {
+                if (self->driver->supported_color_modes.modes[i] == color_mode) {
+                    self->surface.color_mode = color_mode;
+                    return CODE_SUCCESS;
+                }
+            }
+            return error(CODE_UNSUPPORTED, "display does not support color mode: %i", color_mode);
+        }
+    }
+}
+
+display_addressing_mode_t display_get_addressing_mode(display_t *self) {
+    if (self->addressing_mode == DISPLAY_ADDRESSING_MODE_DEFAULT) {
+        return self->driver->default_addressing_mode;
+    } else {
+        return self->addressing_mode;
+    }
 }
 
 size2_t display_get_resolution(display_t *self) {

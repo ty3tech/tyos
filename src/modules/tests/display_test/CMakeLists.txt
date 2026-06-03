@@ -62,6 +62,8 @@ t3_inc_resx(
 set(impl_sources
     module.c
     display_test.c
+    flash_fill.c
+    px_flood.c
     gui_test.c
     font_test.c
     shapes_test.c

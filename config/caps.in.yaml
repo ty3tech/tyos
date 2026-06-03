@@ -117,6 +117,12 @@ os:
         - DISPLAYS_ST7789v2:
             - OS_IO_SPI
             - OS_IC_DISPLAYS
+        - DISPLAYS_TM1637:
+            - OS_IO_I2C
+            - OS_IC_DISPLAYS
+        - IO_MPU6050:
+            - OS_IO_I2C
+            - OS_CORE_MATH2DF
         - MCP32xx:
             - OS_IO_GPIO
             - OS_IO_ADC
@@ -167,7 +173,8 @@ os:
             - OS_CORE_EVENTS
             - OS_CORE_TIME
             - OS_IO_GPIO
-        - SPI
+        - SPI:
+            - HAL_SPI
         - STORAGE
         - UART:
             - OS_IO_GPIO

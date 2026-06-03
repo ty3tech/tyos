@@ -43,8 +43,10 @@ typedef struct __board {
     inst_num_t io_pin_cnt;
     gpio_ctrl_t gpio;
 #endif
-#if OS_CAPS(IO_PWM_OUT) && defined(BOARD_PWMOUT_COUNT)
+#if OS_CAPS(IO_PWM_OUT)
+#if defined(BOARD_PWMOUT_COUNT)
     pwm_ctrl_t pwm;
+#endif
 #endif
 #if OS_CAPS(IO_ADC)
     inst_num_t adc_pin_cnt;

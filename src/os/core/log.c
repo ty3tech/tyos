@@ -9,7 +9,6 @@
 #include <stdarg.h>
 
 
-
 #if OS_CAPS(CORE_LOG)
 
 
@@ -689,6 +688,10 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
         log = config->log_writer;
     }
 
+    if (severity >= LOG_ERROR) {
+        hal_sys_debug_break();
+    }
+    
 #if CAPS(CORE, ATOMIC)
     // TODO: implement other LOG_MUTEX options?
 

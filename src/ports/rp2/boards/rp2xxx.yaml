@@ -1,4 +1,4 @@
-t3:
+board:
     port: rp2
     specs:
         BOARD_ADC_VREF: 3.3

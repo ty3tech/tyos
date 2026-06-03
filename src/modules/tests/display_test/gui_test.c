@@ -79,7 +79,7 @@ static void __add_tile(len_t i, shape_params_t *shape_params, shape_t *tile_shap
     gui_container_add_child(&tiles[i].base, &labels[i].base);
 }
 
-void gui_test_init() {
+code_t gui_test_init(display_tester_t *tester) {
     prop_init(fps_prop, &PROP_CONFIG(.name = "fps", .datatype = DATATYPE_STRING, .pvalue = &fps, .getter = __get_fps, .description = "frames per second"));
     prop_init(dps_prop, &PROP_CONFIG(.name = "dps", .datatype = DATATYPE_STRING, .pvalue = &dps, .getter = __get_dps, .description = "draws per second"));
     prop_init(frame_count_prop, &PROP_CONFIG(.name = "frame count", .datatype = DATATYPE_STRING, .pvalue = &frame_count, .getter = __get_frames, .description = "total frames elapsed"));
@@ -88,7 +88,7 @@ void gui_test_init() {
     
     gui_scene_elements_init(&scene, "gui_test", NULL);
 
-    tile_rect.rect.br = (pt2_t){.x = canvas.surface->rect.br.x, .y = TILE_HEIGHT };
+    tile_rect.rect.br = (pt2_t){.x = tester->state->canvas.surface->rect.br.x, .y = TILE_HEIGHT };
 
     shape_params_t shape_params = SHAPE_PARAMS();
     nullable32_set(&shape_params.base.base.style.bg_color, bg);

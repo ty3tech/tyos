@@ -223,7 +223,7 @@ static code_t __display_bus_init_i2c(display_bus_t *self, display_bus_config_t *
     }
 
     if (self->impl != NULL) {
-        // anything else to do here?
+        // TODO: what about params->serial_config?
         i2c_dev_t  *i2c_dev = (i2c_dev_t *)self->impl;
         i2c_dev->i2c->config.baudrate = self->driver->max_speed_hz;
         return i2c_reconfigure(i2c_dev->i2c);
@@ -335,7 +335,7 @@ static code_t __display_bus_select(display_bus_t *self, bool selected) {
     return CODE_UNIMPLEMENTED;
 }
 
-static code_t __display_bus_set_mode(display_bus_t *self, dbus_mode_t mode) {
+code_t display_bus_set_mode(display_bus_t *self, dbus_mode_t mode) {
     DBUS_PIN_DELAY();        
     if (self->custom_interface != NULL && self->custom_interface->set_mode != NULL) {
         if (self->custom_interface->set_mode(self, mode) == CODE_SUCCESS) {
@@ -363,8 +363,8 @@ static code_t __display_bus_set_mode(display_bus_t *self, dbus_mode_t mode) {
         //         return CODE_SUCCESS;
         //     }
         // }
-        // return __display_bus_set_mode(self, (self->driver->dbus_cad & mode) > 0);
-        // return __display_bus_set_mode(self, (self->driver->dbus_cad & 0b001) > 0);
+        // return display_bus_set_mode(self, (self->driver->dbus_cad & mode) > 0);
+        // return display_bus_set_mode(self, (self->driver->dbus_cad & 0b001) > 0);
     } else if (self->driver->mode_change.mode_change_type == DBUS_MODE_CHANGE_TYPE_BYTE) {
         // if (mode == DBUS_MODE_CMD) {
         //     return __display_bus_write_raw_byte(self, self->driver->mode_change.bytes.cmd_mode_byte);
@@ -422,7 +422,7 @@ static code_t __display_bus_set_mode(display_bus_t *self, dbus_mode_t mode) {
 }
 
 // static code_t __display_bus_cmd_mode(display_bus_t *self) {
-//     return __display_bus_set_mode(self, self->driver->cmd_mode);
+//     return display_bus_set_mode(self, self->driver->cmd_mode);
 // }
 
 // TODO: not sure why we have an explicit function to set data_mode and not others? 
@@ -434,7 +434,7 @@ static code_t __display_bus_data_mode(display_bus_t *self) {
         }
     }
 
-    return __display_bus_set_mode(self, DBUS_MODE_DATA);
+    return display_bus_set_mode(self, DBUS_MODE_DATA);
 }
 
 static code_t __display_bus_write_bytes(display_bus_t *self, dbus_mode_t mode, void *data, len_t len) {
@@ -535,8 +535,8 @@ static code_t __display_bus_write_cmd(display_bus_t *self, void *cmd, len_t len)
         }
     }
 
-    __display_bus_set_mode(self, DBUS_MODE_CMD);
-    // __display_bus_set_mode(self, (self->driver->dbus_cad & 0b100) > 0);
+    display_bus_set_mode(self, DBUS_MODE_CMD);
+    // display_bus_set_mode(self, (self->driver->dbus_cad & 0b100) > 0);
     if (self->driver->mode_change.mode_change_type == DBUS_MODE_CHANGE_TYPE_BYTE &&
         self->driver->mode_change.bytes.cmd_mode_byte.has_value) {
         if (len > 1) {
@@ -559,7 +559,7 @@ static code_t __display_bus_write_cmd_byte(display_bus_t *self, byte_t cmd) {
     //     }
     // }
 
-    // __display_bus_set_mode(self, DBUS_MODE_CMD);
+    // display_bus_set_mode(self, DBUS_MODE_CMD);
     return __display_bus_write_cmd(self, &cmd, 1);
 }
 
@@ -597,8 +597,8 @@ code_t display_bus_write_data(display_bus_t *self, void *data, len_t len) {
         }
     }
 
-    __display_bus_set_mode(self, DBUS_MODE_DATA);
-    // __display_bus_set_mode(self, (self->driver->dbus_cad & 0b001) > 0);
+    display_bus_set_mode(self, DBUS_MODE_DATA);
+    // display_bus_set_mode(self, (self->driver->dbus_cad & 0b001) > 0);
 
     code_t result;
 
@@ -639,8 +639,8 @@ static code_t __display_bus_write_args(display_bus_t *self, void *args, len_t le
         }
     }
 
-    __display_bus_set_mode(self, DBUS_MODE_ARGS);
-    // __display_bus_set_mode(self, (self->driver->dbus_cad & 0b010) > 0);
+    display_bus_set_mode(self, DBUS_MODE_ARGS);
+    // display_bus_set_mode(self, (self->driver->dbus_cad & 0b010) > 0);
 
     if (self->driver->mode_change.mode_change_type == DBUS_MODE_CHANGE_TYPE_BYTE && 
         self->driver->mode_change.bytes.args_mode_byte.has_value) {
@@ -759,7 +759,7 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
                     break;
                 case DBUS_OP_IN_VARGS:
                     // TODO: this assumes we always start from 0, which means there can only
-                    // be on IN_VARGS per seq...
+                    // be one IN_VARGS per seq...
                     in_start = seq[++i];
                     vargs_len = seq[++i];
                     cmd = seq[++i];

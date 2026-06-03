@@ -29,7 +29,7 @@ static color_channels_t font_color;
 #define _info(_msg, ...) component_info(&__log, _msg OPT_VARGS(__VA_ARGS__))
 #define _error(_code, _msg, ...) component_error(&__log, _code, _msg OPT_VARGS(__VA_ARGS__))
 
-static void __font_test_rotate_font() {
+static void __font_test_rotate_font(nuklear_scene_t *scene) {
     _verbose("rotating out font: %s[%u]", debug_name_get(current_font), current_font_size);
     current_font = NULL;
 
@@ -55,9 +55,9 @@ static void __font_test_rotate_font() {
         current_font = font_family_get_size(current_font_family, current_font_size);
     }
 
-    font_color = color_channels_random(canvas.surface->color_mode);
-    
-    canvas_set_default_font(&canvas, current_font);
+    font_color = color_channels_random(scene->base.base.engine->canvas->surface->color_mode);
+
+    canvas_set_default_font(scene->base.base.engine->canvas, current_font);
     _info("rotated in font: %s[%u]", debug_name_get(current_font), current_font_size);
 }
 
@@ -68,7 +68,7 @@ static code_t __font_test_update(nuklear_scene_t *scene) {
     __ticks_elapsed = now - __last_rotate_ticks;
 
     if (__last_rotate_ticks == 0 || time_convert(__ticks_elapsed, TIME_PREC_TICKS, TIME_PREC_MS) > 1000) {
-        __font_test_rotate_font();
+        __font_test_rotate_font(scene);
         __last_rotate_ticks = now;
     }
 
@@ -125,7 +125,12 @@ static code_t __font_test_draw(nuklear_scene_t *scene) {
     return CODE_SUCCESS;
 }
 
-void font_test_init() {
+void font_test_update(display_tester_t *tester) {
+    gui_engine_update(&display_test_mod.gui);
+    gui_engine_draw(&display_test_mod.gui);
+}
+
+code_t font_test_init(display_tester_t *tester) {
     // canvas.surface->alpha_compositing_op = ALPHA_COMPOSITING_OVER;
     
     log_config_t cfg = LOG_CONFIG();
@@ -169,13 +174,11 @@ void font_test_init() {
     //     __font_test_draw, __font_test_update, NULL, NULL, NULL);
     gui_engine_set_scene(&display_test_mod.gui, &__font_scene.base.base);
 
-    __font_test_rotate_font();
+    __font_test_rotate_font(&__font_scene);
+
+    return CODE_SUCCESS;
 }
 
-void font_test_update() {
-    gui_engine_update(&display_test_mod.gui);
-    gui_engine_draw(&display_test_mod.gui);
-}
 
 #elif GUI_MODE_DEFAULT == GUI_MODE_RETAINED
 

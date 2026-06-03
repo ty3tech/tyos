@@ -3,6 +3,8 @@ beginsection("RP2xxx_CAPS")
 t3_add_board_specs(BOARD_ADC_VREF 3.3)
 t3_add_board_specs(BOARD_GPIO_VREF 3.3)
 
+t3_add_board_specs(BOARD_CPU_BRAND "ARM")
+
 t3_add_board_specs(
     HAL_TICKS_PER_SEC=1000000
 )

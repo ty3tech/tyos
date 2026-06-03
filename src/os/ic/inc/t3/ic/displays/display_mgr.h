@@ -9,37 +9,6 @@
 
 #if OS_CAPS(IC_DISPLAY_MGR)
 
-// BACKLIGHT
-#define DISPLAY0_PIN_BLK 15
-// RESET
-#define DISPLAY0_PIN_RST 14
-// SPI
-#define DISPLAY0_SPI_INST 1
-#define DISPLAY0_PIN_CS 13
-#define DISPLAY0_PIN_SCK 10
-#define DISPLAY0_PIN_MOSI 11
-#define DISPLAY0_PIN_DC 12
-// I2C
-#define DISPLAY0_I2C_INST 0
-#define DISPLAY0_PIN_SDA 4
-#define DISPLAY0_PIN_SCL 5
-
-
-// BACKLIGHT
-#define DISPLAY1_PIN_BLK 15
-// RESET
-#define DISPLAY1_PIN_RST 9
-// SPI
-#define DISPLAY1_SPI_INST 0
-#define DISPLAY1_PIN_CS 13
-#define DISPLAY1_PIN_SCK 14
-#define DISPLAY1_PIN_MOSI 15
-#define DISPLAY1_PIN_DC 22
-// I2C
-#define DISPLAY1_I2C_INST 1
-#define DISPLAY1_PIN_SDA 2
-#define DISPLAY1_PIN_SCL 3
-
 
 typedef enum {
     DISPLAY_MGR_BUS_TYPE_NONE = 0,
@@ -138,6 +107,7 @@ typedef struct {
     .spi = DISPLAY_MGR_SPI_CONFIG()
 #define DISPLAY_MGR_BUS_CONFIG(...) CONFIG(display_mgr_bus_config_t, DISPLAY_MGR_BUS_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
+// TODO: rename to managed_display_config_t
 typedef struct {
     display_driver_type_t driver_type;
     drawing_surface_rotation_t rotation;
@@ -148,8 +118,8 @@ typedef struct {
     display_t *display;
     impl_t *display_impl;
     frame_buf_init_args_t frame_buf;
-} display_mgr_display_config_t;
-#define DISPLAY_MGR_DISPLAY_CONFIG_DEFAULT \
+} managed_display_config_t;
+#define MANAGED_DISPLAY_CONFIG_DEFAULT \
     .driver_type = DISPLAY_DRIVER_NONE, \
     .rotation = DRAWING_SURFACE_ROTATION_0, \
     .resolution = NULL, \
@@ -159,7 +129,7 @@ typedef struct {
     .frame_buf = FRAME_BUF_INIT_ARGS_NONE, \
     .display = NULL, \
     .display_impl = NULL
-#define DISPLAY_MGR_DISPLAY_CONFIG(...) CONFIG(display_mgr_display_config_t, DISPLAY_MGR_DISPLAY_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+#define MANAGED_DISPLAY_CONFIG(...) CONFIG(managed_display_config_t, MANAGED_DISPLAY_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 typedef struct {
     display_t *display;
@@ -176,8 +146,8 @@ typedef struct {
 
 
 code_t display_mgr_init(display_mgr_t *self);
-code_t display_mgr_add_display(display_mgr_t *self, display_mgr_display_config_t *config);
-code_t display_mgr_get_display(display_mgr_t *self, sindex_t index, display_t **out_display);
+code_t display_mgr_add_display(display_mgr_t *self, managed_display_config_t *config);
+code_t display_mgr_get_display(display_mgr_t *self, sindex_t index, managed_display_t **out_display);
 sindex_t display_mgr_get_display_index(display_mgr_t *self, display_t *display);
 managed_display_t *display_mgr_get_default(display_mgr_t *self);
 code_t display_mgr_set_default(display_mgr_t *self, display_t *display);
@@ -185,19 +155,19 @@ code_t display_mgr_set_default(display_mgr_t *self, display_t *display);
 drawing_surface_t *managed_display_get_surface(managed_display_t *md);
 
 #if OS_CAPS(IC_DISPLAYS_SSD1306)
-code_t display_mgr_add_ssd1306_i2c(display_mgr_t *self, display_mgr_display_config_t *config);
+code_t display_mgr_add_ssd1306_i2c(display_mgr_t *self, managed_display_config_t *config);
 #endif
 #if OS_CAPS(IC_DISPLAYS_SSD1309)
-code_t display_mgr_add_ssd1309_spi(display_mgr_t *self, display_mgr_display_config_t *config);
+code_t display_mgr_add_ssd1309_spi(display_mgr_t *self, managed_display_config_t *config);
 #endif
 #if OS_CAPS(IC_DISPLAYS_SSD1351)
-code_t display_mgr_add_ssd1351_spi(display_mgr_t *self, display_mgr_display_config_t *config);
+code_t display_mgr_add_ssd1351_spi(display_mgr_t *self, managed_display_config_t *config);
 #endif
 #if OS_CAPS(IC_DISPLAYS_ST7735)
-code_t display_mgr_add_st7735_spi(display_mgr_t *self, display_mgr_display_config_t *config);
+code_t display_mgr_add_st7735_spi(display_mgr_t *self, managed_display_config_t *config);
 #endif
 #if OS_CAPS(IC_DISPLAYS_ST7789v2)
-code_t display_mgr_add_st7789v2_spi(display_mgr_t *self, display_mgr_display_config_t *config);
+code_t display_mgr_add_st7789v2_spi(display_mgr_t *self, managed_display_config_t *config);
 #endif
 
 #endif

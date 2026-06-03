@@ -24,7 +24,7 @@
     }
 
 
-static code_t __display_mgr_add_display(display_mgr_t *self, display_t *display, display_mgr_display_config_t *config) {
+static code_t __display_mgr_add_display(display_mgr_t *self, display_t *display, managed_display_config_t *config) {
     validatec(self != NULL && display != NULL, CODE_NULL_REF);
 
     managed_display_t *managed_display = MALLOC0(sizeof(managed_display_t));
@@ -36,7 +36,7 @@ static code_t __display_mgr_add_display(display_mgr_t *self, display_t *display,
     managed_display->frame_buf = NULL;
 
     if (config->frame_buf.type != FRAME_BUF_INIT_TYPE_NONE) {
-        frame_buf_config_t *fb_cfg = config->frame_buf.config;
+        frame_buf_config_t *fb_cfg = &config->frame_buf.config;
         if (fb_cfg == NULL) {
             fb_cfg = &FRAME_BUF_CONFIG();
         }
@@ -93,7 +93,7 @@ static code_t __display_mgr_add_display(display_mgr_t *self, display_t *display,
     return arraylist_add(&self->displays, managed_display);
 }
 
-static code_t __init_spi(display_mgr_t *self, display_mgr_display_config_t *config) {
+static code_t __init_spi(display_mgr_t *self, managed_display_config_t *config) {
     validatec(config != NULL, CODE_NULL_REF);
 
     display_mgr_bus_config_t *bus_config = &config->bus_config;
@@ -153,10 +153,22 @@ static code_t __init_spi(display_mgr_t *self, display_mgr_display_config_t *conf
         }
     }
 
+    if (config->frame_buf.type != FRAME_BUF_INIT_TYPE_NONE && config->frame_buf.config.dma_config.use_dma) {
+        if (config->frame_buf.config.dma_config.dest_type != DMA_PERIPH_SPI_SLAVE) {
+            if (config->frame_buf.config.dma_config.dest_type != DMA_PERIPH_NONE &&
+                config->frame_buf.config.dma_config.dest_type != DMA_PERIPH_UNKNOWN) {
+                warn("DMA destination type for SPI display frame buffer is specified but not DMA_PERIPH_SPI_SLAVE, this may lead to unintended behavior");
+            } else {
+                config->frame_buf.config.dma_config.dest_type = DMA_PERIPH_SPI_SLAVE;
+                config->frame_buf.config.dma_config.dest = spi_dev;    
+            }
+        } 
+    }
+
     return CODE_SUCCESS;
 }
 
-static code_t __init_i2c(display_mgr_t *self, display_mgr_display_config_t *config) {
+static code_t __init_i2c(display_mgr_t *self, managed_display_config_t *config) {
     validatec(config != NULL, CODE_NULL_REF);
 
     display_mgr_bus_config_t *bus_config = &config->bus_config;
@@ -190,6 +202,18 @@ static code_t __init_i2c(display_mgr_t *self, display_mgr_display_config_t *conf
         return error(_os_code, "failed to initialized i2c_dev");
     }
 
+    if (config->frame_buf.type != FRAME_BUF_INIT_TYPE_NONE && config->frame_buf.config.dma_config.use_dma) {
+        if (config->frame_buf.config.dma_config.dest_type != DMA_PERIPH_I2C) {
+            if (config->frame_buf.config.dma_config.dest_type != DMA_PERIPH_NONE &&
+                config->frame_buf.config.dma_config.dest_type != DMA_PERIPH_UNKNOWN) {
+                warn("DMA destination type for I2C display frame buffer is specified but not DMA_PERIPH_I2C, this may lead to unintended behavior");
+            } else {
+                config->frame_buf.config.dma_config.dest_type = DMA_PERIPH_I2C;
+                config->frame_buf.config.dma_config.dest = bus_config->i2c.i2c_dev;
+            }
+        } 
+    }
+
     return CODE_SUCCESS;
 }
 
@@ -206,7 +230,7 @@ static code_t __init_pio(display_mgr_t *self, display_mgr_bus_config_t *bus_conf
 
 
 #if OS_CAPS(IC_DISPLAYS_SSD1306)
-code_t display_mgr_add_ssd1306_i2c(display_mgr_t *self, display_mgr_display_config_t *config) {
+code_t display_mgr_add_ssd1306_i2c(display_mgr_t *self, managed_display_config_t *config) {
     validatec(self != NULL && config != NULL, CODE_NULL_REF);
     board_t *board = board_get_local();
     config->bus_config.bus_type = DISPLAY_MGR_BUS_TYPE_I2C;
@@ -230,7 +254,7 @@ code_t display_mgr_add_ssd1306_i2c(display_mgr_t *self, display_mgr_display_conf
 #endif
 
 #if OS_CAPS(IC_DISPLAYS_SSD1309)
-code_t display_mgr_add_ssd1309_spi(display_mgr_t *self, display_mgr_display_config_t *config) {
+code_t display_mgr_add_ssd1309_spi(display_mgr_t *self, managed_display_config_t *config) {
     validatec(self != NULL && config != NULL, CODE_NULL_REF);
     board_t *board = board_get_local();
 
@@ -258,7 +282,7 @@ code_t display_mgr_add_ssd1309_spi(display_mgr_t *self, display_mgr_display_conf
 #endif
 
 #if OS_CAPS(IC_DISPLAYS_SSD1351)
-code_t display_mgr_add_ssd1351_spi(display_mgr_t *self, display_mgr_display_config_t *config) {
+code_t display_mgr_add_ssd1351_spi(display_mgr_t *self, managed_display_config_t *config) {
     validatec(self != NULL && config != NULL, CODE_NULL_REF);
     board_t *board = board_get_local();
 
@@ -285,7 +309,7 @@ code_t display_mgr_add_ssd1351_spi(display_mgr_t *self, display_mgr_display_conf
 #endif
 
 #if OS_CAPS(IC_DISPLAYS_ST7735)
-code_t display_mgr_add_st7735_spi(display_mgr_t *self, display_mgr_display_config_t *config) {
+code_t display_mgr_add_st7735_spi(display_mgr_t *self, managed_display_config_t *config) {
     validatec(self != NULL && config != NULL, CODE_NULL_REF);
     board_t *board = board_get_local();
 
@@ -313,7 +337,7 @@ code_t display_mgr_add_st7735_spi(display_mgr_t *self, display_mgr_display_confi
 #endif
 
 #if OS_CAPS(IC_DISPLAYS_ST7789v2)
-code_t display_mgr_add_st7789v2_spi(display_mgr_t *self, display_mgr_display_config_t *config) {
+code_t display_mgr_add_st7789v2_spi(display_mgr_t *self, managed_display_config_t *config) {
     validatec(self != NULL && config != NULL, CODE_NULL_REF);
 
     board_t *board = board_get_local();
@@ -398,7 +422,7 @@ code_t display_mgr_init(display_mgr_t *self) {
     return CODE_SUCCESS;
 }
 
-code_t display_mgr_add_display(display_mgr_t *self, display_mgr_display_config_t *config) {
+code_t display_mgr_add_display(display_mgr_t *self, managed_display_config_t *config) {
     validatec(self != NULL && config != NULL, CODE_NULL_REF);
     code_t result = CODE_SUCCESS;
 
@@ -462,7 +486,7 @@ code_t display_mgr_add_display(display_mgr_t *self, display_mgr_display_config_t
     return CODE_SUCCESS;
 }
 
-code_t display_mgr_get_display(display_mgr_t *self, sindex_t index, display_t **out_display) {
+code_t display_mgr_get_display(display_mgr_t *self, sindex_t index, managed_display_t **out_display) {
     if (abs(index) > self->displays.count - 1) {
         return error(CODE_OUT_OF_BOUNDS, "Display index %d out of bounds (count=%d)", index, self->displays.count);
     }

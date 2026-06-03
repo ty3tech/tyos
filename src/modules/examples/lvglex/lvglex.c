@@ -76,7 +76,7 @@ static gui_input_handler_result_t __on_handle_gui_input(gui_engine_t *engine, gu
 code_t lvglex_init() {
     try_fail(display_mgr_init(&lvglex_mod.display_mgr));
 
-    display_mgr_display_config_t config = DISPLAY_MGR_DISPLAY_CONFIG(
+    managed_display_config_t config = MANAGED_DISPLAY_CONFIG(
         .driver_type = DISPLAY_DRIVER_ST7789v2,
         .rotation = DRAWING_SURFACE_ROTATION_90,
         .resolution = {.width = 170, .height = 320},

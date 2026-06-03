@@ -12,7 +12,7 @@ from tyos.board import parse_board_code
 GENERATED_HEADER = "#pragma once\n\n/* GENERATED FILE - DO NOT EDIT */\n\n"
 
 cmake_config_file = TYOS_CMAKE_DIR["config.cmake"]
-cmake_manifest_file = TYOS_CMAKE_DIR["__generated/manifest.generated.cmake"]
+cmake_reqs_file = TYOS_CMAKE_DIR["__generated/reqs.generated.cmake"]
 config_out_file = TYOS_CMAKE_DIR["__generated/config.generated.cmake"]
 config_def_file = TYOS_CMAKE_DIR["__generated/config_defaults.generated.cmake"]
 
@@ -491,9 +491,13 @@ def gen_build_manifest(inc_mods: list[str] = None, port: str = None, board_code:
     header_file = configurator.generate_t3_ext_header()
     ext_out_file.write(header_file)
     
-    info("generating cmake manifest file")
-    cmake_file = configurator.generate_cmake_manifest()
-    cmake_manifest_file.write(cmake_file)
+    info("generating cmake config file")
+    cmake_cfg = configurator.generate_cmake_config()
+    config_def_file.write(cmake_cfg)
+    
+    info("generating cmake reqs file")
+    cmake_reqs = configurator.generate_cmake_reqs()
+    cmake_reqs_file.write(cmake_reqs)
 
     info("gen_build_manifest finished successfully")
 

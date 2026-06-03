@@ -513,13 +513,13 @@ ibuf_t *ibuf_alloc(len_t len, datatype_t datatype) {
         // TODO: return null? allow for an empty buffer?
         return NULL;
     }
-    ibuf_t *bytes = mem->alloc(sizeof(ibuf_t));
-    ibuf_init(bytes, mem->alloc0(sizeof(byte_t) * len), len, datatype, true);
+    ibuf_t *bytes = MALLOC(sizeof(ibuf_t));
+    ibuf_init(bytes, MALLOC0(sizeof(byte_t) * len), len, datatype, true);
     return bytes;
 }
 
 ibuf_t *ibuf_wrap(void *buf, len_t len, datatype_t datatype, bool allocd) {
-    ibuf_t *bytes = mem->alloc(sizeof(ibuf_t));
+    ibuf_t *bytes = MALLOC(sizeof(ibuf_t));
     ibuf_init(bytes, buf, len, datatype, allocd);
     return bytes;
 }
@@ -578,7 +578,7 @@ code_t ibuf_resize(ibuf_t *self, len_t new_len) {
     }
 
     if (self->allocd) {
-        void *new_buf = mem->realloc0(self->buf, new_len);
+        void *new_buf = REALLOC0(self->buf, new_len);
         if (new_buf != NULL) {
             self->buf = new_buf;
             self->size = new_len;
@@ -586,10 +586,10 @@ code_t ibuf_resize(ibuf_t *self, len_t new_len) {
         }
     } else {
         // TODO: need to alloc a new buffer and copy the data over
-        void *new_buf = mem->alloc(new_len);
+        void *new_buf = MALLOC(new_len);
         if (new_buf != NULL) {
-            mem->cpy(new_buf, self->buf, self->size);
-            mem->set(new_buf + self->size, 0, new_len - self->size);
+            MEMCPY(new_buf, self->buf, self->size);
+            MEMSET(new_buf + self->size, 0, new_len - self->size);
             self->buf = new_buf;
             self->size = new_len;
             self->allocd = true;
@@ -623,9 +623,9 @@ len_t ibuf_copy(ibuf_t *dest, ibuf_t *src, len_t start, len_t end) {
 
     len_t len = end - start;
     if (len > 0) {
-        // ibuf_t *slice = mem->alloc(sizeof(ibuf_t));
+        // ibuf_t *slice = MALLOC(sizeof(ibuf_t));
         dest->size = len;
-        dest->buf = mem->alloc(len);
+        dest->buf = MALLOC(len);
         dest->allocd = true;
         memcpy(dest->buf, src->buf + start, len);
         return len;
@@ -674,12 +674,12 @@ void ibuf_dispose(void *impl) {
 
     if (self->allocd) {
         self->allocd = false;
-        mem->free(self->buf);
+        FREE(self->buf);
     } else {
         error(CODE_FREE_FAIL, "bytes %p: buf:%p was not allocated", self, self->buf);
     }
     self->buf = NULL;
-    // mem->try_free(self);
+    // TRY_FREE(self);
 }
 
 
@@ -696,13 +696,13 @@ bytes_t *bytes_alloc(len_t len) {
         // return null?
         return NULL;
     }
-    bytes_t *bytes = mem->alloc(sizeof(bytes_t));
-    bytes_init(bytes, mem->alloc0(sizeof(byte_t) * len), len, true);
+    bytes_t *bytes = MALLOC(sizeof(bytes_t));
+    bytes_init(bytes, MALLOC0(sizeof(byte_t) * len), len, true);
     return bytes;
 }
 
 bytes_t *bytes_wrap(byte_t *buf, len_t len, bool allocd) {
-    bytes_t *bytes = mem->alloc(sizeof(bytes_t));
+    bytes_t *bytes = MALLOC(sizeof(bytes_t));
     bytes_init(bytes, buf, len, allocd);
     return bytes;
 }
@@ -715,7 +715,7 @@ void bytes_init(bytes_t *bytes, byte_t *buf, len_t len, bool allocd) {
     // TODO: assume we want to 0 out the buffer?
     // memset(buf, 0, len);
     if (buf == NULL && len > 0) {
-        bytes->buf = mem->alloc0(len);
+        bytes->buf = MALLOC0(len);
         bytes->allocd = true;
     }
 }
@@ -726,7 +726,7 @@ code_t bytes_resize(bytes_t *self, len_t new_len) {
     }
 
     if (self->allocd) {
-        byte_t *new_buf = mem->realloc(self->buf, new_len);
+        byte_t *new_buf = REALLOC(self->buf, new_len);
         if (new_buf != NULL) {
             self->buf = new_buf;
             self->size = new_len;
@@ -734,7 +734,7 @@ code_t bytes_resize(bytes_t *self, len_t new_len) {
         }
     } else {
         // TODO: need to alloc a new buffer and copy the data over
-        byte_t *new_buf = mem->alloc(new_len);
+        byte_t *new_buf = MALLOC(new_len);
         if (new_buf != NULL) {
             memcpy(new_buf, self->buf, self->size);
             self->buf = new_buf;
@@ -770,9 +770,9 @@ len_t bytes_copy(bytes_t *dest, bytes_t *src, len_t start, len_t end) {
 
     len_t len = end - start;
     if (len > 0) {
-        // bytes_t *slice = mem->alloc(sizeof(bytes_t));
+        // bytes_t *slice = MALLOC(sizeof(bytes_t));
         dest->size = len;
-        dest->buf = mem->alloc(len);
+        dest->buf = MALLOC(len);
         dest->allocd = true;
         memcpy(dest->buf, src->buf + start, len);
         return len;
@@ -809,8 +809,8 @@ len_t bytes_fill(byte_t *buf, len_t buf_size, len_t start, byte_t *pattern, len_
         // truncate or error?
         total_size_to_fill = buf_size - pos;
     }
-    
-    mem->cpy(buf + pos, pattern, pattern_size);
+
+    MEMCPY(buf + pos, pattern, pattern_size);
     pos += pattern_size;
 
     while ((pos - start) < total_size_to_fill) {
@@ -819,8 +819,8 @@ len_t bytes_fill(byte_t *buf, len_t buf_size, len_t start, byte_t *pattern, len_
         if (pos + pattern_size > total_size_to_fill) {
             pattern_size = total_size_to_fill - pattern_size;
         }
-        
-        mem->cpy(buf + pos, buf + start, pattern_size);
+
+        MEMCPY(buf + pos, buf + start, pattern_size);
 
         pos += pattern_size;
 
@@ -841,12 +841,12 @@ void bytes_dispose(void *impl) {
 
     if (self->allocd) {
         self->allocd = false;
-        mem->free(self->buf);
+        FREE(self->buf);
     } else {
         error(CODE_FREE_FAIL, "bytes %p: buf:%p was not allocated", self, self->buf);
     }
     self->buf = NULL;
-    // mem->free(self);
+    // FREE(self);
 }
 
 
@@ -864,13 +864,13 @@ blob_t *blob_alloc(len_t len) {
         // return null?
         return NULL;
     }
-    blob_t *blob = mem->alloc(sizeof(blob_t));
-    blob_init(blob, mem->alloc0(sizeof(char) * len), len, true);
+    blob_t *blob = MALLOC(sizeof(blob_t));
+    blob_init(blob, MALLOC0(sizeof(char) * len), len, true);
     return blob;
 }
 
 blob_t *blob_wrap(char *buf, len_t len, bool allocd) {
-    blob_t *blob = mem->alloc(sizeof(blob_t));
+    blob_t *blob = MALLOC(sizeof(blob_t));
     blob_init(blob, buf, len, allocd);
     return blob;
 }
@@ -883,7 +883,7 @@ void blob_init(blob_t *blob, char *buf, len_t len, bool allocd) {
     // TODO: assume we want to 0 out the buffer?
     // memset(buf, 0, len);
     if (buf == NULL && len > 0) {
-        blob->buf = mem->alloc0(len);
+        blob->buf = MALLOC0(len);
         blob->allocd = true;
     }
 }
@@ -894,7 +894,7 @@ code_t blob_resize(blob_t *self, len_t new_len) {
     }
 
     if (self->allocd) {
-        char *new_buf = mem->realloc(self->buf, new_len);
+        char *new_buf = REALLOC(self->buf, new_len);
         if (new_buf != NULL) {
             self->buf = new_buf;
             self->size = new_len;
@@ -902,7 +902,7 @@ code_t blob_resize(blob_t *self, len_t new_len) {
         }
     } else {
         // TODO: need to alloc a new buffer and copy the data over
-        char *new_buf = mem->alloc(new_len);
+        char *new_buf = MALLOC(new_len);
         if (new_buf != NULL) {
             memcpy(new_buf, self->buf, self->size);
             self->buf = new_buf;
@@ -938,9 +938,9 @@ len_t blob_copy(blob_t *dest, blob_t *src, len_t start, len_t end) {
 
     len_t len = end - start;
     if (len > 0) {
-        // blob_t *slice = mem->alloc(sizeof(blob_t));
+        // blob_t *slice = MALLOC(sizeof(blob_t));
         dest->size = len;
-        dest->buf = mem->alloc(len);
+        dest->buf = MALLOC(len);
         dest->allocd = true;
         memcpy(dest->buf, src->buf + start, len);
         return len;
@@ -989,14 +989,14 @@ void blob_dispose(void *impl) {
 
     if (self->allocd) {
         self->allocd = false;
-        if (!mem->try_free(self->buf)) {
+        if (!TRY_FREE(self->buf)) {
             error(CODE_FREE_FAIL, "blob %p: buf:%p was not allocated", self, self->buf);
         }
     } else {
         warn("blob_dispose: buf:%p was not allocated, cannot", self, self->buf);
     }
     self->buf = NULL;
-    // mem->free(self);
+    // FREE(self);
 }
 
 
@@ -1037,13 +1037,13 @@ code_t bin_unfollow(ibin_t *self) {
 
 //////////////////////// BIN_READER ////////////////////////
 bin_reader_t *bin_reader_create(ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior) {
-    bin_reader_t *self = mem->alloc(sizeof(bin_reader_t));
+    bin_reader_t *self = MALLOC(sizeof(bin_reader_t));
     bin_reader_init(self, data, len, bounds_behavior);
     return self;
 }
 
 bin_reader_t *bin_reader_from(bin_writer_t *writer) {
-    bin_reader_t *self = mem->alloc(sizeof(bin_reader_t));
+    bin_reader_t *self = MALLOC(sizeof(bin_reader_t));
     bin_reader_init(self, writer->data, writer->len, writer->bounds_behavior);
     return self;
 }
@@ -1133,7 +1133,7 @@ len_t bin_read_selection(bin_reader_t *self, len_t offset, len_t size, void *des
                 if (buf_pos >= self->data->size) {
                     return CODE_SUCCESS;
                 }
-                mem->cpy(dest + read, self->data->buf + buf_pos, self->selection.bytes_per_unit);
+                MEMCPY(dest + read, self->data->buf + buf_pos, self->selection.bytes_per_unit);
                 read += self->selection.bytes_per_unit;
             }
             xpos++;
@@ -1180,7 +1180,7 @@ len_t bin_read(bin_reader_t *self, len_t size, ibuf_t *dest) {
         } else if (self->bounds_behavior == DATABOUNDS_WRAP) {
             // ibuf_t *slice = bytes_alloc(size);
             len_t rem = self->data->size - self->pos;
-            dest->buf = mem->alloc(size);
+            dest->buf = MALLOC(size);
             dest->size = size;
             memcpy(dest->buf, self->data->buf + self->pos, rem);
             memcpy(dest->buf + rem, self->data->buf, size - rem);
@@ -1216,7 +1216,7 @@ len_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
                 // there is [ncpy] space available at the end of the buffer
                 // read that first before wrapping around
                 ncpy = minu32(avail, size);
-                mem->ccpy(pvalue, self->data->buf + self->pos, ncpy, self->data->size);
+                MEMCCPY(pvalue, self->data->buf + self->pos, ncpy, self->data->size);
                 pvalue += ncpy;
                 self->pos += ncpy;
                 self->len -= ncpy;
@@ -1232,7 +1232,7 @@ len_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
 
             if (ncpy > 0) {
                 // data remains after wrapping, write the remainder
-                mem->ccpy(pvalue, self->data->buf, ncpy, self->data->size);
+                MEMCCPY(pvalue, self->data->buf, ncpy, self->data->size);
                 self->pos = ncpy;
                 self->len -= ncpy;
                 total_read += ncpy;
@@ -1251,7 +1251,7 @@ len_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
         }
     }
 
-    mem->cpy(pvalue, self->data->buf + self->pos, size);
+    MEMCPY(pvalue, self->data->buf + self->pos, size);
     self->pos += size;
     return size;
 }
@@ -1275,9 +1275,9 @@ void bin_reader_dispose(void *impl) {
     self->data = NULL;
     // TODO: should we free the struct itself? it's a general question about dispose behavior...
     // should dispose be expected to free only the contents of the struct? or the struct itself?
-    // we don't always know that the struct was allocated with mem->alloc, so it's a bit of a mess
+    // we don't always know that the struct was allocated with MALLOC, so it's a bit of a mess
     // maybe there should be more explicit functions for each type of dispose
-    mem->try_free(self);
+    TRY_FREE(self);
 }
 
 
@@ -1286,13 +1286,13 @@ void bin_reader_dispose(void *impl) {
 
 //////////////////////// BIN_WRITER ////////////////////////
 bin_writer_t *bin_writer_create(ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior) {
-    bin_writer_t *self = mem->alloc(sizeof(bin_writer_t));
+    bin_writer_t *self = MALLOC(sizeof(bin_writer_t));
     bin_writer_init(self, data, len, bounds_behavior);
     return self;
 }
 
 bin_writer_t *bin_writer_from(bin_reader_t *reader) {
-    bin_writer_t *self = mem->alloc(sizeof(bin_writer_t));
+    bin_writer_t *self = MALLOC(sizeof(bin_writer_t));
     bin_writer_init(self, reader->data, reader->len, reader->bounds_behavior);
     return self;
 }
@@ -1549,9 +1549,9 @@ void bin_writer_dispose(void *impl) {
     self->data = NULL;
     // TODO: should we free the struct itself? it's a general question about dispose behavior...
     // should dispose be expected to free only the contents of the struct? or the struct itself?
-    // we don't always know that the struct was allocated with mem->alloc, so it's a bit of a mess
+    // we don't always know that the struct was allocated with MALLOC, so it's a bit of a mess
     // maybe there should be more explicit functions for each type of dispose
-    mem->try_free(self);
+    TRY_FREE(self);
 }
 
 //////////////////////// BIN_STREAM ////////////////////////
@@ -1597,7 +1597,7 @@ len_t __bin_stream_read_to_end(stream_t *stream, ibuf_t *dest) {
         stream->state = STREAM_STATE_READING;
         // TODO: return a copy of the data?
         // byte_t *data = bytes_view(reader->data, reader->pos, reader->len)->buf;
-        ibuf_init(dest, mem->alloc(reader->len), reader->len, reader->data->datatype, true);
+        ibuf_init(dest, MALLOC(reader->len), reader->len, reader->data->datatype, true);
         len_t len = ibuf_copy(dest, reader->data, 0, reader->len);
         stream->state = STREAM_STATE_IDLE;
         return len;
@@ -1903,7 +1903,7 @@ static code_t __bin_stream_seek(stream_t *stream, stream_channel_t channel, len_
 }
 
 stream_t *bin_stream_create(len_t size, databounds_behavior_t bounds_behavior, bool shared_read_write_buffer) {
-    stream_t *stream = mem->alloc(sizeof(stream_t));
+    stream_t *stream = MALLOC(sizeof(stream_t));
     ibuf_t *read_or_shared_buf = NULL;
     ibuf_t *write_or_null_buf = NULL;
     
@@ -2033,9 +2033,9 @@ static void __bin_stream_dispose(void *impl) {
     stream->output = NULL;
     // TODO: should we free the struct itself? it's a general question about dispose behavior...
     // should dispose be expected to free only the contents of the struct? or the struct itself?
-    // we don't always know that the struct was allocated with mem->alloc, so it's a bit of a mess
+    // we don't always know that the struct was allocated with MALLOC, so it's a bit of a mess
     // maybe there should be more explicit functions for each type of dispose
-    mem->try_free(stream);
+    TRY_FREE(stream);
 }
 
 void bin_stream_dispose(stream_t *stream, bool keep_stream) {
@@ -2072,7 +2072,7 @@ void bin_stream_dispose(stream_t *stream, bool keep_stream) {
 //////////////////////// RING_BUFFER ////////////////////////
 ring_buffer_t *ring_buffer_create(bin_init_t *init) {
     
-    ring_buffer_t *self = mem->alloc(sizeof(ring_buffer_t));
+    ring_buffer_t *self = MALLOC(sizeof(ring_buffer_t));
     ring_buffer_init(self, init);
     return self;
 }

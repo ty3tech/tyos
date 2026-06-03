@@ -67,6 +67,11 @@ cfg:
                 default: 1
                 desc: default UART0 RX pin, normally to use communicating with debugger
     ic:
+        displays:
+            FRAME_BUF_MAX_BUFFERS:
+                type: int
+                default: 2
+                desc: maximum number of frame buffers that may be used in a frame_buf_t instance
     port:
         rp2:
             PIO_ENABLED:

@@ -4,7 +4,7 @@
 #include "t3/sys/comm.h"
 
 
-#if OS_CAPS(SYSCOM)
+#if OS_CAPS(SYS_SYSCOM)
 
 
 extern runtime_info_t syscomm_msg_error_runtime;

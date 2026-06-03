@@ -1,9 +1,23 @@
 #include "t3/ic/displays/ssd1306.h"
 
 
+#if OS_CAPS(IC_DISPLAYS_SSD1306)
 
 static len_t __calc_px_buf_size(display_t *display, size2_t area) {
-    return ((area.width * area.height) / 8) + 1; // +1 for the data/command mode byte
+    if (display == NULL) {
+        error(CODE_NULL_REF, "display is NULL");
+        return 0;
+    }
+    if (area.width == 0 || area.height == 0) {
+        error(CODE_INVALID_SIZE, "area width or height is 0");
+        return 0;
+    }
+    divmodu32_result_t divmod = divmodu32(area.width * area.height, 8);
+    if (divmod.remainder != 0) {
+        return divmod.quotient + 1 + 1; // +1 for the extra bits, +1 for the data/command mode byte
+    } else {
+        return divmod.quotient + 1; // +1 for the data/command mode byte
+    }
 }
 
 static byte_t *__alloc_px_buf(display_t *display, size_t buf_size) {
@@ -11,7 +25,7 @@ static byte_t *__alloc_px_buf(display_t *display, size_t buf_size) {
     //     // we want to use stack allocation for small buffers
     //     return NULL;
     // }
-    return (byte_t *)MALLOC(buf_size + 1); // +1 for the data/command mode byte
+    return (byte_t *)MALLOC0(buf_size + 1); // +1 for the data/command mode byte
 }
 
 static byte_t *__init_px_buf(display_t *display, byte_t *buf, len_t buf_size) {
@@ -26,6 +40,33 @@ static byte_t *__init_px_buf(display_t *display, byte_t *buf, len_t buf_size) {
     
     return buf + 1; // return start_pointer to the pixel data, skipping the mode byte
 }
+
+static byte_t __get_i2c_ctrl_byte(display_t *display, bool is_data) {
+    // https://nnarain.github.io/2020/12/01/SSD1306-OLED-Display-Driver-using-I2C.html
+    // https://electronics.stackexchange.com/questions/411116/not-understanding-ssd1306-oled-display-datasheet
+    //=========================================================================================
+    // must send a control byte with Co=0, and D/C=1 (0b01000000 / 0x40)
+    //=========================================================================================
+    // Co is a continuation bit. If set to 1, the controller expects another control byte in this I2C write cycle. If set to 0, the controller will not expect to receive another control byte in this I2C write cycle.
+    // Co = 0, D/C = 0: Next byte(s) are command (non-graphics) data, after which I2C stop condition is expected
+    // Co = 1, D/C = 0: Next byte(s) are command (non-graphics) data, after which another control byte is expected
+    // Co = 0, D/C = 1: Next byte(s) are graphs data, after which I2C stop condition is expected
+    // Co = 1, D/C = 1: Is illegal combination (I think)
+    //=========================================================================================
+
+    // code_t result = display_bus_write_data(&self->bus, px_data, __total_px);
+    // ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    // i think the current problem is in display.c::524 (above) ^^
+    // __total_px doesn't account for the control byte, so when we write 1 px, we're
+    // only sending the control byte but not the data byte...
+
+    if (is_data) {
+        return 0x40; // Co=0, D/C=1
+    } else {
+        return 0x00; // Co=0, D/C=0
+    }
+}
+
 
 display_driver_t display_driver_ssd1306 = {
     debug_name_init("ssd1306_driver")
@@ -48,6 +89,8 @@ display_driver_t display_driver_ssd1306 = {
             COLOR_MODE_MONO
         }
     },
+    .supported_addressing_modes = DISPLAY_ADDRESSING_MODE_ALL,
+    .default_addressing_mode = DISPLAY_ADDRESSING_MODE_HORIZONTAL,
     .mode_change = {
         .mode_change_type = DBUS_MODE_CHANGE_TYPE_BYTE,
         .bytes = {
@@ -78,7 +121,8 @@ display_driver_t display_driver_ssd1306 = {
     // }
     .alloc_px_buf = __alloc_px_buf,
     .calc_px_buf_size = __calc_px_buf_size,
-    .init_px_buf = __init_px_buf
+    .init_px_buf = __init_px_buf,
+    .get_i2c_ctrl_byte = __get_i2c_ctrl_byte,
 };
 
 
@@ -136,3 +180,5 @@ code_t ssd1306_init_i2c(display_t *self, i2c_dev_t *i2c_dev, display_config_t *p
 
     return display_init_i2c(self, &display_driver_ssd1306, i2c_dev, NULL, params);
 }
+
+#endif

@@ -200,20 +200,35 @@ code_t dma_ch_init(dma_channel_t *self) {
     return hal_dma_ch_init(self, __dma_ch_on_irq_transfer_finished, &__on_dma_finished_manually);
 }
 
-code_t dma_ch_activate(dma_channel_t *self, dma_periph_type_t src_type, void *src_id,
-    dma_periph_type_t dst_type, void *dst_id, dma_size_t size, len_t len) {
+code_t dma_ch_activate(dma_channel_t *self, dma_size_t size, len_t len) {
     validatec(self != NULL, CODE_NULL_REF);
     validatecsf(self->status == DMA_CH_STATUS_INACTIVE, CODE_INVALID_STATE, "dma_ch%u is already active", self->channel);
         
-    self->src.type = src_type;
-    self->dst.type = dst_type;
     self->size = size;
     self->len = len;
     self->impl = NULL;
 
-    if (src_type != DMA_PERIPH_RAM && dst_type != DMA_PERIPH_RAM) {
-        return error(CODE_INVALID_PARAM, "at least src or dst must be RAM");
+    code_t result = hal_dma_ch_activate(self);
+    if (!FAILURE) {
+        self->status = DMA_CH_STATUS_IDLE;
     }
+
+    return result;
+}
+
+code_t dma_ch_activate_periphs(dma_channel_t *self, dma_periph_type_t src_type, void *src_id,
+    dma_periph_type_t dst_type, void *dst_id, dma_size_t size, len_t len) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatecsf(self->status == DMA_CH_STATUS_INACTIVE, CODE_INVALID_STATE, "dma_ch%u is already active", self->channel);
+    validatecsf(src_type != DMA_PERIPH_NONE && dst_type != DMA_PERIPH_NONE, CODE_INVALID_PARAM,
+        "both src_type and dst_type must be valid peripheral type, got src_type=%i, dst_type=%i", src_type, dst_type);
+    validatecs(src_id != NULL && dst_id != NULL, CODE_NULL_REF,
+        "both src_id and dst_id must be non-null peripheral identifiers");
+    validatecs(src_type == DMA_PERIPH_RAM || dst_type == DMA_PERIPH_RAM, CODE_INVALID_PARAM,
+        "at least one of src_type or dst_type must be RAM");
+        
+    self->src.type = src_type;
+    self->dst.type = dst_type;
 
     debug("finding src periph, type=%i, id=%i", self->src.type, *(unsigned int*)src_id);
     code_t result = __get_dma_periph(self->ctrl->board, &self->src, src_id);
@@ -230,88 +245,75 @@ code_t dma_ch_activate(dma_channel_t *self, dma_periph_type_t src_type, void *sr
     } else {
         debug("got dst peripheral type=%i", self->dst.type);
     }
-    
-    result = hal_dma_ch_activate(self);
-    if (!FAILURE) {
-        self->status = DMA_CH_STATUS_IDLE;
-    }
 
-    return result;
+    return dma_ch_activate(self, size, len);
 }
 
 code_t dma_ch_deactivate(dma_channel_t *self) {
     // TODO: test this, should leave the dma in a state that it is stopped/idle
     // and can be reactivated later for something else with no leftover state
-    if (dma_ch_busy(self)) {
+    if (dma_ch_is_busy(self)) {
         hal_dma_ch_stop(self);
     }
     dma_ch_release_claim(self);
     return __dma_ch_reset(self);
 }
 
-code_t dma_ch_change_src(dma_channel_t *self, dma_periph_type_t type, void *id) {
-    validatecsf(self->status == DMA_CH_STATUS_IDLE, CODE_INVALID_STATE, "dma_ch%u is not idle", self->channel);
+static code_t __dma_ch_change_periph(dma_channel_t *self, dma_target_t target_periph, dma_periph_type_t new_type, void *new_id) {
+    validatecsf(self->status >= DMA_CH_STATUS_INACTIVE && self->status <= DMA_CH_STATUS_IDLE, CODE_INVALID_STATE, "dma_ch%u must be idle or inactive to change periphs. current status=%u", self->channel, self->status);
     
     dma_periph_t tmp;
     __dma_periph_reset(&tmp);
-    tmp.type = type;
+    tmp.type = new_type;
     // set impl so that we can detect if there is no change
-    tmp.impl = self->src.impl;
+    tmp.impl = target_periph == DMA_TARGET_SRC ? self->src.impl : self->dst.impl;
     // use a temp var in case there is no change or something goes wrong so we don't touch
     // our original src until we know it was successful
-    code_t result = __get_dma_periph(self->ctrl->board, &tmp, id);
+    try_fail(__get_dma_periph(self->ctrl->board, &tmp, new_id));
 
-    if (SUCCESS) {
-        // if successful, update our src with the tmp var, otherwise we failed or had no change
+    // if successful, update our src/dest with the tmp var, otherwise we failed or had no change
+    if (target_periph == DMA_TARGET_SRC) {
         self->src = tmp;
-        return hal_dma_ch_change_src(self);
-    } else if (FAILURE) {
-        return error(result, "dma_ch_change_src: failed to change src");
+        // only need to change if dma is active, otherwise the new src will be used when activated
+        if (dma_ch_is_active(self)) {
+            try_fail(hal_dma_ch_change_src(self));
+        }
     } else {
-        return result;
+        self->dst = tmp;
+        // only need to change if dma is active, otherwise the new dst will be used when activated
+        if (dma_ch_is_active(self)) {
+            try_fail(hal_dma_ch_change_dst(self));
+        }
     }
+
+    // changing a peripheral requires re-activation of the dma channel
+    self->status = DMA_CH_STATUS_INACTIVE;
+    return CODE_SUCCESS;
+}
+
+code_t dma_ch_change_src(dma_channel_t *self, dma_periph_type_t type, void *id) {
+    return __dma_ch_change_periph(self, DMA_TARGET_SRC, type, id);
 }
 
 code_t dma_ch_change_dst(dma_channel_t *self, dma_periph_type_t type, void *id) {
-    validatecsf(self->status == DMA_CH_STATUS_IDLE, CODE_INVALID_STATE, "dma_ch%u is not idle", self->channel);
-    
-    dma_periph_t tmp = self->dst;
-    __dma_periph_reset(&tmp);
-    tmp.type = type;
-    // set impl so that we can detect if there is no change
-    tmp.impl = self->dst.impl;
-    // use a temp var in case there is no change or something goes wrong so we don't touch
-    // our original src until we know it was successful
-    code_t result = __get_dma_periph(self->ctrl->board, &tmp, id);
-
-    if (SUCCESS) {
-        // if successful, update our src with the tmp var, otherwise we failed or had no change
-        self->dst = tmp;
-        return hal_dma_ch_change_dst(self);
-    } else if (FAILURE) {
-        return error(result, "dma_ch_change_dst: failed to change dst");
-    } else {
-        return result;
-    }
+    return __dma_ch_change_periph(self, DMA_TARGET_DEST, type, id);
 }
 
 code_t dma_ch_change_periph(dma_channel_t *self, dma_target_t target_periph, dma_periph_type_t new_type, void *new_id) {
-    validatecsf(self->status == DMA_CH_STATUS_IDLE, CODE_INVALID_STATE, "dma_ch%u is not idle", self->channel);
-    
     if (target_periph == DMA_TARGET_SRC) {
-        return dma_ch_change_src(self, new_type, new_id);
+        return __dma_ch_change_periph(self, DMA_TARGET_SRC, new_type, new_id);
     } else if (target_periph == DMA_TARGET_DEST) {
-        return dma_ch_change_dst(self, new_type, new_id);
+        return __dma_ch_change_periph(self, DMA_TARGET_DEST, new_type, new_id);
     } else {
         return error(CODE_INVALID_PARAM, "invalid dma_target_t: %d", target_periph);
     }
 }
 
-static code_t __verify_dma_ch_available(dma_channel_t *self) {
+code_t dma_ch_start(dma_channel_t *self) {
     if (self->channel == INVALID_INST_NUM || self->status <= DMA_CH_STATUS_INACTIVE) {
         return error(CODE_INVALID_STATE, "dma_ch%u is not initialized or activated", self->channel);
     }
-    if (dma_ch_busy(self)) {
+    if (dma_ch_is_busy(self)) {
         return error(CODE_RESOURCE_UNAVAILABLE, "dma_ch%u is already busy", self->channel);
     }
     if (self->status != DMA_CH_STATUS_IDLE) {
@@ -320,11 +322,6 @@ static code_t __verify_dma_ch_available(dma_channel_t *self) {
         }
         self->status = DMA_CH_STATUS_IDLE;
     }
-    return CODE_SUCCESS;
-}
-
-code_t dma_ch_start(dma_channel_t *self) {
-    try_fail(__verify_dma_ch_available(self));
 
     code_t result = hal_dma_ch_start(self);
 
@@ -336,12 +333,28 @@ code_t dma_ch_start(dma_channel_t *self) {
     return result;
 }
 
-WEAK bool hal_dma_is_ch_busy(dma_channel_t *self) {
-    return self->status == DMA_CH_STATUS_BUSY;
+WEAK bool hal_dma_ch_can_activate(dma_channel_t *self) {
+    return self->status == DMA_CH_STATUS_INACTIVE && self->status < DMA_CH_STATUS_ERROR;
 }
 
-bool dma_ch_busy(dma_channel_t *self) {
-    bool is_busy = hal_dma_is_ch_busy(self);
+bool dma_ch_can_activate(dma_channel_t *self) {
+    return hal_dma_ch_can_activate(self);
+}
+
+bool hal_dma_ch_is_active(dma_channel_t *self) {
+    return self->status > DMA_CH_STATUS_INACTIVE && self->status < DMA_CH_STATUS_ERROR;
+}
+
+bool dma_ch_is_active(dma_channel_t *self) {
+    return hal_dma_ch_is_active(self);
+}
+
+WEAK bool hal_dma_ch_is_busy(dma_channel_t *self) {
+    return self->status >= DMA_CH_STATUS_BUSY && self->status < DMA_CH_STATUS_ERROR;
+}
+
+bool dma_ch_is_busy(dma_channel_t *self) {
+    bool is_busy = hal_dma_ch_is_busy(self);
 
     if (!is_busy && self->irq == NULL && self->status == DMA_CH_STATUS_BUSY) {
         // if not using irq, we have no event triggered when dma finishes, so we need to
@@ -350,6 +363,14 @@ bool dma_ch_busy(dma_channel_t *self) {
     }
 
     return is_busy;
+}
+
+bool dma_ch_has_src(dma_channel_t *self) {
+    return self != NULL && self->src.type != DMA_PERIPH_NONE && self->src.impl != NULL;
+}
+
+bool dma_ch_has_dest(dma_channel_t *self) {
+    return self != NULL && self->dst.type != DMA_PERIPH_NONE && self->dst.impl != NULL;
 }
 
 #if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
@@ -363,19 +384,25 @@ WEAK code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_n
     return CODE_UNHANDLED;
 }
 
-
 code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
-    try_fail(__verify_dma_ch_available(self));
+    validatecsf(self->status > DMA_CH_STATUS_UNINITIALIZED, CODE_INVALID_STATE, "dma_ch%u must be initialized before setting irq", self->channel);
+    validatecsf(!dma_ch_is_busy(self), CODE_INVALID_STATE, "dma_ch%u must be idle before setting irq", self->channel);
+
+    // try_fail(__verify_dma_ch_available(self));
 
     if (enabled && self->irq != NULL) {
         // irq is already set can verify if it's still viable and use it instead but we shouldn't be reaching this
-        if (!self->irq->enabled) {
+        if (self->irq->enabled) {
+            return CODE_NO_CHANGE;
+        } else {
+            // TODO: verify the irq is still valid for this dma channel?
             try_fail(irq_enable(self->irq));
+            return CODE_SUCCESS;
         }
-        return error(CODE_ALREADY_INITIALIZED, "dma_ch%u irq_inst%u is already initialized", self->channel, self->irq->inst_num);
     } else if (!enabled && self->irq == NULL) {
         // no irq is set. can still ensure it's disabled at the hw level but we shouldn't be reaching this
-        return error(CODE_NULL_REF, "dma_ch%u irq_inst is already uninitialized", self->channel);
+        warn("dma_ch_irq_set_enabled(false): dma_ch%u irq_inst is NULL", self->channel);
+        return CODE_NO_CHANGE;
     }
 
     inst_num_t irq_inst = INST_NUM_INVALID;
@@ -454,7 +481,7 @@ float dma_ch_get_transfer_progress(dma_channel_t *self) {
 __attribute__((weak)) code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout) {
     ticks_t start = get_ticks();
 
-    while (dma_ch_busy(self)) {
+    while (dma_ch_is_busy(self)) {
         nop();
 
         if (timeout > 0 && get_ticks() - start > timeout) {

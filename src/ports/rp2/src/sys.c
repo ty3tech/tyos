@@ -10,6 +10,8 @@
 #include "hardware/watchdog.h"
 #include "hardware/exception.h"
 #include "hardware/structs/systick.h"
+#include <signal.h>
+
 
 // #define PARAM_ASSERTIONS_ENABLED_IRQ 1
 // #define ASYNC_CONTEXT_THREADSAFE_BACKGROUND_DEFAULT_LOW_PRIORITY_IRQ_HANDLER_PRIORITY 0x70
@@ -219,6 +221,7 @@ code_t hal_sys_deinit() {
 #if CAPS(NET, WIFI)
     result = rp2_net_deinit();
 #endif
+
 
     return result;
 }

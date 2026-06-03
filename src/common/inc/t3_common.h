@@ -65,7 +65,7 @@
 })
 #define BASE_CONFIG(_TYPE) __CONCAT(_TYPE, _CONFIG_DEFAULT)
 
-
+#define ARRAY_LEN(_a) (_a == NULL ? 0 : (sizeof(_a) / sizeof(_a[0])))
 
 
 
@@ -387,6 +387,32 @@ typedef char *debug_name_ref_t;
 #define CFGD(_name, _default) (USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name) || _default)
 
 
+
+// TODO: settle on a simple consistent naming scheme for these macros
+// that isn't likely to collide or conflict with other libraries or user code.
+// maybe something like _OR_() or AORB() (a or b) or VALUE
+
+#define __AND_NOT_ARG(_value) && !(_value)
+#define __AND_ARG(_value) && (_value)
+#define __OR_ARG(_value) || (_value)
+#define __OR_NOT_ARG(_value) || !(_value)
+
+// returns the first value if it's not null, otherwise returns the second value as a default.
+#define _OR_(_value, _default) ((_value) ? (_value) : (_default))
+// returns the first value if it's not null, otherwise returns the second value as a default.
+#define VAL_OR_DEF(_value, _default) ((_value) ? (_value) : (_default))
+// returns A if it's not null, otherwise returns B.
+#define AORB(_a, _b) ((_a) ? (_a) : (_b))
+
+#define try_fail_seq(...) do { CALL_MACRO_FOR_EACH(__try_fail_seq_member, ##__VA_ARGS__) } while(0)
+
+#define __CLOSE_PAREN(_) )
+#define __FIRST_ARG(_value) ? (_value) : (
+#define _FIRST_(_value1, ...) ((_value1) CALL_MACRO_FOR_EACH(__FIRST_ARG, ##__VA_ARGS__) 0 CALL_MACRO_FOR_EACH(__CLOSE_PAREN, ##__VA_ARGS__))
+
+#define _ANY_(_value1, ...) ((_value1) CALL_MACRO_FOR_EACH(__OR_ARG, ##__VA_ARGS__))
+#define _ALL_(_value1, ...) ((_value1) CALL_MACRO_FOR_EACH(__AND_ARG, ##__VA_ARGS__))
+#define _NONE_(_value1, ...) ((_value1) CALL_MACRO_FOR_EACH(__AND_NOT_ARG, ##__VA_ARGS__))
 
 
 

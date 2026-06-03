@@ -20,11 +20,11 @@ typedef enum {
 
 
 #define CORE_VAR_SET(_core_num, _var, _value) board_inst.rp2_cores[_core_num].state._var = _value
-#define CORE_VAR_GET(_core_num, _type, _var) board_inst.rp2_cores[_core_num].state._var
+#define CORE_VAR_GET(_core_num, _var) board_inst.rp2_cores[_core_num].state._var
 
-#define CORE_ENTRY_GET(n) CORE_VAR_GET(n, cpu_core_entry_t, entry)
+#define CORE_ENTRY_GET(n) CORE_VAR_GET(n, entry)
 #define CORE_ENTRY_SET(n, _entry) CORE_VAR_SET(n, entry, _entry)
-#define CORE_RUNNING_GET(_n) CORE_VAR_GET(_n, bool, is_running)
+#define CORE_RUNNING_GET(_n) CORE_VAR_GET(_n, is_running)
 #define CORE_RUNNING_SET(_n, _running) CORE_VAR_SET(_n, is_running, _running)
 #define CORE0_SIO_IRQ (board_inst.rp2_cores[0].state.sio_irq)
 #define CORE1_SIO_IRQ (board_inst.rp2_cores[1].state.sio_irq)
@@ -248,16 +248,25 @@ static void __multicore_entry() {
 
     info("__multicore_entry core%i is starting", core->base->core_num);
 
+#if __RP2040__
     irq_t *irq = board_get_irq(sys.board, SIO_IRQ_PROC1);
+#elif __RP2350__
+    irq_t *irq = board_get_irq(sys.board, SIO_IRQ_FIFO);
+#else
+#error "Unsupported RP2 platform"
+#endif
+
     if (irq == NULL) {
         error(CODE_NULL_REF, "hal_proc_run_async: irq is NULL");
     }
     irq_enable_handler(irq, __core1_sio_irq_handler);
     
-
     uint core_num = core->base->core_num;
+
+    void *entry_args = CORE_VAR_GET(core_num, entry_args);
+    ticks_t await_ready_timeout = CORE_VAR_GET(core_num, await_ready_timeout);
+
     CORE_RUNNING_SET(core_num, true);
-    void *args = CORE_VAR_GET(core_num, ptr, entry_args);
     
     cpu_core_entry_t entry_func = CORE_ENTRY_GET(core_num);
     if (entry_func == NULL) {
@@ -268,9 +277,9 @@ static void __multicore_entry() {
     
     try(irq_enable(CORE_SIO_IRQ(core_num)));
 
-    if (CORE_VAR_GET(core_num, bool, await_ready_timeout)) {
+    if (await_ready_timeout > 0) {
         __multicore_signal_send(MULTICORE_SIGNAL_READY);
-        if_not_try(__multicore_signal_await(0, MULTICORE_SIGNAL_READY, CORE_VAR_GET(core_num, number, await_ready_timeout))) {
+        if_not_try(__multicore_signal_await(0, MULTICORE_SIGNAL_READY, await_ready_timeout)) {
             error(CODE_INVALID_STATE, "__multicore_entry: core%i failed to receive ready signal from core0", core_num);
             __multicore_exit(MULTICORE_SIGNAL_FAILURE);
             return;
@@ -278,7 +287,7 @@ static void __multicore_entry() {
     }
     
     info("core%i starting entry function %p...", core_num, entry_func);
-    core->base->result = entry_func(args);
+    core->base->result = entry_func(entry_args);
 
     __multicore_exit(MULTICORE_SIGNAL_NONE);
 }
