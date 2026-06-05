@@ -154,12 +154,12 @@ static code_t __init_spi(display_mgr_t *self, managed_display_config_t *config) 
     }
 
     if (config->frame_buf.type != FRAME_BUF_INIT_TYPE_NONE && config->frame_buf.config.dma_config.use_dma) {
-        if (config->frame_buf.config.dma_config.dest_type != DMA_PERIPH_SPI_SLAVE) {
+        if (config->frame_buf.config.dma_config.dest_type < DMA_PERIPH_SPI_DEVICE || config->frame_buf.config.dma_config.dest_type > DMA_PERIPH_SPI_MASTER) {
             if (config->frame_buf.config.dma_config.dest_type != DMA_PERIPH_NONE &&
                 config->frame_buf.config.dma_config.dest_type != DMA_PERIPH_UNKNOWN) {
-                warn("DMA destination type for SPI display frame buffer is specified but not DMA_PERIPH_SPI_SLAVE, this may lead to unintended behavior");
+                warn("DMA destination type for SPI display frame buffer is specified but not DMA_PERIPH_SPI_SLAVE_INST_NUM, this may lead to unintended behavior");
             } else {
-                config->frame_buf.config.dma_config.dest_type = DMA_PERIPH_SPI_SLAVE;
+                config->frame_buf.config.dma_config.dest_type = DMA_PERIPH_SPI_DEVICE;
                 config->frame_buf.config.dma_config.dest = spi_dev;    
             }
         } 

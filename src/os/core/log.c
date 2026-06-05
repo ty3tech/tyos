@@ -688,9 +688,11 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
         log = config->log_writer;
     }
 
+# if DEBUG && BREAK_ON_ERROR
     if (severity >= LOG_ERROR) {
         hal_sys_debug_break();
     }
+#endif
     
 #if CAPS(CORE, ATOMIC)
     // TODO: implement other LOG_MUTEX options?

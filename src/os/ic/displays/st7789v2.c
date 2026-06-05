@@ -21,6 +21,95 @@ static byte_t __st7789v2_hw_reset_seq[] = {
 };
 
 
+static byte_t __st7789v2_init_seq_esp[] = {
+    DBUS_BEGIN_SEQ(),
+
+    DBUS_C(ST7789_SLPOUT),  // Sleep out
+    DBUS_DLY(120),
+
+    DBUS_C(ST7789_NORON),  // Normal display mode on
+
+    // *** display and color format setting ***
+    DBUS_CA(ST7789_MADCTL, ST7789_MADCTL_COLOR_ORDER),
+
+    // JLX240 display datasheet
+    DBUS_CAA(0xB6, 0x0A, 0x82), // Display Function Control
+
+    DBUS_CA(ST7789_COLMOD, 0x55),
+    DBUS_DLY(10),
+
+    // *** ST7789V Frame rate setting ***
+    DBUS_CAAAAA(ST7789_PORCTRL,
+        0x0c,
+        0x0c,
+        0x00,
+        0x33,
+        0x33),
+
+    DBUS_CA(ST7789_GCTRL, 0x35), // Voltages: VGH / VGL
+    
+
+    // *** ST7789V Power setting ***
+    DBUS_CA(ST7789_VCOMS, 0x28),  // JLX240 display datasheet
+
+    DBUS_CA(ST7789_LCMCTRL, 0x0C),
+
+    DBUS_CAA(ST7789_VDVVRHEN, 0x01, 0xFF),
+
+    DBUS_CA(ST7789_VRHS, 0x10),  // voltage VRHS 
+
+    DBUS_CA(ST7789_VDVS, 0x20),
+
+    DBUS_CA(ST7789_FRCTRL2, 0x0f),
+
+    DBUS_CAA(ST7789_PWCTRL1, 0xa4, 0xa1),
+
+    // *** ST7789V gamma setting ***
+    DBUS_CVA(ST7789_PVGAMCTRL,
+        14,
+        0xd0,
+        0x00,
+        0x02,
+        0x07,
+        0x0a,
+        0x28,
+        0x32,
+        0x44,
+        0x42,
+        0x06,
+        0x0e,
+        0x12,
+        0x14,
+        0x17),
+
+    DBUS_CVA(ST7789_NVGAMCTRL,
+        14,
+        0xd0,
+        0x00,
+        0x02,
+        0x07,
+        0x0a,
+        0x28,
+        0x31,
+        0x54,
+        0x47,
+        0x0e,
+        0x1c,
+        0x17,
+        0x1b,
+        0x1e),
+
+    DBUS_C(ST7789_INVON),
+
+    DBUS_DLY(120),  // NOLINT
+
+    DBUS_C(ST7789_DISPON),  // Display on
+    DBUS_DLY(120),           // NOLINT
+
+    DBUS_END_SEQ()
+};
+
+
 static byte_t __st7789v2_init_seq[] = {
     DBUS_BEGIN_SEQ(),
 
@@ -432,8 +521,9 @@ display_driver_t display_driver_st7789v2 = (display_driver_t){
         .mode_change_type = DBUS_MODE_CHANGE_TYPE_PIN,
         .pins_cad = DBUS_CAD_011,
     },
+    .default_addressing_mode = DISPLAY_ADDRESSING_MODE_HORIZONTAL,
     .default_color_mode = COLOR_MODE_RGB565,
-    .init_seq = __st7789v2_init_seq,
+    .init_seq = __st7789v2_init_seq_esp,
     .reset_seq = __st7789v2_hw_reset_seq,
     .set_addr_win_seq = __st7789v2_set_addr_win_seq,
     .addr_win_bitdepth = 16,

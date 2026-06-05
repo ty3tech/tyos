@@ -10,7 +10,6 @@
 #include "hardware/watchdog.h"
 #include "hardware/exception.h"
 #include "hardware/structs/systick.h"
-#include <signal.h>
 
 
 // #define PARAM_ASSERTIONS_ENABLED_IRQ 1

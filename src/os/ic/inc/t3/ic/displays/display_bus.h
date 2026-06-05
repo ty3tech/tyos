@@ -63,6 +63,7 @@ typedef enum {
 #define DBUS_CAA(cmd, a0, a1) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0), (DBUS_OP_ARG), (a1)
 #define DBUS_CAAA(cmd, a0, a1, a2) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0), (DBUS_OP_ARG), (a1), (DBUS_OP_ARG), (a2)
 #define DBUS_CAAAA(cmd, a0, a1, a2, a3) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0), (DBUS_OP_ARG), (a1), (DBUS_OP_ARG), (a2), (DBUS_OP_ARG), (a3)
+#define DBUS_CAAAAA(cmd, a0, a1, a2, a3, a4) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0), (DBUS_OP_ARG), (a1), (DBUS_OP_ARG), (a2), (DBUS_OP_ARG), (a3), (DBUS_OP_ARG), (a4)
 #define DBUS_CVA(cmd, nargs, ...) (DBUS_OP_CMD), (cmd), (DBUS_OP_VARGS), (nargs), __VA_ARGS__
 
 

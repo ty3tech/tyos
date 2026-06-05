@@ -4,6 +4,9 @@
 // #include "t3/hal/sys.h"
 
 
+typedef id8_t cpu_id_t;
+
+
 // PROPERTIES
 #define prop(Tval, Tobj, name) \
 struct { \

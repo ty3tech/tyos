@@ -7,7 +7,9 @@ include(${CMAKE_CURRENT_LIST_DIR}/rp2xxx.cmake)
 # total 520KB SRAM
 
 
-t3_add_board_specs(BOARD_CPU_COUNT 2)
+# TODO: rp2350 has 2 cpu's, but only one is configured to run at a time. 
+# need to figure out how to support this in the board specs, and then in the scheduler, etc.
+t3_add_board_specs(BOARD_CPU_COUNT 1)
 t3_add_board_specs(BOARD_CPU1_MODEL "Cortex-M33")
 t3_add_board_specs(BOARD_CPU1_CORES 2)
 t3_add_board_specs(BOARD_CPU2_MODEL "Hazard3 RISC-V")
@@ -39,7 +41,6 @@ t3_add_board_specs(BOARD_DMA_CTRL_COUNT 1)
 t3_add_board_specs(BOARD_DMA_CH_COUNT 12)
 t3_add_board_specs(BOARD_PWMOUT_COUNT 24)
 t3_add_board_specs(BOARD_IRQ_COUNT 52)
-t3_add_board_specs(BOARD_CPU_COUNT 1)
 t3_add_board_specs(BOARD_CPU_CORE_COUNT 2)
 t3_add_board_specs(BOARD_CLK_COUNT 2)
 t3_add_board_specs(BOARD_PIO_COUNT 3)

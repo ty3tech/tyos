@@ -90,6 +90,13 @@ static enum dma_channel_transfer_size __convert_dma_size(dma_size_t size) {
 }
 
 static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int64_t *dreq_out) {
+    // TODO: should we auto-fix the periph's here?
+    if (periph->type == DMA_PERIPH_SPI_SLAVE_INST_NUM) {
+        return error(CODE_INVALID_PARAM, "DMA_PERIPH_SPI_SLAVE_INST_NUM is not a valid peripheral type for dma_periph_config, it is only used as an intermediate type in dma_ch_activate_periphs to convert from an inst_num to a spi_slave pointer. The peripheral type should be DMA_PERIPH_SPI_SLAVE by the time it reaches dma_periph_config");
+    } else if (periph->type == DMA_PERIPH_SPI_DEVICE) {
+        return error(CODE_INVALID_PARAM, "DMA_PERIPH_SPI_DEVICE is not a valid peripheral type for dma_periph_config, it is only used as an intermediate type in dma_ch_activate_periphs to convert from a spi_device pointer to either a DMA_PERIPH_SPI_MASTER or DMA_PERIPH_SPI_SLAVE depending on the mode of the spi_device. The peripheral type should be DMA_PERIPH_SPI_MASTER or DMA_PERIPH_SPI_SLAVE by the time it reaches dma_periph_config");
+    }
+    
     if (periph->type == DMA_PERIPH_RAM) {
         *dreq_out = -1;
         // read/write address should already be set by the os code (dma_ch_activate_periphs)
@@ -471,7 +478,7 @@ code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout) {
 
 static void __dma_periph_finished(dma_periph_t *self) {
 #if HAL_CAPS(SPI)
-    if (self->type == DMA_PERIPH_SPI_SLAVE) {
+    if (self->type == DMA_PERIPH_SPI_SLAVE_INST_NUM) {
         if (self->impl == NULL) {
             error(CODE_NULL_REF, "__dma_periph_finished: DMA SPI slave peripheral is not initialized");
         } else {

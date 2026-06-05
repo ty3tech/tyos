@@ -317,11 +317,12 @@ os:
         - IPC:
             - OS_SYS_PROC
             - OS_CORE_STREAM
-        - KERNEL
-        - MAIN:
+        - KERNEL:
             - OS_SYS_MODULES
             - OS_CORE_TIME
             - OS_CORE_LINKLIST
+        - MAIN:
+            - OS_SYS_KERNEL
         - MODULES:
             - OS_CORE_EVENTS
             - OS_CORE_HASHTABLE

@@ -57,7 +57,18 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
         periph->auto_increment = false;
 #endif
 #if HAL_CAPS(SPI)
-    } else if (periph->type == DMA_PERIPH_SPI_SLAVE) {
+    } else if (periph->type == DMA_PERIPH_SPI_DEVICE) {
+        spi_device_t *spi_dev = (spi_device_t*)id;
+        if (spi_dev->mode == SPI_MODE_MASTER && spi_dev->master != NULL) {
+            periph->type = DMA_PERIPH_SPI_MASTER;
+            return __get_dma_periph(board, periph, spi_dev->master);
+        } else if (spi_dev->mode == SPI_MODE_SLAVE && spi_dev->slave != NULL) {
+            periph->type = DMA_PERIPH_SPI_SLAVE;
+            return __get_dma_periph(board, periph, spi_dev->slave);
+        } else {
+            return error(CODE_INVALID_PARAM, "invalid spi_device for dma periph");
+        }
+    } else if (periph->type == DMA_PERIPH_SPI_SLAVE_INST_NUM) {
         spi_slave_inst_num_t *inst = (spi_slave_inst_num_t*)id;
         if (!__validate_inst_num(inst->bus_inst_num, board->spi_bus_cnt)) {
             return error(CODE_INVALID_PARAM, "invalid spi inst_num: %i", inst);
@@ -66,13 +77,22 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
         spi_slave_t *slave;
         try_fail(spi_bus_get_slave(spi, inst->slave_inst_num, &slave));
 
-        if (periph->impl == slave) {
-            return CODE_NO_CHANGE;
+        periph->type = DMA_PERIPH_SPI_SLAVE;
+        return __get_dma_periph(board, periph, slave);
+    } else if (periph->type == DMA_PERIPH_SPI_SLAVE) {
+        spi_slave_t *slave = (spi_slave_t*)id;
+        spi_bus_t *spi = slave->bus;
+        if (!__validate_inst_num(spi->inst_num, board->spi_bus_cnt)) {
+            return error(CODE_INVALID_PARAM, "invalid spi inst_num: %i", spi->inst_num);
         }
-        
-        periph->impl = slave;
         periph->stream = &spi->stream;
         periph->auto_increment = false;
+        
+        if (periph->impl == slave) {
+            return CODE_NO_CHANGE;
+        } else {
+            periph->impl = slave;
+        }
     } else if (periph->type == DMA_PERIPH_SPI_MASTER) {
         inst_num_t inst = *(inst_num_t*)id;
         if (!__validate_inst_num(inst, board->spi_bus_cnt)) {
@@ -84,9 +104,14 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
             return CODE_NO_CHANGE;
         }
         
-        periph->impl = spi;
         periph->stream = &spi->stream;
         periph->auto_increment = false;
+
+        if (periph->impl == spi) {
+            return CODE_NO_CHANGE;
+        } else {
+            periph->impl = spi;
+        }
 #endif
 #if HAL_CAPS(I2C)
     } else if (periph->type == DMA_PERIPH_I2C) {

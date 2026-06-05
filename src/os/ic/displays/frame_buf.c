@@ -926,7 +926,7 @@ static code_t __verify_dma_ready_to_start(frame_buf_t *self) {
 //         if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI4 || 
 //             self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI3) {
 //             spi_slave_t *slave = self->display->bus.impl;
-//             dma_dest_type = DMA_PERIPH_SPI_SLAVE;
+//             dma_dest_type = DMA_PERIPH_SPI_SLAVE_INST_NUM;
 //             dma_dest = &slave->inst_num;
 //         } else if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C ||
 //             self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C_HS) {

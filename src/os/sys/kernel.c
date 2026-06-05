@@ -18,10 +18,10 @@
 #include "t3/sys/context.h"
 
 
-#if OS_CAPS(SYS_MAIN)
+#if OS_CAPS(SYS_KERNEL)
 
 
-#define PROF_GROUP "OS_MAIN"
+#define PROF_GROUP "SYS_KERNEL"
 #define OS_SCHEDULER_COUNT (BOARD_CPU_COUNT * BOARD_CPU_CORE_COUNT)
 
 struct __sys sys;

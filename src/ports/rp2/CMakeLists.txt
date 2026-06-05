@@ -5,8 +5,6 @@ t3_find_var(PICO_BOARD)
 info("initializing pico SDK")
 
 
-t3_add_subdirectory(${T3_PORTS_PATH}/arm)
-
 t3_add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/lib)
 t3_add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/src)
 

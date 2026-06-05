@@ -41,7 +41,6 @@ typedef enum {
     CPU_TYPE_ARM_CORTEX_A72,
 } cpu_type_t;
 
-typedef id8_t cpu_id_t;
 
 typedef struct __cpu_core {
     cpu_t *cpu;

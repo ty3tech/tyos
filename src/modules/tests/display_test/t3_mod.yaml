@@ -57,6 +57,7 @@ t3:
             - GUI_MCU_FONTS
             - GUI_NUKLEAR
 
+            - SYS_KERNEL
             - SYS_PROC
             - SYS_SCHEDULER
             - SYS_TASK
