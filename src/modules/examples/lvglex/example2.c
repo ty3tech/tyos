@@ -1,6 +1,6 @@
 #include "t3/modules/examples/lvglex/module.h"
 #include "t3/gui/t3_lvgl.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 
 
 static lvgl_scene_t __scene;

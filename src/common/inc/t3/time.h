@@ -2,6 +2,8 @@
 
 
 #include "t3_common.h"
+#include "t3/core.h"
+#include "t3/events.h"
 
 
 #if OS_CAPS(CORE_TIME)
@@ -57,6 +59,7 @@ typedef struct __async_alarm {
     void *state;
     void *impl;
     flags8_t flags;
+    int64_t frequency;
     ticks_t next_run_abs;
 } async_alarm_t;
 

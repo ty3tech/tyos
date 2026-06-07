@@ -32,7 +32,7 @@ static int container_init_values(container_t *self, container_item_init_t *item_
 static int container_prealloc_values(container_t *self, bool overwrite_existing);
 static int container_preset_values(container_t *self, void **values, container_size_t value_count, bool overwrite_existing);
 
-static code_t __null_get_iterator(container_t *self, iterator_t *itr, iterator_target_t target, iterator_dir_t dir) {
+static code_t __null_get_iterator(container_t *self, iterator_t *itr, iterator_target_t target, iterator_item_type_t item_type, iterator_dir_t dir) {
     return error(CODE_UNSUPPORTED, "container.get_iterator: not implemented for container type %s", 
         __container_types[self->container_type]);
 }
@@ -556,10 +556,10 @@ void container_dispose(container_t *self) {
     self->capacity = 0;
 }
 
-void *container_find_first(container_t *self, iterator_target_t target, linq_predicate_t predicate, void *args) {
+void *container_find_first(container_t *self, iterator_target_t target, iterator_item_type_t item_type, linq_predicate_t predicate, void *args) {
     if (self->get_iterator != NULL) {
         iterator_t itr;
-        self->get_iterator(self, &itr, target, ITERATOR_DIR_FORWARD);
+        self->get_iterator(self, &itr, target, item_type, ITERATOR_DIR_FORWARD);
         while (iterator_next(&itr)) {
             if (predicate(itr.current, args)) {
                 void *item = itr.current;
@@ -577,7 +577,7 @@ void *container_find_first_item(container_t *self, void *item) {
         .a = item,
         .b = NULL
     };
-    return container_find_first(self, ITERATOR_TARGET_ITEM_VALUE, datatype_compare_predicate, &comparison);
+    return container_find_first(self, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_ITEM_TYPE_ALL, datatype_compare_predicate, &comparison);
     
     // if (self->get_iterator != NULL) {
     //     iterator_t itr;
@@ -593,10 +593,10 @@ void *container_find_first_item(container_t *self, void *item) {
     // return NULL;
 }
 
-void *container_find_last(container_t *self, iterator_target_t target, linq_predicate_t predicate, void *args) {
+void *container_find_last(container_t *self, iterator_target_t target, iterator_item_type_t item_type, linq_predicate_t predicate, void *args) {
     if (self->get_iterator != NULL) {
         iterator_t itr;
-        self->get_iterator(self, &itr, target, ITERATOR_DIR_REVERSE);
+        self->get_iterator(self, &itr, target, item_type, ITERATOR_DIR_REVERSE);
         while (iterator_next(&itr)) {
             if (predicate(itr.current, args)) {
                 iterator_end(&itr);
@@ -615,7 +615,7 @@ void *container_find_last_item(container_t *self, void *item) {
         .a = item,
         .b = NULL
     };
-    return container_find_last(self, ITERATOR_TARGET_ITEM_VALUE, datatype_compare_predicate, &comparison);
+    return container_find_last(self, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_ITEM_TYPE_ALL, datatype_compare_predicate, &comparison);
 
     // if (self->get_iterator != NULL) {
     //     iterator_t itr;
@@ -632,7 +632,7 @@ void *container_find_last_item(container_t *self, void *item) {
     // return NULL;
 }
 
-len_t container_remove_all(container_t *self, iterator_target_t target, linq_predicate_t predicate, void *args) {
+code_t container_remove_all(container_t *self, iterator_target_t target, iterator_item_type_t item_type, linq_predicate_t predicate, void *args) {
     if (self->remove_item == NULL) {
         return error(CODE_UNIMPLEMENTED, "container of type %i does not implement remove_item", self->container_type);
     }
@@ -642,7 +642,7 @@ len_t container_remove_all(container_t *self, iterator_target_t target, linq_pre
 
     len_t removed = 0;
     iterator_t itr;
-    self->get_iterator(self, &itr, target, ITERATOR_DIR_REVERSE);
+    self->get_iterator(self, &itr, target, item_type, ITERATOR_DIR_REVERSE);
 
     while (iterator_next(&itr)) {
         if (predicate(itr.current, args)) {
@@ -655,15 +655,15 @@ len_t container_remove_all(container_t *self, iterator_target_t target, linq_pre
     return removed;
 }
 
-code_t container_get_iterator(container_t *self, iterator_t *itr, iterator_target_t target, iterator_dir_t dir) {
+code_t container_get_iterator(container_t *self, iterator_t *itr, iterator_target_t target, iterator_item_type_t item_type, iterator_dir_t dir) {
     if (self->get_iterator != NULL) {
-        return self->get_iterator(self, itr, target, dir);
+        return self->get_iterator(self, itr, target, item_type, dir);
     } else {
         return error(CODE_UNIMPLEMENTED, "container of type %i does not implement get_iterator", self->container_type);
     }
 }
 
-code_t container_remove_item(container_t *self, iterator_target_t target, void *item) {
+code_t container_remove(container_t *self, iterator_target_t target, void *item) {
     if (self->remove_item != NULL) {
         return self->remove_item(self, item);
     } else {
@@ -671,21 +671,40 @@ code_t container_remove_item(container_t *self, iterator_target_t target, void *
     }
 }
 
+code_t container_remove_item(container_t *self, void *item) {
+    return container_remove(self, ITERATOR_TARGET_CONTAINER_ITEM, item);
+}
 
+code_t container_remove_value(container_t *self, void *value) {
+    return container_remove(self, ITERATOR_TARGET_ITEM_VALUE, value);
+}
+
+code_t container_remove_at(container_t *self, container_index_t index) {
+    return container_remove(self, ITERATOR_TARGET_ITEM_INDEX, &index);
+}
 
 
 //******** ITERATORS/ENUMERATORS ********//
 
 static ptr_t __iterator_end_token = (ptr_t)0xFFFFFFFF;
 
-void iterator_init(iterator_t *self, void *container_impl, iterate_func_t next, iterator_target_t target, iterator_dir_t dir) {
+code_t iterator_init(iterator_t *self, void *container_impl, iterate_func_t next, iterator_target_t target, iterator_item_type_t item_type, iterator_dir_t dir) {
+    if (self == NULL) {
+        return error(CODE_NULL_REF, "iterator_init: self is NULL");
+    }
     self->container = container_impl;
     self->dir = dir;
     self->target = target;
+    self->item_type = item_type;
     self->current = NULL;
     // self->state = __iterator_end_token;
     self->state = NULL;
     self->next = next;
+    return CODE_SUCCESS;
+}
+
+code_t iterator_configure(iterator_t *self, iterator_config_t *config) {
+    return iterator_init(self, config->container_impl, config->next, config->target, config->item_type, config->dir);
 }
 
 len_t iterator_count(iterator_t *self) {
@@ -696,7 +715,7 @@ len_t iterator_count(iterator_t *self) {
     len_t count = 0;
     iterator_t counter;
     // start a new iterator to count items from the beginning
-    container_get_iterator(self->container, &counter, self->target, self->dir);
+    container_get_iterator(self->container, &counter, self->target, self->item_type, self->dir);
     if (counter.next == NULL) {
         return error(CODE_NULL_REF, "iterator_count: next function is null, cannot count");
     }
@@ -781,7 +800,7 @@ void iterator_simple_init(iterator_simple_t *self, void *items, size_t item_size
         next = iterator_simple_next;
     }
 
-    iterator_init(&self->base, items, next, ITERATOR_TARGET_CONTAINER_ITEM, dir);
+    iterator_init(&self->base, items, next, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_ITEM_TYPE_ACTIVE, dir);
     self->item_count = item_count;
     self->item_size = item_size;
 

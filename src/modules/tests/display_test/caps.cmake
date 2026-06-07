@@ -13,6 +13,7 @@ t3_add_os_reqs(
     CORE_PERF
     CORE_LOG
     CORE_CLI
+    CORE_ATOMIC
 
     IO_BOARD
     IO_SPI

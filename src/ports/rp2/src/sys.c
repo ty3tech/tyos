@@ -117,6 +117,53 @@ code_t hal_sys_translate_native_code(int native_code) {
     }
 }
 
+#if OS_CAPS(SYS_SYSTICK)
+static pool_t __systick_alarm_pool;
+
+static int64_t __systick_alarm_callback(async_alarm_t *alarm) {
+    if (alarm == NULL) {
+        error(CODE_NULL_REF, "__systick_alarm_callback: alarm is NULL");
+        return 0;
+    }
+    if (alarm->state == NULL) {
+        error(CODE_NULL_REF, "__systick_alarm_callback: alarm state is NULL");
+        return 0;
+    }
+    sys_handler_t handler = (sys_handler_t)alarm->state;
+    if (handler == NULL) {
+        error(CODE_NULL_REF, "__systick_alarm_callback: handler is NULL");
+        return 0;
+    }
+    handler();
+    return alarm->frequency;
+}
+
+WEAK code_t hal_sys_tick_register(sys_handler_t systick_handler, ticks_t interval) {
+    // basic implementation using alarms
+    if (systick_handler == NULL) {
+        return CODE_NULL_REF;
+    }
+
+    async_alarm_t *alarm = pool_take(&__systick_alarm_pool);
+    if (alarm == NULL) {
+        return error(CODE_NULL_REF, "hal_sys_tick_register: failed to take alarm from pool");
+    }
+
+    async_alarm_init(alarm, __systick_alarm_callback, systick_handler);
+    alarm->frequency = interval;
+    alarm->state = (void *)systick_handler;
+    alarm->callback = __systick_alarm_callback;
+    return async_alarm_start_rel(alarm, interval);
+
+    // hal_set_exception_handler(SYS_EXCEPTION_SYSTICK, systick_handler);
+    return CODE_SUCCESS;
+}
+
+WEAK code_t hal_sys_tick_unregister(sys_handler_t systick_handler) {
+    
+}
+#endif
+
 code_t hal_sys_init() {
     code_t result = CODE_SUCCESS;
 
@@ -131,6 +178,15 @@ code_t hal_sys_init() {
     } else {
         debug("clean boot");
     }
+
+#if OS_CAPS(SYS_SYSTICK)
+    pool_config_t alarm_pool_config = {
+        .item_type = { .datatype = DATATYPE_OBJECT, .size_hint = sizeof(async_alarm_t) },
+        .auto_expand = true,
+        .init_capacity = 4, // TODO: make this configurable
+    };
+    pool_init(&__systick_alarm_pool, &alarm_pool_config);
+#endif
     
 #if CAPS(NET, WIFI)
     result = rp2_net_init();
@@ -138,6 +194,8 @@ code_t hal_sys_init() {
     
     return result;
 }
+
+
 
 code_t hal_set_exception_handler(sys_exception_t exception, sys_handler_t handler) {
     if (handler == NULL) {
@@ -149,49 +207,6 @@ code_t hal_set_exception_handler(sys_exception_t exception, sys_handler_t handle
     return CODE_SUCCESS;
 }
 
-code_t hal_sys_tick_register(sys_handler_t systick_handler, ticks_t interval) {
-    // hal_set_exception_handler(SYS_EXCEPTION_SVCALL, svc_call_handler);
-    // hal_set_exception_handler(SYS_EXCEPTION_PENDSV, isr_pendsv);
-#if __RP2040__
-
-    time_base_t interval_ms = time_convert(interval, TIME_PREC_TICKS, TIME_PREC_MS);
-    if (interval_ms < 1) {
-        error(CODE_INVALID_ARGS, "systick interval too low, must be at least 1ms");
-        interval_ms = 1;
-    }
-    if (interval_ms > 1000) {
-        error(CODE_INVALID_ARGS, "systick interval too high, must be at most 1000ms");
-        interval_ms = 1000;
-    }
-
-    uint32_t rvr_value = (uint32_t)(interval_ms * 125000) - 1;
-    if (rvr_value > 0x00FFFFFF) {
-        error(CODE_INVALID_ARGS, "systick interval too high, rvr value %lu exceeds max of 0x00FFFFFF", rvr_value);
-        rvr_value = 0x00FFFFFF;
-    }
-
-    systick_hw->csr = 0; 	    //Disable 
-	systick_hw->rvr = rvr_value; //Standard System clock (125Mhz)/ (rvr value + 1) = 1ms 
-	systick_hw->cvr = 0;        //clear the count to force initial reload
-    systick_hw->csr = 0x7;      //Enable Systic, Enable Exceptions	
-
-    // systick_hw->csr = 0x5;
-    // systick_hw->rvr = 0x00FFFFFF; // TODO: calculate interval value
-    // hw_set_bits(&systick_hw->csr, 0x5);
-    // hw_set_bits(&systick_hw->rvr, M0PLUS_SYST_CALIB_TENMS_BITS);
-    // hw_set_bits(&systick_hw->csr, M0PLUS_SYST_CSR_CLKSOURCE_BITS | M0PLUS_SYST_CSR_ENABLE_BITS | M0PLUS_SYST_CSR_TICKINT_BITS);
-    // TODO: calculate interval value
-    // hw_set_bits(&systick_hw->rvr, M0PLUS_SYST_CALIB_TENMS_BITS);
-#elif __RP2350__
-    hw_set_bits(&systick_hw->csr, M33_SYST_CSR_CLKSOURCE_BITS | M33_SYST_CSR_ENABLE_BITS | M33_SYST_CSR_TICKINT_BITS);
-    // TODO: calculate interval value
-    hw_set_bits(&systick_hw->rvr, M33_SYST_CALIB_TENMS_BITS);
-#else
-#error "unable to determine RP2 chipset"
-#endif
-    hal_set_exception_handler(SYS_EXCEPTION_SYSTICK, systick_handler);
-    return CODE_SUCCESS;
-}
 
 #define weak_raw_vprintf vprintf
 

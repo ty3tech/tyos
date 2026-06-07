@@ -177,7 +177,7 @@ code_t gui_input_mgr_handle_input(gui_input_mgr_t *self) {
     while (self->event_queue.count > 0) {
         gui_input_event_args_t *eargs = queue_dequeue(&self->event_queue);
         // ITERATOR_DIR_FORWARD for a stack means we actually process the last item first (top of stack)
-        container_get_iterator(&self->handler_stack.base.base, &it, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD);
+        container_get_iterator(&self->handler_stack.base.base, &it, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_ITEM_TYPE_ACTIVE, ITERATOR_DIR_FORWARD);
 
         while (iterator_next(&it)) {
             gui_input_handler_t *current_handler = (gui_input_handler_t *)it.current;

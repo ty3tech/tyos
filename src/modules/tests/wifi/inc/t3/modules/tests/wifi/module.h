@@ -2,9 +2,9 @@
 
 #include "ids.h"
 #include "t3/core/log.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/sys/modules.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/sys/messages.h"
 #include "t3/io/uart.h"
 #include "t3/io/sensors.h"

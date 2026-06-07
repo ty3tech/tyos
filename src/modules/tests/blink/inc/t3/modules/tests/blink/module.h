@@ -3,7 +3,7 @@
 #include "t3/modules/tests/blink/config.h"
 #include "t3/sys/modules.h"
 #include "t3/io/pins.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/io/board.h"
 #include "t3/io/gpio.h"
 

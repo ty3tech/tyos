@@ -182,6 +182,47 @@ int __key_compare_def(void *a, void *b) {
     return (int)a - (int)b;
 }
 
+
+
+//**** ASYNC_EVENT *****/
+
+static int64_t __async_event_alarm_callback(async_alarm_t *alarm) {
+    async_event_t *aevent = (async_event_t*)alarm->state;
+    try(event_emit(&aevent->event, aevent, alarm));
+    return aevent->frequency;
+}
+
+code_t async_event_init(async_event_t *self, int64_t frequency) {
+    event_init(&self->event);
+    async_alarm_init(&self->alarm, __async_event_alarm_callback, self);
+    self->alarm.callback = NULL;
+    self->alarm.flags = ASYNC_ALARM_ALLOW_PAST_TIME; // by default allow past time so if the event is emitted while the system is busy it will still be emitted immediately when the system is free instead of being dropped
+    self->frequency = frequency;
+    return CODE_SUCCESS;
+}
+
+code_t async_event_subscribe(async_event_t *self, event_handler_t callback, void *state) {
+    return event_subscribe(&self->event, callback, state);
+}
+
+bool async_event_unsubscribe(async_event_t *self, event_handler_t callback) {
+    return event_unsubscribe(&self->event, callback);
+}
+
+bool async_event_is_subscribed(async_event_t *self, event_handler_t callback) {
+    return event_is_subscribed(&self->event, callback);
+}
+
+void async_event_dispose(async_event_t *self) {
+    event_dispose(&self->event);
+    async_alarm_dispose(&self->alarm);
+}
+
+
+
+
+//**** EVENT_MANAGER *****/
+
 void __event_manager_init_hash(event_manager_t *self, hashtable_key_type_t key_type) {
     if (!hashtable_is_initialized(&self->events)) {
         hashtable_config_t config = HASHTABLE_CONFIG();
@@ -238,7 +279,7 @@ code_t event_manager_set_supported_events(event_manager_t *self, sequence_t *sup
     }
 
     iterator_t it;
-    try_fail(hashtable_get_iterator(&self->events, &it, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_DIR_REVERSE));
+    try_fail(hashtable_get_iterator(&self->events, &it, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_ITEM_TYPE_ACTIVE, ITERATOR_DIR_REVERSE));
     while (iterator_next(&it)) {
         hashtable_entry_t *entry = (hashtable_entry_t*)it.current;
         event_t *event = (event_t*)entry->value;

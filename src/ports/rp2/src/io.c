@@ -1,6 +1,6 @@
 #include "t3/rp2/io.h"
 #include "t3/io/irq.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/core/log.h"
 
 

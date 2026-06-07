@@ -2,7 +2,7 @@
 
 
 #include "t3/sys/core.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/io/irq.h"
 #include "t3/io/board.h"
 #include "t3/containers/linklist.h"

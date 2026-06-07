@@ -714,7 +714,7 @@ code_t color_palette_remove(color_palette_t *palette, void *index) {
 
 code_t color_palette_remove_color(color_palette_t *palette, color_t color) {
     iterator_t it;
-    hashtable_get_iterator(&palette->colors, &it, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_DIR_FORWARD);
+    hashtable_get_iterator(&palette->colors, &it, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_ITEM_TYPE_ACTIVE, ITERATOR_DIR_FORWARD);
     while (iterator_next(&it)) {
         hashtable_entry_t *entry = it.current;
         if (color_equals(*(color_t *)entry->value, color)) {

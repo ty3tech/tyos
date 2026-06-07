@@ -284,7 +284,7 @@ void __gpio_irq_handler(event_args_t *eargs) {
         gpio_irq_event_args_t *irq_args = eargs->args;
         irq_t *irq = (irq_t*)eargs->sender;
         io_pin_t *pin = irq_args->pin;
-        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, __ctrl_irq_reg_compare_predicate, &pin->pin_num);
+        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_ITEM_TYPE_ACTIVE, __ctrl_irq_reg_compare_predicate, &pin->pin_num);
         // ctrl_irq_reg_t *reg = &ctrl_mgr.irq_reg[pin->pin_num];
 
         if (reg->ctrl != NULL && reg->callback != NULL) {  // && (irq_args->event_mask & reg->event_mask) > 0) {
@@ -309,7 +309,7 @@ code_t __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d cal
 
     ctrl_impl_t *self = ctrl->impl;
         
-    ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, __ctrl_irq_reg_compare_predicate, &pin_num);
+    ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_ITEM_TYPE_ACTIVE, __ctrl_irq_reg_compare_predicate, &pin_num);
     bool already_exists = reg != NULL;
     
     if (already_exists) {
@@ -369,7 +369,7 @@ code_t __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin_num) {
     ctrl_impl_t *self = ctrl->impl;
     
     if (ctrl_mgr.irq_enabled) {
-        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, __ctrl_irq_reg_compare_predicate, &pin_num);
+        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_ITEM_TYPE_ACTIVE, __ctrl_irq_reg_compare_predicate, &pin_num);
         if (reg == NULL) {
             return ctrl_error(CODE_NOT_FOUND, "ctrl_irq[%i] not registered", pin_num);
         }

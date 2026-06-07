@@ -1,6 +1,6 @@
 #include "t3/modules/tests/unit_test/module.h"
 #include "t3/time.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 
 
 static int __unit_tests_running = -1;

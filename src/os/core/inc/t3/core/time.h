@@ -182,10 +182,12 @@ ticks_t stopwatch_timer_remaining(stopwatch_timer_t *self);
 
 
 
-//======== ASYNC_ALARM ========//
+//**** ASYNC_ALARM ****//
 void async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void *state);
-code_t async_alarm_set_abs(async_alarm_t *self, ticks_t abs_time);
-code_t async_alarm_set_rel(async_alarm_t *self, ticks_t rel_start);
+code_t async_alarm_start_abs(async_alarm_t *self, ticks_t abs_time);
+code_t async_alarm_start_rel(async_alarm_t *self, ticks_t rel_start);
+code_t async_alarm_start(async_alarm_t *self, ticks_t start_time, time_measure_t measure);
+ticks_t async_alarm_hal_callback(async_alarm_t *alarm);
 void async_alarm_cancel(async_alarm_t *self);
 void async_alarm_dispose(async_alarm_t *self);
 

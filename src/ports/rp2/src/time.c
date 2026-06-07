@@ -1,6 +1,5 @@
 #include "t3/core/log.h"
 #include "t3/rp2/time.h"
-// #include "hardware/clocks.h"
 
 
 #if OS_CAPS(CORE_TIME)
@@ -109,15 +108,8 @@ static void __hw_alarm_callback(uint alarm_id) {
         return;
     }
 
-    ticks_t repeat = alarm->callback(alarm);
-
-    if (repeat > 0) {
-        try(hal_async_alarm_set(alarm, repeat, TIME_MEASURE_RELATIVE));
-        // absolute_time_t abs = make_timeout_time_us(repeat);
-        // hardware_alarm_set_target(alarm_id, abs);
-    } else {
-        // hardware_alarm_cancel(alarm_id);
-    }
+    
+    ticks_t repeat = async_alarm_hal_callback(alarm);
 }
 
 void hal_async_alarm_init(struct __async_alarm *alarm) {
@@ -143,12 +135,7 @@ code_t hal_async_alarm_set(async_alarm_t *alarm, ticks_t start, time_measure_t t
     
     if (time_reached(abs)) {
         if (has_flags(alarm->flags, ASYNC_ALARM_ALLOW_PAST_TIME)) {
-            ticks_t repeat = alarm->callback(alarm);
-            if (repeat > 0) {
-                return hal_async_alarm_set(alarm, repeat, TIME_MEASURE_RELATIVE);
-            } else {
-                // TODO: remove from hashtable?
-            }
+            ticks_t repeat = async_alarm_hal_callback(alarm);
             return CODE_SUCCESS;
         } else if (has_flags(alarm->flags, ASYNC_ALARM_SLIDING_DELAY)) {
             code_t result;

@@ -2,7 +2,7 @@
 #include "t3/rp2/cpu.h"
 #include "t3/hal/cpu.h"
 #include "t3/sys/proc.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/io/board.h"
 #include "t3/rp2/board.h"
 #include "pico/multicore.h"

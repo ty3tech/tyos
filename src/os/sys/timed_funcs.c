@@ -3,7 +3,7 @@
 #include "t3/core/time.h"
 #include "t3/core/mem.h"
 #include "t3/core/log.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/containers/arraylist.h"
 #include "t3/containers/pool.h"
 #include "t3/containers/sortlist.h"

@@ -11,7 +11,7 @@
 #include "esp_event.h"
 #include "lwip/sockets.h"
 #include "lwip/sys.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/core/mem.h"
 #include "t3/hal/net.h"
 #include "t3/net/ip.h"

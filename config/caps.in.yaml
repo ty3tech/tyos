@@ -333,6 +333,7 @@ os:
             - OS_IO_CPU
         - SCHEDULER:
             - OS_SYS_KERNEL
+            - OS_SYS_SYSTICK
             - HAL_MULTICORE
             - OS_CORE_EVENTS
             - OS_CORE_TIME
@@ -342,6 +343,8 @@ os:
             - OS_CORE_HASHTABLE
             - OS_CORE_LINKLIST
             - OS_CORE_SERIALIZATION
+        - SYSTICK:
+            - OS_CORE_TIME
         - TASK
         - THREAD:
             - OS_IO_IRQ

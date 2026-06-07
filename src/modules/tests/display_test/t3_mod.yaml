@@ -23,6 +23,7 @@ t3:
             - CORE_MATH2DF
             - CORE_PERF
             - CORE_LOG
+            - CORE_ATOMIC
             - CORE_CLI
 
             - IO_BOARD

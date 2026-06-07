@@ -2,7 +2,7 @@
 
 #include "t3/rp2/core.h"
 #include "t3/io/board.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/rp2/board.h"
 #include "t3/ic/io/snx4165.h"
 

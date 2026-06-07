@@ -1,5 +1,5 @@
 #include "t3/modules/examples/lvglex/module.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 
 
 // BACKLIGHT

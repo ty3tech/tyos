@@ -365,9 +365,10 @@ time_base_t stopwatch_now(stopwatch_t *self) {
 
 IDGEN_CREATE(async_alarm);
 
+
 //======== ASYNC_ALARM ========//
 void async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void *state) {
-    self->callback = callback;
+    self->callback = callback;    
     self->state = state;
     self->id = INST_NUM_INVALID;
     self->impl = NULL;
@@ -378,28 +379,64 @@ void async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void
     }
 }
 
-code_t async_alarm_set_abs(async_alarm_t *self, ticks_t abs_start) {
+code_t async_alarm_start_abs(async_alarm_t *self, ticks_t abs_start) {
     // if (self->id != INST_NUM_INVALID) {
     //     async_alarm_cancel(self);
     // }
     code_t result = hal_async_alarm_set(self, abs_start, TIME_MEASURE_ABSOLUTE);
 
     if (result != CODE_SUCCESS) {
-        error(result, "async_alarm_set_rel: failed to set alarm");
+        error(result, "async_alarm_start_abs: failed to set alarm");
     } else {
         self->next_run_abs = abs_start;
     }
     return result;
 }
 
-code_t async_alarm_set_rel(async_alarm_t *self, ticks_t rel_start) {
+code_t async_alarm_start_rel(async_alarm_t *self, ticks_t rel_start) {
     code_t result = hal_async_alarm_set(self, rel_start, TIME_MEASURE_RELATIVE);
     if (result != CODE_SUCCESS) {
-        error(result, "async_alarm_set_rel: failed to set alarm");
+        error(result, "async_alarm_start_rel: failed to set alarm");
     } else {
         self->next_run_abs = hal_get_ticks() + rel_start;
     }
     return result;
+}
+
+code_t async_alarm_start(async_alarm_t *self, ticks_t start_time, time_measure_t measure) {
+    if (measure == TIME_MEASURE_ABSOLUTE) {
+        return async_alarm_start_abs(self, start_time);
+    } else {
+        return async_alarm_start_rel(self, start_time);
+    }
+}
+
+ticks_t async_alarm_hal_callback(async_alarm_t *alarm) {
+    if (alarm == NULL) {
+        error(CODE_KEY_NOT_FOUND, "async_alarm_hal_callback: alarm is NULL", alarm);
+        return 0;
+    } else if (alarm->callback == NULL) {
+        error(CODE_NULL_REF, "async_alarm_hal_callback: alarm callback is NULL", alarm);
+        return 0;
+    }
+
+    ticks_t repeat = alarm->callback(alarm);
+    /**
+     * \repeat < 0 to reschedule the same alarm this many ticks from the time the alarm was previously scheduled to fire
+     * \repeat > 0 to reschedule the same alarm this many ticks from the time this method returns
+     * \repeat 0 to not reschedule the alarm
+     */
+    if (repeat > 0) {
+        try(hal_async_alarm_set(alarm, hal_get_ticks() + repeat, TIME_MEASURE_RELATIVE));
+    } else if (repeat < 0) {
+        try(hal_async_alarm_set(alarm, alarm->next_run_abs - repeat, TIME_MEASURE_RELATIVE));
+    } else {
+        info("async_alarm: alarm%d callback returned 0, not rescheduling", alarm->id);
+        // TODO: should we dispose the alarm here to free resources? 
+        // or should we let the user decide when to dispose it?
+    }
+
+    return repeat;
 }
 
 void async_alarm_cancel(async_alarm_t *self) {

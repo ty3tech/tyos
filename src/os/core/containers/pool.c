@@ -14,7 +14,8 @@ static void *__pool_iterator_next(iterator_t *itr) {
 
     if (itr->dir == ITERATOR_DIR_FORWARD) {
         while (i < self->count) {
-            if (pool_is_item_taken(self, container_get_value(&self->base, i))) {
+            if ((pool_is_item_taken(self, container_get_value(&self->base, i)) && itr->item_type == ITERATOR_ITEM_TYPE_INACTIVE) ||
+                (!pool_is_item_taken(self, container_get_value(&self->base, i)) && itr->item_type == ITERATOR_ITEM_TYPE_ACTIVE)) {
                 i++;
             } else {
                 itr->state = (ptr_t)(i + 1);
@@ -24,8 +25,10 @@ static void *__pool_iterator_next(iterator_t *itr) {
         }
     } else if (itr->dir == ITERATOR_DIR_REVERSE) {
         while (i > 0) {
-            i--;
-            if (!pool_is_item_taken(self, container_get_value(&self->base, i))) {
+            if ((pool_is_item_taken(self, container_get_value(&self->base, i)) && itr->item_type == ITERATOR_ITEM_TYPE_INACTIVE) ||
+                (!pool_is_item_taken(self, container_get_value(&self->base, i)) && itr->item_type == ITERATOR_ITEM_TYPE_ACTIVE)) {
+                i--;
+            } else {
                 itr->state = (ptr_t)i;
                 item = container_get_item(&self->base, i);
                 break;
@@ -48,9 +51,9 @@ static void *__pool_iterator_next(iterator_t *itr) {
     }
 }
 
-static code_t __pool_get_iterator(container_t *container, iterator_t *itr, iterator_target_t target, iterator_dir_t dir) {
+static code_t __pool_get_iterator(container_t *container, iterator_t *itr, iterator_target_t target, iterator_item_type_t item_type, iterator_dir_t dir) {
     pool_t *self = container->impl;
-    iterator_init(itr, container->impl, __pool_iterator_next, target, dir);
+    iterator_init(itr, container->impl, __pool_iterator_next, target, item_type, dir);
     if (dir == ITERATOR_DIR_FORWARD) {
         itr->state = (ptr_t)0;
     } else if (dir == ITERATOR_DIR_REVERSE) {

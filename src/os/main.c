@@ -1,5 +1,5 @@
 #include "t3_common.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 
 
 #if OS_CAPS(SYS_MAIN)

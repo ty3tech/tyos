@@ -3,7 +3,7 @@
 #include "t3/core/log.h"
 #include "t3/core/time.h"
 #include "t3/core/atomic.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/hal/sys.h"
 #include "t3/perf.h"
 #include "t3/io/cpu.h"
@@ -27,7 +27,6 @@
 struct __sys sys;
 code_t *retval;
 #if OS_CAPS(SYS_THREAD)
-thread_t *main_thread;
 #endif
 jmp_t ex_main;
 static bool __kernel_loaded = false;
@@ -324,11 +323,6 @@ static code_t __os_shutdown() {
         }
     }
 #endif
-    // TODO: stop any threads, coroutines, etc.
-    // if (main_thread != NULL) {
-    //     thread_stop(main_thread);
-    // }
-
     try(module_sys_action(&sys, MOD_ACTION_STOP));
     try(module_sys_action(&sys, MOD_ACTION_DISPOSE));
 
@@ -589,7 +583,6 @@ code_t os_run() {
 
 // #if CFG(THREADING_ENABLED)
 //     thread_schedulers_init();
-//     main_thread = thread_create(THREAD_PRIORITY_MIN, &main_proc, NULL);
 
 //     port_start_first_task();
 // #endif
@@ -737,7 +730,7 @@ static void __run_startup_tasks() {
 
         int i = 0;
         iterator_t itr;
-        __startup_tasks->base.base.get_iterator(&__startup_tasks->base.base, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD);
+        __startup_tasks->base.base.get_iterator(&__startup_tasks->base.base, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_ITEM_TYPE_ACTIVE, ITERATOR_DIR_FORWARD);
         
         while (iterator_next(&itr)) {
             startup_task_t *task = (startup_task_t *)itr.current;

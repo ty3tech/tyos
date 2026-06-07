@@ -7,8 +7,8 @@
 
 #if HAL_CAPS(TIME)
 
-#ifndef HAL_TICKS_PER_SEC
-#define HAL_TICKS_PER_SEC 1000000
+#if OS_CAPS(SYS_SYSTICK) && CFG_SYS_SYSTICK_HZ == 0
+#error "CFG_SYS_SYSTICK_HZ must be set to a non-zero value when CFG_SYS_SYSTICK_ENABLED is enabled"
 #endif
 
 

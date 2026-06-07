@@ -3,7 +3,7 @@
 #include "t3/ic/displays/display_bus.h"
 #include "display_bus_spi4.pio.h"
 #include "t3/io/board.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/rp2/board.h"
 #include "t3/rp2/display.h"
 

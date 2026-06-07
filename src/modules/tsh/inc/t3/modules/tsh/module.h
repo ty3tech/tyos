@@ -3,7 +3,7 @@
 #include "t3/modules/tsh/t3_config.h"
 #include "t3/core.h"
 #include "ids.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/sys/modules.h"
 #include "t3/sys/messages.h"
 #include "t3/modules/tsh/core.h"

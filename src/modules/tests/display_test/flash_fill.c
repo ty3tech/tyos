@@ -20,7 +20,9 @@ static void __update(display_tester_t *tester) {
     
     flash_fill_test_context_t *ctx = (flash_fill_test_context_t *)tester->context;
 
-    info("flash: filling canvas with color index %d: 0x%08x", ctx->icolor, ctx->colors[ctx->icolor]);
+    if (ctx->iteration % 10000 == 0) {
+        info("flash: filling canvas with color index %d: 0x%08x", ctx->icolor, ctx->colors[ctx->icolor]);
+    }
     
     canvas_fill(&tester->state->canvas, ctx->colors[ctx->icolor]);
 

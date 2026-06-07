@@ -1,5 +1,5 @@
 #include "t3/io/sensors.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/core/log.h"
 
 

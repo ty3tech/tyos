@@ -1059,11 +1059,11 @@ static void *__hashtable_iterator_next(iterator_t *itr) {
     }
 }
 
-code_t hashtable_get_iterator(hashtable_t *table, iterator_t *itr, iterator_target_t target, iterator_dir_t dir) {
+code_t hashtable_get_iterator(hashtable_t *table, iterator_t *itr, iterator_target_t target, iterator_item_type_t item_type, iterator_dir_t dir) {
     // TODO: should an iterator lock the table until it's done? what if it never finishes?
     try_fail(__hashtable_lock(table));
 
-    iterator_init(itr, table, __hashtable_iterator_next, target, dir);
+    iterator_init(itr, table, __hashtable_iterator_next, target, item_type, dir);
     
     if (dir == ITERATOR_DIR_FORWARD) {
         itr->state = (ptr_t)-1;
