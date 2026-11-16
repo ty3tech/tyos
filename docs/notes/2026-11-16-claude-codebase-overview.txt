@@ -1,0 +1,1365 @@
+
+❯ <ide_opened_file>The user opened the file
+  /home/tye/src/t3/tyos/src/ports/rp2/src/spi.c in the IDE. This may or may not
+  be related to the current task.</ide_opened_file>
+
+❯ this codebase is a microcontroller application framework. it provides a
+  common library of functionality along with a hardware abstraction layer to
+  call hardware specific functions in a unified way. i will provide some
+  context about each of the main directories.
+
+● Sounds good. Go ahead and describe each of the main directories. I'll hold off
+  on exploring or changing anything until you've finished and told me what
+  you'd like to do.
+
+❯ <ide_opened_file>The user opened the file
+  /home/tye/src/t3/tyos/src/os/ic/CMakeLists.txt in the IDE. This may or may
+  not be related to the current task.</ide_opened_file>
+
+❯ ok. under src/os is the main library code organized by high level namespaces.
+  src/os/hal is the hardware abstraction layer containing unimplemented
+  function signatures that will be implemented for each hardware port that they
+  apply to. the namespaces are meant to organize the code and also create a
+  dependency graph so that dependencies only go one direction, though this may
+  or may not be enforced depending on how the build is run it is still
+  important to keep it structured.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Got it. src/os is split into namespaces (hal, core, io, gui, ic, audio, sys,
+  net), and dependencies between them should only point one way. hal holds the
+  function signatures that each port implements.
+
+  I counted #include <t3/...> lines between the namespaces to see how the code
+  looks today. Each row shows which namespaces that directory includes from:
+
+  core   -> hal(14) sys(2)
+  hal    -> core(9)
+  io     -> core, hal, sys(1)
+  ic     -> core, hal, io, gui(8)
+  sys    -> core, hal, io
+  gui    -> core, io, ic(1), audio(6)
+  audio  -> core, io, ic(1), sys(1)
+  net    -> core, hal
+
+  src/os/CMakeLists.txt adds the directories in the order hal → core → io → gui
+  → ic → audio → sys → net. If that order is meant to be the layering, these
+  includes point the wrong way:
+  - core → sys
+  - io → sys
+  - gui → ic
+  - gui → audio
+  - audio → ic
+  - audio → sys
+
+  hal and core also include each other.
+
+  Is the CMake order the layering you intend? If not, what is the order? I'll
+  keep it in mind when I touch code. Go ahead with the next directory when
+  you're ready.
+
+❯ <ide_opened_file>The user opened the file
+  /home/tye/src/t3/tyos/src/common/CMakeLists.txt in the IDE. This may or may
+  not be related to the current task.</ide_opened_file>
+
+❯ right good catch, there may still be discrepancies in the dependency
+  structure especially with the higher level namespaces such as hal and core,
+  one of the problems that needs solving. that leads me to the next directory,
+  src/common. this has started to become the truly "top level" of the
+  namespace/hierarchy since there were some circular dependencies forming. i've
+  started moving some "core" types and functions to "common", but want to make
+  sure that doesn't become a mess or create ambiguity between "core" and
+  "common".
+
+  Searched for 1 pattern, read 1 file, ran 4 shell commands (ctrl+o to expand)
+
+● Here's what I found in common. Next I'm checking where its declared functions
+  are actually defined.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● I read through common and compared it with core. Right now common is doing two
+  different jobs, and that is where the ambiguity comes from.
+
+  The pattern you've started. For atomic, bin, events, log, mem, stream and
+  time, the code is split three ways:
+  - common/inc/t3/X.h has only the types, enums and config macros.
+  - os/core/inc/t3/core/X.h has the function declarations.
+  - os/core/X.c has the implementation.
+
+  common has no function declarations for these seven, and the split works.
+
+  Where it breaks. Other headers in common declare functions that are defined
+  somewhere else:
+  - Containers: all the container functions are declared in
+    common/inc/t3/containers/*.h and defined in os/core/containers/*.c.
+  - component.h: the logging functions are defined in os/core/component.c.
+  - t3_common.h: the datatype_* helpers, debug/info/warn/error/fatal,
+    code_to_string and hal_nop are defined in core or hal. add_startup_task is
+    defined in os/sys/kernel.c.
+
+  common contains only one .c file, ids.c, but it declares about 200 functions.
+  Most are defined in core, at least one in sys, and hal_nop should come from
+  each port. So common sits at the top only at the header level. At link time it
+  depends on core, and in one case sys.
+
+  There is also one real header cycle: common/inc/t3/time.h includes t3/core.h,
+  which includes t3/hal/core.h. Including common therefore pulls in core and
+  hal.
+
+  Naming. t3/atomic.h holds atomic's types and t3/core/atomic.h holds its
+  functions. Most people would guess the reverse. Core also has its own files at
+  the same level, such as t3/rand.h and t3/math.h, which hold functions. So a
+  name like t3/foo.h can't tell you whether it's a common types file or a core
+  API.
+
+  Two clear ways to define common:
+
+  1. Types and macros only (my recommendation). common holds types, enums,
+     macros, config and static inline helpers. Every non-inline function is
+     declared in the layer that defines it. This is what you're already doing
+     for the seven pairs above. The container struct types would stay in common,
+     and their functions would move to core. Types are what create header
+     cycles, so this rule removes them. It's also easy to enforce with a script
+     that fails if a common header declares a non-static function or includes
+     anything outside common, the C standard library and config.
+  2. A real self-contained library. Anything declared in common is also defined
+     in common, and common depends only on the C standard library and config.
+     The containers and datatype_* code would move into common along with their
+     .c files. Logging, startup tasks and hal_nop still couldn't move there.
+     This makes common reusable outside the OS, but the boundary is harder to
+     keep tidy.
+
+  Either way, I'd also make a file's role visible in its path. For example, put
+  common headers under t3/types/ or use a _types.h suffix, so you can tell which
+  kind of file you have without opening it.
+
+  I'm not changing anything yet. Tell me which way you want to go, or keep going
+  with the next directory and we can decide once I've seen everything.
+
+❯ <ide_opened_file>The user opened the file
+  /home/tye/src/t3/tyos/src/ports/rp2/src/spi.c in the IDE. This may or may not
+  be related to the current task.</ide_opened_file>
+
+❯ ok great you definitely see the problem and some solutions. let's keep going
+  for now, keeping the library struction clean and intuitive is definitely
+  important but maybe not the first priority. the build scripts can build as
+  separate libraries or as one codebase, so the workaround right now is to
+  build everything as one binary.
+
+  Listed 1 directory, wrote 2 memories (ctrl+o to expand)
+
+● Understood. We'll leave the cleanup for later, and for now everything builds
+  as one binary. I've saved a memory note covering the intended one-way
+  dependencies, the problems I found, and that the cleanup is deferred, so
+  future sessions don't add new wrong-way dependencies by accident.
+
+  Go ahead with the next directory.
+
+❯ perfect. ok, i suppose next would be src/ports. like it sounds, this contains
+  "port" specific implementations, configs, etc. with a "port" meaning a
+  different piece of hardware, or group of hardware  (i.e. esp32
+  microcontrollers, stm32, etc.). I'm still unsure to what level of detail the
+  ports should attempt. Right now, they basically represent different
+  microcontroller families, and they are only partially implemented with "rp2"
+  (raspberry pico rp2040, 2350...) being the most complete. However, at some
+  point, microcontrollers are really just a grouping of hardware packed into a
+  chip, with many components possibly being shared. a primary example is the
+  processor. many microcontrollers are based off of ARM processors, which could
+  itself be a top level "port", however most microcontrollers also provide an
+  SDK of some sort which ties all of their hardware together, so it may be
+  difficult to attempt implementing higher level hardware like processors,
+  wireless/radio chips, etc.
+
+  Searched for 3 patterns, listed 1 directory, ran 5 shell commands (ctrl+o to expand)
+
+● I looked through src/ports. The structure you need for this is partly in place
+  already. The board yaml files have a cpu: key (arm_cortex_m0plus for rp2040,
+  arm_cortex_m33 for rp2350), and ports/arm has CPU description files plus some
+  commented-out context-switch code. rp2 is organized as a port, with chip
+  variants in rp2040/ and rp2350/ and boards defined in yaml that inherit from
+  each other.
+
+  My recommendation
+
+  A port is whatever owns the toolchain, the startup code, the linker script and
+  the vendor SDK. In practice that's a microcontroller family, so rp2, esp32
+  and stm32 stay as ports. Those pieces can't be shared between vendors.
+
+  Make the CPU architecture a separate layer that a port pulls in, not a port of
+  its own. The board's cpu: key would select it. Keep it limited to what the
+  architecture defines and vendors don't replace:
+  - the context switch (PendSV)
+  - decoding faults and exceptions
+  - the interrupt controller (NVIC) and SysTick timer
+  - critical sections, memory barriers and the sleep instruction (WFI)
+  - the cycle counter
+
+  This is practical because the CMSIS headers already standardize all of that.
+  The pico SDK ships core_cm0plus.h and core_cm33.h, and the STM32 SDK ships its
+  own copies. An arm/cortex_m layer written against CMSIS works under either
+  SDK without depending on it.
+
+  Peripherals stay in the vendor port, on top of its SDK. That covers UART, SPI,
+  I2C, DMA, GPIO, PIO, clocks, flash and USB. Vendors sometimes license the
+  same peripheral design, but each SDK wraps it differently, so sharing code at
+  that level wouldn't pay off.
+
+  Radios: a radio built into the chip (like the ESP32's wifi) belongs in the
+  port, behind hal/net. An external radio chip like the CYW43 on the Pico W
+  currently gets its driver from the vendor SDK, so it stays in the port or
+  board for now. If you ever write your own driver for one over SPI, it belongs
+  in os/ic next to the displays.
+
+  A concrete case for this, and a probable bug
+
+  thread.c (src/ports/rp2/src/thread.c) is shared by all rp2 chips, but it's an
+  RP2040-only context switch adapted from FreeRTOS. It includes m0plus.h, uses
+  only Cortex-M0+ instructions, and saves the RP2040's hardware divider
+  registers. On RP2350:
+  - Floating-point registers aren't saved. The Cortex-M33 has an FPU, and this
+    code never saves s16–s31, so threads that use floating point could corrupt
+    each other's values.
+  - The divider save writes to the wrong registers. RP2350 has no hardware
+    divider in that block. Both rp2xxx.yaml and t3_board_rp2350.yaml still list
+    the DIVIDER capability, so the divider save would read and write offsets
+    0x60–0x74 in the SIO block, which aren't divider registers on RP2350.
+
+  I didn't check whether threads (SYS_THREAD) are enabled in your RP2350 builds.
+  If they are, these are likely real problems.
+
+  RP2350 can also boot its RISC-V (Hazard3) cores. So the CPU changes
+  independently of the port even inside rp2, which is a strong reason to give
+  the CPU its own layer. print_exception.c (src/ports/rp2/src/print_exception.c)
+  and the interrupt-controller code in rp2040_irq.c
+  (src/ports/rp2/src/rp2040/rp2040_irq.c) would also move into that ARM layer.
+
+  I haven't changed anything. Go ahead with the next directory, or tell me if
+  you want to look at the thread.c problem first.
+
+❯ great, that's helpful advice already. yes, i'm aware of the thread.c issue
+  and it's not enabled because i've yet to fully flesh it out for either
+  controller. like you said, the context switch code that exists is borrowed
+  from another RTOS largely as a placeholder to come back to. I've started
+  attempting to implement some of the needed structures to support this, such
+  as a scheduler, processor and process separation, etc. but it never actually
+  interrupts running code and switches contexts. that's still a big TODO which
+  hopefully you can help with. can we take note of that and keep going for now?
+
+  Wrote 3 memories (ctrl+o to expand)
+
+● Noted. I saved two memory notes for future sessions:
+
+  - Preemptive scheduling: the context switch is still a big TODO, and you want
+    help with it. The scheduler and the processor/process split exist but never
+    interrupt running code. thread.c is a borrowed placeholder and SYS_THREAD is
+    off.
+  - Port structure: how fine-grained ports should be is still undecided. The
+    note records my suggestion: one port per microcontroller family, plus a
+    separate ARM layer built on CMSIS.
+
+  Ready for the next directory.
+
+❯ <ide_opened_file>The user opened the file
+  /home/tye/src/t3/tyos/src/lib/shared/gui/nuklear.c in the IDE. This may or
+  may not be related to the current task.</ide_opened_file>
+
+❯ ok, continuing in the src directory, src/lib was intended to be a place for
+  third-party libraries to live and be referenced from. ideally they would
+  exist as git submodules and be referenced by the framework. for some of these
+  libs that has worked so far, but i had trouble implementing some without
+  wanting to make changes to their code to make them fit into the ecosystem or
+  so they could share common types with the rest of the framework. this led me
+  to two other options
+
+  one option i considered was forking them and making the needed changes on a
+  parallel fork, but that adds an additional library that i need to keep in
+  sync with it's main branch, or fall out of sync with it and risk missing out
+  on fixes, improvements, additions, etc. It also means I need to be more
+  minimal in my changes if I hope to still keep them in sync.
+
+  another option was just moving the code into a namespace directory and
+  implementing it as part of the framework, but that still means it will not
+  receive any further updates from it's main codebase. one example is under
+  src/os/gui/nuklear.
+
+  yet another variation, for some libs i wanted to compare different
+  implementations that existed so i created another abstraction layer under
+  src/lib/shared to allow switching the underlying implementation. a couple of
+  examples are shared/fft and shared/hash.
+
+  in the end, the src/lib directory is a little convoluted (like much of the
+  codebase), but the spirit of it is to be for third-party libraries to keep
+  them separate and ideally independent of the framework.
+
+  Searched for 2 patterns, listed 1 directory, ran 7 shell commands (ctrl+o to expand)
+
+● I went through src/lib, src/lib/shared and the nuklear copy in os/gui. You
+  already have one pattern that works well, plus a few git problems worth
+  fixing.
+
+  What's there now
+
+  - Wrapper directory around an untouched submodule. lvgl/ and mcufont/ each
+    hold a CMakeLists.txt and a config file (lv_conf.h, t3_config.h), with the
+    upstream repo as a submodule inside. Upstream code stays unmodified and the
+    framework glue sits next to it. This is the pattern I'd make the standard.
+  - Copied-in code: binn, ccan_json, hashit, ht, kissfft, nanoprintf, pocketfft,
+    spectrum and utf8proc. Their headers were moved under inc/t3/lib/. Most
+    have no record of which upstream version they came from.
+  - nuklear in os/gui is less modified than it looks. The nuklear_*.c files
+    appear to be stock upstream. The integration is a replacement nuklear.h that
+    pulls in __nuklear_overrides.h
+    (src/os/gui/inc/t3/gui/nuklear/__nuklear_overrides.h), which maps nuklear
+    onto the framework using nuklear's own NK_* config macros (NK_MEMSET →
+    mem->set, and so on). I haven't compared the files against upstream, but
+    nuklear could probably go back to being a submodule with this override
+    header as its glue.
+  - shared/ is framework code, not third-party code. shared/fft uses OS_CAPS,
+    props and STARTUP_TASK. It's an interface with switchable backends, which is
+    a good design, but it belongs in the framework (for example os/core/fft,
+    with the backend chosen by config). Then src/lib stays purely third-party.
+    Right now FFT_IMPL_KISSFFT is hard-coded to 1, and hash and gui are
+    commented out in the build.
+
+  How to handle libraries that need changes
+
+  Try these in order:
+
+  1. Configure the library instead of editing it. Most embedded libraries have
+     config hooks: nuklear's NK_* macros, lvgl's lv_conf.h, lwip's lwipopts.h,
+     littlefs's LFS_CONFIG, zlib's zconf.h. Put the config and any glue in the
+     wrapper directory.
+  2. Keep a patch series in your own repo. When config hooks aren't enough,
+     store small patches in src/lib/<name>/patches/ and apply them to the
+     untouched submodule at setup or build time, using git apply or CMake's
+     PATCH_COMMAND. Yocto, Buildroot and vcpkg all work this way. There's no
+     second repo to keep in sync. Updating means moving the submodule to a newer
+     commit and reapplying, and a failure tells you exactly which patch
+     conflicts. Prefer patches that add a hook, like #ifdef LIB_USER_CONFIG
+     #include LIB_USER_CONFIG #endif, over patches that rewrite logic. Hook
+     patches rarely conflict, and upstream will sometimes accept them.
+  3. Fork only if you'll upstream the change or are willing to maintain the
+     fork.
+  4. Copy it into a framework namespace only if you're taking full ownership,
+     because you'll rewrite it or upstream is dead. At that point treat it as
+     your own code and note where it came from.
+
+  Shared types: connect them at the boundary instead of making libraries include
+  t3_common.h. Use the library's type macros, or convert in the glue code. If a
+  library includes framework headers, it depends on the framework, and your
+  one-way dependency rule breaks again.
+
+  Git problems I found
+
+  - git submodule commands currently fail. The command errors with fatal: no
+    submodule mapping found in .gitmodules for path 'src/lib/berry'.
+    src/lib/berry is recorded in the index as a submodule, but .gitmodules has
+    no entry for it and the directory is empty. A fresh git clone --recursive or
+    git submodule update --init will hit the same error. Fix it with either a
+    .gitmodules entry or git rm --cached src/lib/berry.
+  - Leftover .gitmodules entry: .gitmodules still lists tools/py/tyos/utils,
+    which isn't in the index.
+  - zlib has been changed in place. It's checked out at a different commit
+    (e490427) from the one recorded (5a82f71), and contrib/ has been deleted in
+    its working tree. Those changes exist only on this machine. If the deletion
+    was to keep contrib/ out of the build, excluding it in CMake would keep the
+    submodule clean.
+
+  I haven't fixed any of these. The berry one is the most urgent because it
+  breaks every git submodule command. Want me to fix it now, or keep going with
+  the walkthrough?
+
+❯ thank you, very informative. i agree with the patterns you identified (glue
+  code next to lib, move "shared" into framework) and love the patch idea over
+  forking. could you take note of a "TODO: refactor and clean up src/lib" and
+  add patching as an action item to explore under that?
+
+  yes, let's fix the git problem now. I think it's safe to git rm it for now as
+  it's not doing anything. i pulled it in because i wanted to explore it as a
+  possible scripting engine, but i think that is a very future task at the
+  moment.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● src/lib/berry is empty, and git has no submodule config or stored module data
+  for it, so I can remove it cleanly.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● git submodule status works again. Now saving the src/lib TODO to memory.
+
+  Wrote 2 memories (ctrl+o to expand)
+
+● I fixed the submodule problem. I ran git rm --cached src/lib/berry and deleted
+  the empty directory, and git submodule status now works. The removal is
+  staged but not committed. I didn't commit because your working tree has a lot
+  of unrelated changes on display_fixes.
+
+  I also saved "TODO: refactor and clean up src/lib" as a memory note. Exploring
+  patches instead of forks is its main action item. The other items are:
+  - Moving shared/ into the framework.
+  - Possibly turning nuklear back into a submodule.
+  - Cleaning up the zlib submodule.
+  - Recording where the copied-in libraries came from.
+  - Removing the leftover tools/py/tyos/utils entry in .gitmodules.
+
+  The note also records that you'd like to try Berry as a scripting engine some
+  day.
+
+  Two submodules don't match the commits your repo records: zlib, which we
+  already covered, and tools/py/ty3, which is at 48e8771 instead of be02703.
+  That's probably just newer local work in ty3, but you'll want to commit the
+  new pointer or reset the submodule at some point.
+
+  Ready for the next directory.
+
+❯ <ide_opened_file>The user opened the file /home/tye/src/t3/tyos/.gitmodules
+  in the IDE. This may or may not be related to the current
+  task.</ide_opened_file>
+
+❯ perfect. so, tools/py/ty3 is locally ahead of origin? or is it behind? it's a
+  utility lib i share between projects, so i'm not sure where it was changed
+  last...
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● That's from the last cached fetch. I'll fetch to compare against the current
+  state of origin.
+  Ran 1 shell command (ctrl+o to expand)
+
+● tools/py/ty3 isn't ahead of or behind its origin. Its local main matches
+  origin/main exactly; I fetched to confirm, and its working tree is clean.
+
+  The mismatch is with tyos. tyos records ty3 at be02703, which is 3 commits
+  behind what's checked out:
+
+  48e8771 add ascii color and style options to logging   ← checked out (=
+  origin/main)
+  c8fefab updates to fs, add filtering and sorting
+  dfcc117 add checks for optional modules
+  be02703 ...                                            ← recorded by tyos
+
+  Those three commits are already pushed to ty3's remote, so nothing is at risk.
+  If you want tyos to use the newer ty3, run git add tools/py/ty3 in tyos and
+  commit. If you'd rather leave tyos on the older version, git submodule update
+  tools/py/ty3 checks out be02703 again.
+
+  Since ty3 is shared between projects, updating is probably the right choice.
+  Ready for the next directory.
+
+❯ <ide_opened_file>The user opened the file
+  /home/tye/src/t3/tyos/tools/py/ty3.diff in the IDE. This may or may not be
+  related to the current task.</ide_opened_file>
+
+❯ ah ok, yes i think i'll update to latest. ok, last src directory is
+  src/modules. this is part of another quirky paradigm of the framework. right
+  now, by default the framwork also acts as a minimal operating system. it
+  creates a main entry point, initializes and configures the framework, and
+  then loads user code in the form of "modules". I wanted to be able to run
+  many different things on this framework and quickly change the target, so i
+  came up with the module structure to be able to rapidly spin up a new app,
+  service, test, etc.
+
+  Read 1 file, ran 8 shell commands (ctrl+o to expand)
+
+● I looked through src/modules, the module API in modules.h
+  (src/os/sys/inc/t3/sys/modules.h), main.c (src/os/main.c) and the tyos mod
+  tooling.
+
+  How it works today
+
+  - A module is a static module_t with lifecycle callbacks: load, init, start,
+    update, stop, enable, dispose and get_comm_streams.
+  - It can declare the hardware it needs. For example, blink asks for one GPIO
+    for its LED, so the module doesn't hard-code pins. This is a good idea,
+    similar to device-tree bindings in Zephyr and Linux.
+  - The module registers itself at startup. os_run() then loads, initializes and
+    starts every registered module. module_reg_t already has fields for a
+    process and a requested CPU core, so it's set up for running each module as
+    its own task once the scheduler can preempt.
+  - The build picks modules from your VSCode settings (t3.modulesIncluded /
+    t3.modulesPaths), or from MODULES_ENABLED in CMake.
+  - tyos mod create copies a template and generates a new module ID.
+
+  Rapid prototyping on a small OS with switchable apps is a reasonable model.
+  It's roughly what Zephyr samples or ESP-IDF components give you, plus a
+  lifecycle.
+
+  Where it has drifted
+
+  Three module formats exist side by side:
+
+  ┌──────────┬─────────────────┬─────────────────────────────────────────────┐
+  │  Format  │     Example     │    How it declares config, features and     │
+  │          │                 │                  resources                  │
+  ├──────────┼─────────────────┼─────────────────────────────────────────────┤
+  │ Old      │ blink, most     │ t3_add_os_reqs in CMake, plus reqs.yaml and │
+  │          │ others          │  t3mod.json (probably unused)               │
+  ├──────────┼─────────────────┼─────────────────────────────────────────────┤
+  │ Middle   │ display_test    │ t3_mod.yaml, plus caps.cmake and a resource │
+  │          │                 │  list in CMakeLists.txt                     │
+  ├──────────┼─────────────────┼─────────────────────────────────────────────┤
+  │ Template │ spi_loopback    │ t3_mod.yaml plus caps.cmake and resx.cmake, │
+  │          │                 │  with code under src/                       │
+  └──────────┴─────────────────┴─────────────────────────────────────────────┘
+
+  Only 2 of the roughly 20 modules have a t3_mod.yaml.
+
+  The same information is declared twice and has drifted apart. In display_test,
+  t3_mod.yaml lists 2 fonts while CMakeLists.txt lists 6, and its list of
+  required framework features (reqs) differs from caps.cmake. It also lists
+  IO_IRQ twice. I don't know which list the build actually uses.
+
+  Registration varies between modules:
+  - Some use __attribute__((constructor)), some use STARTUP_TASK, and
+    display_test has both written (the constructor is commented out).
+  - Several modules don't register themselves at all.
+  - The comment about modules being "registered twice" is out of date.
+    module_register now rejects duplicate IDs, so a second registration just
+    logs an error.
+
+  Module ID naming changed: blink uses MOD_ID_BLINK_VAL, while the template
+  produces ID_MOD_SPI_LOOPBACK_VAL.
+
+  The build depends on VSCode settings. Building from the command line or in CI
+  needs .vscode settings present, which ties the build to your editor.
+
+  Suggestions for later
+
+  1. Make t3_mod.yaml the single source of truth. T3Module in mod.py already
+     parses cfg, caps and resx, so the tooling could generate caps.cmake and
+     resx.cmake from it. Each module's CMakeLists.txt would then only list
+     source files.
+  2. Use one registration method. I'd pick STARTUP_TASK, which is what the
+     template uses, and drop the comments about double registration.
+  3. Move module selection into a project or environment file that the tooling
+     reads. The VSCode settings can point to that file instead of holding the
+     list.
+  4. Bring the old-style modules onto the template, or move them to archive/, so
+     new modules have one clear example to copy.
+
+  Want me to save these as a module-cleanup TODO alongside the others?
+
+  Also, for ty3: git add tools/py/ty3 stages the newer version whenever you're
+  ready. I can run that if you like.
+
+❯ <ide_selection>The user selected the lines 16 to 16 from
+  /home/tye/src/t3/tyos/tyos.env:
+  INCLUDE_MODULES
+
+  This may or may not be related to the current task.</ide_selection>
+
+❯ yes, all of that feedback is valid and i would like to note. i meant to
+  provide more context here i sent my chat early but you already picked up the
+  idea.
+
+  this directoy has evolved over time as you've noted, so there are manly
+  leftover artifacts of the various paradigms i've tried, and most of these
+  modules are simply obsolete by now and should be archived/deleted, but the
+  remaining modules need consistency and i agree with the "t3_mod.yaml" (or
+  whatever it's named) to be the source of truth. it's where i left off on this
+  idea, with an even bigger picture in mind of defining the components, IO
+  requirements, and other things in this config. i'd also love for the "caps"
+  to ultimately be inferred from the module requirements/components so a user
+  doesn't have to decide what's necessary.
+
+  since starting this yaml configuration method, i've had a chance to use
+  ESPHome a bit, which uses a similar yaml paradigm but much higher level. it's
+  the direction i'd like to go with these mod.yaml files eventually where they
+  almost represent the module "front-end" and then code-behind files can
+  reference the things defined there and implement the functionality.
+
+  Also I agree about how the selected modules are configured, it's very
+  placeholder right now. there is a tyos.env file where you can define an
+  INCLUDE_MODULES config, but it is not well documented or fleshed out yet. the
+  other idea you noted (t3.modulesIncluded) ties it to a VSCode extension that
+  i'm working on for this framework, but I also don't want it to be IDE
+  dependent. the extension should ultimately make use of the same build scripts
+  and tools that and anything it can do should be have a CLI compatible
+  counterpart.
+
+  all of this make for a long TODO list, but i think it could be a nice
+  flexible system with the right additions/changes.
+
+  Ran 1 shell command, wrote 3 memories (ctrl+o to expand)
+
+● I've saved two memory notes.
+
+  Module system TODO, covering:
+  - Your long-term goal: t3_mod.yaml works like ESPHome yaml, as the module's
+    "front end", with code-behind files implementing it.
+  - Caps are inferred automatically instead of chosen by hand.
+  - Archiving or deleting the obsolete modules and bringing the rest onto the
+    template layout.
+  - Generating caps.cmake and resx.cmake from the yaml, or removing them.
+  - One registration style and one module ID naming scheme.
+  - Module selection that doesn't depend on VSCode, building on INCLUDE_MODULES
+    in tyos.env.
+
+  I also noted that INCLUDE_MODULES can point at app projects outside the repo,
+  like ../gtrpal and ../locky. So tyos is also the framework for your separate
+  apps, and that changes how careful we need to be with breaking API changes.
+
+  Tooling works from the command line first, as a standing rule. Anything the
+  VSCode extension does must call the same scripts and CLI, and VSCode settings
+  can point to project files but never be the only place a setting lives.
+
+  On the ESPHome direction, the piece that makes inferred caps work is having
+  each component declare its own dependencies. A display driver, for example,
+  would declare that it needs SPI, DMA and a frame buffer, much as ESPHome
+  components declare DEPENDENCIES and AUTO_LOAD. A module's caps would then be
+  everything its components depend on, directly or indirectly, and the module
+  author never writes a caps list. Your recent commit about starting Python
+  component support (tools/py/tyos/component.py) looks like the right place for
+  that. Also, the typed hardware requirements in module_t already match how
+  ESPHome declares pins, so the yaml could eventually generate those requirement
+  arrays and their pin assignments.
+
+  That covers every directory under src/. Anything else to go over, such as
+  tools/, cmake/ or config/, or something you'd like to start on?
+
+❯ <ide_selection>The user selected the lines 500 to 500 from
+  /home/tye/src/t3/tyos/src/ports/esp32/sdk/tools/cmake/build.cmake:
+  idf_build_process
+
+  This may or may not be related to the current task.</ide_selection>
+
+❯ yes, one last thing that needs some attention is the actual build process
+  itself. it is mostly located in the tools dir, but because it uses cmake
+  there are cmake files throughout the src dir too.
+
+  the goal was, obviously, to make a build system capable of building the
+  framework and target modules for potentially any platform. i chose cmake
+  because i liked how it felt describing the project in a scripting language.
+  because of that i slowly but surely ended up creating a library of custom
+  cmake utilities, located under tools/cmake, but IDE code navigation and
+  intellisense for cmake customized to that degree seems to break down often
+  for me so it becomes hard to follow the path of the build and what it's doing
+  at times. of course verbose commenting could help with this, but i'm also
+  not sure if i've overdone the utility lib, or iterated too much and left
+  behind messy artifacts and multiple paradigms.
+
+  i also eventually found myself trying to force cmake to do more than it was
+  meant for i suppose, so i started creating more build logic into a python
+  layer (tools/py/tyos) for things like config parsing, code generation, etc.
+  and wonder if more of the cmake code should live there?
+
+  there is also a third factor in the build process, which is shell scripts
+  (tools/sh). i feel it's inevitable that a build system will need to use some
+  shell scripting, but first of all right now it is all written as bash
+  scripts, which won't work on windows without WSL. maybe that's fine, but i
+  suppose my uncertainty is stiking the right balance of usage between the
+  three different script types, and also how to maintain readability of the
+  overall build process when it jumps around so much. it's also very hard to
+  debug when something goes wrong as you'd imagine. verbose logging helps but
+  any improvements to make it smoother and more maintainable would be great.
+
+  the other build system topic which could use smoothing or at least
+  documenting is the mult-platform aspect. obviously it needs to pivot in aread
+  depending on the target port. first of all, the configuration of the build
+  system and target suffer from the same problems as modules in that the way it
+  is configured is very manual right now using env variables and such. some
+  modules may be tied to a specific port, expecting or requiring their exact
+  capabilities and layout, but others are more generic and could run on
+  multiple or any port. So defining the build target in the module should be
+  possible but not required, and there needs to be another way to select the
+  target hardware for the build.
+
+  The other source of complication is that each port generally provides their
+  own SDK and build system, at least many do. some of them, for example rp2,
+  were fairly straight-forward to integrate. others, i.e. esp32, were less.
+  esp-idf really wants to be in charge of the build and have you hand off your
+  components it using idf_build_process, which goes off and spawns it's own
+  toolchain. it makes it hard to write the framework build process in a generic
+  way when it doesn't know if it will be the entry point, or an extension of
+  an sdk entry point, etc. surely there is a way to build esp-idf as a library
+  rather than the executable but it wasn't straight forward. this led to a lot
+  of addition configuration and code-forking that convolutes the flow further.
+
+  all of that said, the framework was at some point successfully building and
+  running, at least in a basic form, on avr, stm32, esp32, and rp2040/2350.
+  however, as each port was implemented the build system would change to
+  support it and other ports would decay. at this point the one port i am
+  focused on is rp2. the build system is configured and working for it and it's
+  HAL is the furthest implemented, but all of this work was done to make it
+  platform agnostic so the build system needs to eventually support anything.
+
+  not sure what to take away here, there are many TODO's, but i want you to at
+  least take a look and understand how it's intended to work and how that could
+  be improved.
+
+● I'll start by mapping the three layers (CMake, Python, shell) and following an
+  rp2 build from entry point to output.
+
+  Searched for 2 patterns, read 3 files, listed 1 directory, ran 4 shell commands (ctrl+o to expand)
+
+● The build path runs from build.sh through cmake --preset into the root
+  CMakeLists.txt, which calls Python (pre_config) during configure. I'm reading
+  the Python build layer and how CMake invokes it next. · summary
+
+  Ran 7 shell commands (ctrl+o to expand)
+
+● CMakePresets.json is tracked in git with a hard-coded Home Assistant access
+  token, added in commit dfceed04 and already pushed to GitHub, so it is urgent.
+  I'm continuing with the config pipeline and esp32 integration, and will cover
+  the details at the end. · summary
+
+  Searched for 2 patterns, ran 4 shell commands (ctrl+o to expand)
+
+● build.sh captures CMake's output without checking its exit code, so a compile
+  failure can show up as success, and PIO headers are generated after the main
+  build rather than before. Next I'll look at how the esp32 port hands off to
+  ESP-IDF. · summary
+
+  Searched for 1 pattern, ran 2 shell commands, wrote 2 memories (ctrl+o to expand)
+
+● I traced an rp2 build from start to finish. Here's how it works today, what
+  I'd fix first, and the direction I'd take it. I've saved all of this to memory
+  under "Build system TODO".
+
+  How a build runs today
+
+  build.sh (bash) ─ cmake --preset <hostname> ─┐
+                                               ▼
+  root CMakeLists.txt: loads tyos.env, includes tools/cmake/* (~131
+  functions/macros)
+     ├─ py: pre_config        (config.in.yaml → generated .cmake)
+     ├─ port_invoke(hook)     → calls ${HAL_TARGET}_${hook} by name
+     ├─ caps: port caps + each module's caps.cmake + reqs.generated.cmake
+     ├─ py: post_config       (→ t3_config_generated.h, written into src/)
+     └─ py: pre_build
+  build.sh ─ cmake --build ─ saves the output ─ py: parse_build_output
+     └─ if memory usage changed: rewrite src/os/core/mem.c and build again
+  build.sh ─ rp2_build.sh ─ py: rp2_pio_compile (after the main build)
+
+  Control passes between bash, CMake and Python about eight times. They share
+  information through environment variables, files generated into the source
+  tree, and matching strings in printed output. That's the main reason builds
+  are hard to follow and to debug.
+
+  Fix first
+
+  1. The token in CMakePresets.json. HA_API_TOKEN has been tracked since
+     dfceed04, and that commit is on GitHub. Revoke the token in Home Assistant
+     (Profile → Security → Long-lived access tokens) and create a new one.
+     Removing it from the file won't remove it from git history.
+     Machine-specific settings like this, and the hostname presets (t3, xps,
+     argon, cinco), belong in CMakeUserPresets.json, the file CMake intends for
+     local, gitignored settings.
+  2. Failed builds are reported as successful. build.sh and build_os.sh save
+     CMake's output in a variable and never check its exit code.
+     parse_build_output only looks at memory usage. So a compile error prints
+     "os build succeeded", and you see no output until the build ends. Streaming
+     the output with tee to a log file and stopping on a non-zero exit code
+     fixes both.
+  3. Every build rewrites mem.c, sometimes twice. The static RAM and flash sizes
+     are written back into the tracked src/os/core/mem.c, which is why it
+     always shows as modified. The pico SDK's linker scripts already define
+     symbols like __bss_end__, __end__, __HeapLimit and __flash_binary_end.
+     Reading those at runtime gives exact sizes with no second build and no
+     change to source files.
+  4. Changing tyos.env doesn't trigger a reconfigure. CMake doesn't know it
+     depends on tyos.env, and build.sh only configures when CMakeCache.txt is
+     missing. So changing the board or modules needs a manual clean. Adding
+     tyos.env (and later the module yaml files) to CMAKE_CONFIGURE_DEPENDS fixes
+     it. Also, t3_find_var lets environment variables override -D values, which
+     is the opposite of what people expect from CMake.
+  5. PIO headers are built in the wrong order with a broken check. They're
+     generated after the main build. The "is it stale" check in pio.py:24
+     (tools/py/tyos/rp2/pio.py#L24) compares the output file's modification time
+     to itself, so it only works because the build passes -f. The pico SDK's
+     pico_generate_pio_header() makes headers a proper build dependency.
+  6. A copy-paste bug: src/CMakeLists.txt:185 (src/CMakeLists.txt#L185) writes
+     the caps list into the .resx file.
+
+  Direction
+
+  Split the work clearly between the three languages:
+  - Python is the only entry point, for example tyos build --board pico2
+    --module spi_loopback. Before CMake runs, it works out the port, board,
+    modules, caps and merged config. It writes one generated .cmake file and the
+    config header into the build directory, then calls CMake with explicit
+    arguments. It runs the same on Windows.
+  - CMake only describes targets: sources, include directories, defines, linking
+    and toolchain. It doesn't parse yaml or read environment variables. A lot
+    of your custom CMake library exists to work around CMake's variable scoping
+    (global_read, promoting scope variables, mirrored links). Once Python does
+    the resolution up front, most of that can go. So yes, I think the CMake
+    library has overgrown, mainly because CMake is doing work it's bad at.
+  - Shell scripts become one-line wrappers or disappear.
+
+  One build directory per target, such as build/rp2pico2-spi_loopback/, with
+  every generated file inside it. Switching targets then needs no clean, and one
+  target's stale generated files can't leak into another's build.
+
+  Make the framework a library, and let each port own the entry point. The
+  framework's CMake defines libraries (t3::core, t3::io, …) and never calls
+  project() itself. Each port has a small top-level project that sets up its SDK
+  the SDK's way, then links those libraries:
+  - rp2: pico_sdk_init().
+  - esp32: you're already on ESP-IDF's documented "use IDF as a library" path
+    (include(idf.cmake) + idf_build_process). The missing pieces are linking the
+    idf:: targets and calling idf_build_executable, and both are commented out
+    in esp32_init.cmake. The alternative is to let idf.py own the build and wrap
+    tyos as an IDF component.
+
+  Either way, generic code no longer has to guess whether it's the entry point,
+  and most port_invoke hooks go away. MicroPython is a good model: a portable
+  core, with each port building itself however its SDK wants.
+
+  If some hooks stay, list them all in one documented file with empty default
+  implementations. Today port_invoke(init_toolchain) calls a function by
+  building its name from a string, so no IDE can follow it to
+  esp32_init_toolchain.
+
+  Choosing the target: a project file (taking over from tyos.env) names the
+  board and the modules. A module can optionally declare targets: or requires:
+  to limit which ports or boards it supports. The CLI checks the module's
+  requirements against the board's caps before building. Machine-specific
+  settings (debug probe, serial port, paths) stay in a separate local file.
+
+  Easier debugging: have the CLI print a resolved build plan before building:
+  board, port, modules, caps, and which file each config value came from. Save
+  that plan in the build directory and offer --dry-run.
+
+  Port decay: a smoke build of blink for each supported board, run in CI or as
+  one tyos build --all-boards command, would catch a port breaking right away.
+  Until other ports are maintained again, mark them unsupported in the tooling
+  so they fail clearly instead of half-working.
+
+  Suggested order
+
+  Fix 1–5 first. They're small, and each removes a daily annoyance. Then move
+  all generated files into the build directory, then make Python the entry
+  point. The library and port-entry-point restructure is the big piece and can
+  wait until the rest is stable.
+
+  I haven't changed anything. Do you want me to start on any of these? Rotating
+  the token is the one to do today, and it has to be done on your side. I can
+  also write this all up as a page you can keep and refer back to.
+
+❯ <ide_opened_file>The user opened the file /home/tye/src/t3/tyos/README.md in
+  the IDE. This may or may not be related to the current
+  task.</ide_opened_file>
+
+❯ ok, that sounds like an excellent plan and you correctly identified many of
+  the pain points. it's a lot to digest, especially along with the other areas
+  we've talked about, so the first thing i'd like to do is take advantage of
+  this conversation for two things:
+
+  1 - let's write up all of the TODO's and feedback you've provided into a
+  single file logically structured. it can be plain text or markdown but keep
+  it simple since it's not the permanent place to track these things.
+
+  2 - can you take a stab at writing up the README.md for the framework based
+  on everything we've discussed? something high level that describes the
+  project goal and important details, touches on the core directories, build
+  system (as it should be), etc. you have a good overall picture now, at least
+  of everyting we've talked about, and anything more specific can be
+  additional, structured documentation, which would be another gread TODO to
+  add!
+
+  Listed 1 directory, ran 3 shell commands (ctrl+o to expand)
+
+● I have enough for both files. A few quick fact checks before I write the
+  README:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Now writing the TODO file:
+
+● Write(TODO.md)
+  ⎿  Wrote 228 lines to TODO.md
+       1 # tyos TODO
+       2
+       3 Collected from a codebase review on 2026-11-16. This is a workin
+         g list, not the
+       4 permanent tracker. Move items into issues or a project board as
+         they get picked up.
+       5
+       6 ---
+       7
+       8 ## 0. Urgent
+     … +220 lines (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Writing the README:
+
+● Write(README.md)
+  ⎿  Added 259 lines, removed 1 line
+        1 -# t3                                                          
+        1   No newline at end of file
+        2 +# tyos                                                        
+        3 +                                                              
+        4 +**tyos** is a C framework for microcontroller applications. It
+          + provides a common library                                    
+        5 +(containers, memory, logging, time, events, streams, math, GUI
+          + and more) and a hardware                                     
+        6 +abstraction layer (HAL), so the same application code can run 
+          +on different                                                  
+        7 +microcontroller families.                                     
+        8 +                                                              
+        9 +By default the framework also runs as a **minimal operating sy
+          +stem**. It provides the                                       
+       10 +entry point, initializes and configures itself, then loads use
+          +r code packaged as                                            
+       11 +**modules**. Switching a build from one app, test or service t
+          +o another is a matter of                                      
+       12 +choosing a different module.                                  
+       13 +                                                              
+       14 +Throughout the code the framework uses the `t3` prefix (`t3_`,
+          + `t3/…` headers, `T3_*`                                       
+       15 +variables).                                                   
+       16 +                                                              
+       17 +> **Status:** early and actively evolving. **rp2** (RP2040 / R
+          +P2350) is the main port and                                   
+       18 +> the one kept working. esp32, stm32 and avr have built and ru
+          +n in the past but are                                         
+       19 +> currently dormant. The build system is being reworked. See [
+          +TODO.md](TODO.md) for known                                   
+       20 +> issues and planned work.                                    
+       21 +                                                              
+       22 +---                                                           
+       23 +                                                              
+       24 +## Goals                                                      
+       25 +                                                              
+       26 +- **Write once, run on many MCUs.** Application code talks to 
+          +the framework and the HAL,                                    
+       27 +  not to a vendor SDK.                                        
+       28 +- **Use only what you need.** Each subsystem is switched on wi
+          +th a *cap* (capability                                        
+       29 +  flag), so a build includes only what its modules use. Eventu
+          +ally caps will be worked                                      
+       30 +  out automatically from what a module declares.              
+       31 +- **Start new work quickly.** A new app, test or experiment is
+          + a new module with a small                                    
+       32 +  yaml manifest and some C code.                              
+       33 +- **Declarative configuration.** A module's yaml describes its
+          + components, IO                                               
+       34 +  requirements, config and resources, and its C code implement
+          +s the behavior. Think                                         
+       35 +  ESPHome, at a lower level.                                  
+       36 +- **Tools that work outside the IDE.** Everything the editor i
+          +ntegration does is also                                       
+       37 +  available from the command line.                            
+       38 +                                                              
+       39 +---                                                           
+       40 +                                                              
+       41 +## Repository layout                                          
+       42 +                                                              
+       43 +| Path | What it is |                                         
+       44 +|---|---|                                                     
+       45 +| `src/common/` | The root of the framework: shared types, mac
+          +ros, ids and generated config. Everything may depend on it; it
+          + depends on nothing in the framework. |                       
+       46 +| `src/os/` | The framework itself, split into namespaces (see
+          + below). |                                                    
+       47 +| `src/os/hal/` | HAL function signatures. Each port implement
+          +s them. |                                                     
+       48 +| `src/ports/` | Hardware-specific code: HAL implementations, 
+          +board definitions, SDKs and toolchain setup for each MCU famil
+          +y. |                                                          
+       49 +| `src/lib/` | Third-party libraries, kept as separate from th
+          +e framework as possible. |                                    
+       50 +| `src/modules/` | Modules (apps, services, tests and examples
+          +) that run on the framework. |                                
+       51 +| `config/` | Framework-wide config definitions (`config/t3/co
+          +nfig.in.yaml`), caps definitions and env config. |            
+       52 +| `tools/py/` | Python build tooling (`tyos` package): config 
+          +merging, code generation, caps, resources, module scaffolding.
+          + |                                                            
+       53 +| `tools/cmake/` | CMake helper library used by the build. |  
+       54 +| `tools/sh/` | Shell entry points for build, flash and monito
+          +r. |                                                          
+       55 +| `data/` | Templates, generated ids and other build data. |  
+       56 +| `test/` | Framework tests. |                                
+       57 +| `docs/` | Documentation and reference material. |           
+       58 +                                                              
+       59 +---                                                           
+       60 +                                                              
+       61 +## Framework layers                                           
+       62 +                                                              
+       63 +The namespaces under `src/os` form a **one-way dependency grap
+          +h**. Code may include and                                     
+       64 +call into lower layers, never higher ones.                    
+       65 +                                                              
+       66 +```text                                                       
+       67 + modules           apps, services, tests                  (src
+          +/modules, or external)                                        
+       68 + ─────────────────────────────────────────────────────────────
+          +──────────────────────                                        
+       69 + sys               kernel, scheduler, processes, module loader
+       70 + gui / ic / audio / net                                       
+       71 +                   GUI and drawing, drivers for external chips
+          + (displays, shift                                             
+       72 +                   registers…), audio, networking             
+       73 + io                on-chip peripherals: gpio, spi, i2c, uart, 
+          +dma, irq, adc, pwm…                                           
+       74 + core              memory, logging, time, events, streams, ato
+          +mics, math, json, cli…                                        
+       75 + hal               function signatures that each port implemen
+          +ts                                                            
+       76 + common            shared types, macros and config            
+       77 + ─────────────────────────────────────────────────────────────
+          +──────────────────────                                        
+       78 + ports             rp2, esp32, stm32, … (implement hal on top 
+          +of each vendor SDK)                                           
+       79 +```                                                           
+       80 +                                                              
+       81 +This rule isn't fully enforced yet. Some includes still point 
+          +the wrong way, which is why                                   
+       82 +the default build compiles everything into a single binary. Do
+          +n't add new ones. See                                         
+       83 +[TODO.md](TODO.md) §2.                                        
+       84 +                                                              
+       85 +---                                                           
+       86 +                                                              
+       87 +## Ports                                                      
+       88 +                                                              
+       89 +A **port** is a microcontroller family: whatever owns the tool
+          +chain, startup code, linker                                   
+       90 +script and vendor SDK. Inside a port:                         
+       91 +                                                              
+       92 +- **Chip variants** live in subdirectories (e.g. `rp2/src/rp20
+          +40`, `rp2/src/rp2350`).                                       
+       93 +- **Boards** are yaml files with inheritance (e.g. `rp2xxx.yam
+          +l` → `t3_board_rp2350.yaml`                                   
+       94 +  → `t3_board_pico2.yaml`). A board declares hardware caps, bo
+          +ard specs (memory map,                                        
+       95 +  peripheral counts, pins) and its CPU.                       
+       96 +- **CPU architecture** support (Cortex-M, RISC-V) is planned a
+          +s a separate shared layer.                                    
+       97 +  A board would select it through its `cpu:` key, so code like
+          + context switching and                                        
+       98 +  fault handling is written once per architecture instead of o
+          +nce per vendor.                                               
+       99 +                                                              
+      100 +| Port | Chips / boards | State |                             
+      101 +|---|---|---|                                                 
+      102 +| `rp2` | RP2040, RP2350: Pico, Pico W, Pico 2 | Active, most 
+          +complete HAL |                                                
+      103 +| `esp32` | ESP32 family (ESP-IDF) | Dormant |                
+      104 +| `stm32` | STM32F1, STM32F7 | Dormant |                      
+      105 +| `avr8` | AVR | Dormant |                                    
+      106 +| `arm` | Cortex-M CPU descriptions | Stub for the planned arc
+          +hitecture layer |                                             
+      107 +                                                              
+      108 +---                                                           
+      109 +                                                              
+      110 +## Configuration                                              
+      111 +                                                              
+      112 +A build is configured through four mechanisms:                
+      113 +                                                              
+      114 +- **Caps** are feature switches. *HAL caps* describe what the 
+          +hardware has and come from                                    
+      115 +  the board yaml (`DMA`, `PIO`, `MULTICORE`…). *OS caps* selec
+          +t which framework features                                    
+      116 +  are compiled in (`CORE_LOG`, `IO_SPI`, `IC_DISPLAYS`…). Code
+          + is guarded with                                              
+      117 +  `#if OS_CAPS(CORE_LOG)` or `#if HAL_CAPS(DMA)`.             
+      118 +- **Config values** are declared with a type, default and desc
+          +ription in                                                    
+      119 +  `config/t3/config.in.yaml`. Ports, boards and modules can ov
+          +erride them. They reach C                                     
+      120 +  as `CFG_*` defines, named after their path in the yaml, e.g.
+          + `cfg.core.log.DEF_LOG_SEVERITY` becomes                      
+      121 +  `CFG_CORE_LOG_DEF_LOG_SEVERITY`.                            
+      122 +- **Board specs** are constants from the board yaml (`BOARD_RA
+          +M_SIZE`, `BOARD_SPI_COUNT`…).                                 
+      123 +- **Resources** (`resx`), such as fonts, are only compiled in 
+          +if a module asks for them.                                    
+      124 +                                                              
+      125 +The tooling merges all of these into a generated config header
+          + that `t3_common.h`                                           
+      126 +includes.                                                     
+      127 +                                                              
+      128 +---                                                           
+      129 +                                                              
+      130 +## Modules                                                    
+      131 +                                                              
+      132 +A module is a self-contained piece of user code: an app, servi
+          +ce, test or example. It                                       
+      133 +provides:                                                     
+      134 +                                                              
+      135 +- **A manifest, `t3_mod.yaml`:** name, config overrides, requi
+          +red caps and resources.                                       
+      136 +  This is the module's single source of truth.                
+      137 +- **A `module_t`** with lifecycle callbacks (`load`, `init`, `
+          +start`, `update`, `stop`,                                     
+      138 +  `enable`, `dispose`) and optional typed hardware requirement
+          +s (e.g. "one GPIO for the                                     
+      139 +  LED"), so the module doesn't hard-code pins.                
+      140 +- **The code that implements the behavior.**                  
+      141 +                                                              
+      142 +```yaml                                                       
+      143 +t3:                                                           
+      144 +    name: display_test                                        
+      145 +    type: mod                                                 
+      146 +    cfg:                                                      
+      147 +        io:                                                   
+      148 +            spi:                                              
+      149 +                ATOMIC_OPS: true                              
+      150 +    reqs:                                                     
+      151 +        os:                                                   
+      152 +            - IO_SPI                                          
+      153 +            - IC_DISPLAYS_ST7789v2                            
+      154 +            - GUI_FONTS                                       
+      155 +    resx:                                                     
+      156 +        - FONT_FAMILY_ROBOTO_REGULAR                          
+      157 +```                                                           
+      158 +                                                              
+      159 +Modules register themselves at startup. The kernel then loads,
+          + initializes and starts                                       
+      160 +each one. Modules don't have to live in this repo: an app can 
+          +be its own project                                            
+      161 +alongside `tyos` and be included in the build.                
+      162 +                                                              
+      163 +Create a new module from the template with:                   
+      164 +                                                              
+      165 +```sh                                                         
+      166 +tyos_mod_create <name> --root_dir src/modules/tests           
+      167 +```                                                           
+      168 +                                                              
+      169 +The long-term direction is for `t3_mod.yaml` to describe a mod
+          +ule's components and IO the                                   
+      170 +way ESPHome does, with caps worked out automatically from them
+          +.                                                             
+      171 +                                                              
+      172 +---                                                           
+      173 +                                                              
+      174 +## Build system                                               
+      175 +                                                              
+      176 +### How it's designed to work                                 
+      177 +                                                              
+      178 +```text                                                       
+      179 +  tyos CLI (Python)                     ← the single entry poi
+          +nt; also used by the IDE                                      
+      180 +    │ resolve: board → port → modules → caps → merged config  
+      181 +    │ generate: config header and a build description, written
+          + into the build dir                                           
+      182 +    ▼                                                         
+      183 +  port entry point (CMake)              ← each port sets up it
+          +s SDK the SDK's way                                           
+      184 +    │ rp2: pico_sdk_init()   esp32: ESP-IDF   stm32: CMSIS + t
+          +oolchain                                                      
+      185 +    ▼                                                         
+      186 +  framework libraries (CMake)           ← t3::common, t3::core
+          +, t3::io, … + modules                                         
+      187 +    ▼                                                         
+      188 +  firmware image in build/<board>-<project>/                  
+      189 +```                                                           
+      190 +                                                              
+      191 +- **Python** handles everything that needs logic: reading yaml
+          +, merging config, resolving                                   
+      192 +  caps, checking a module against a board, and generating code
+          +. All of it happens before                                    
+      193 +  CMake runs.                                                 
+      194 +- **CMake** only describes targets: sources, include paths, de
+          +fines, linking and                                            
+      195 +  toolchain.                                                  
+      196 +- **Shell scripts** are thin wrappers, so the tooling also wor
+          +ks on Windows.                                                
+      197 +- **One build directory per target.** All generated files live
+          + there, so switching                                          
+      198 +  boards or modules never needs a clean, and builds for differ
+          +ent targets can sit side                                      
+      199 +  by side.                                                    
+      200 +- **The framework is a library, not the entry point.** Each po
+          +rt's SDK keeps control of                                     
+      201 +  its own build, and the framework is linked in.              
+      202 +                                                              
+      203 +### Building today (Linux, rp2)                               
+      204 +                                                              
+      205 +The build is partway through the move to that design. Today it
+          + is driven by shell                                           
+      206 +scripts and environment variables:                            
+      207 +                                                              
+      208 +1. **Get the sources and submodules.** You need at least `src/
+          +ports/rp2/sdk`,                                               
+      209 +   `tools/py/ty3` and the libraries your modules use.         
+      210 +2. **Install the toolchain and environment:** `tools/sh/setup_
+          +env.sh` installs the ARM                                      
+      211 +   toolchain, CMake and OpenOCD dependencies (apt) and adds `T
+          +YOS_DIR` and related                                          
+      212 +   variables to `~/.bashrc`. Check the paths in it first.     
+      213 +3. **Install the Python tooling** into `.venv` at the repo roo
+          +t:                                                            
+      214 +   ```sh                                                      
+      215 +   python3 -m venv .venv && . .venv/bin/activate              
+      216 +   pip install ./tools/py/ty3                                 
+      217 +   pip install -e ./tools/py                                  
+      218 +   ```                                                        
+      219 +4. **Choose a target and modules** in `tyos.env`: `HAL_BOARD`,
+          + `PICO_BOARD` and                                             
+      220 +   `INCLUDE_MODULES`.                                         
+      221 +5. **Build:** `tools/sh/build.sh` produces `build/src/tyos.elf
+          +`.                                                            
+      222 +6. **Flash and monitor:** `tools/sh/flash.sh` (OpenOCD over SW
+          +D with a CMSIS-DAP probe)                                     
+      223 +   and `tools/sh/monitor.sh` (serial, `COMM_PORT`).           
+      224 +                                                              
+      225 +Known rough edges until the rework lands:                     
+      226 +- After changing `tyos.env`, delete `build/` so CMake reconfig
+          +ures.                                                         
+      227 +- Check the build output yourself, because a failed compile ma
+          +y still be reported as                                        
+      228 +  success.                                                    
+      229 +- A build may rebuild itself once and modify `src/os/core/mem.
+          +c`.                                                           
+      230 +                                                              
+      231 +All three are tracked in [TODO.md](TODO.md) §1.               
+      232 +                                                              
+      233 +---                                                           
+      234 +                                                              
+      235 +## Guidelines                                                 
+      236 +                                                              
+      237 +- **Dependencies point one way.** Don't include a higher layer
+          + from a lower one, and                                        
+      238 +  don't add function declarations to `src/common` that are imp
+          +lemented elsewhere.                                           
+      239 +- **Third-party code stays untouched.** Upstream libraries liv
+          +e in `src/lib/<name>/` as                                     
+      240 +  submodules, with framework glue and config beside them. Chan
+          +ge a library through its                                      
+      241 +  own config hooks first, small patch files second, and a fork
+          + only as a last resort.                                       
+      242 +- **Ports keep vendor code out of the framework.** Anything th
+          +at includes an SDK header                                     
+      243 +  belongs in `src/ports`.                                     
+      244 +- **Everything the IDE does also works from the command line.*
+          +* The VSCode extension                                        
+      245 +  calls the same tools.                                       
+      246 +- **Generated files belong in the build directory**, not in th
+          +e source tree. That's the                                     
+      247 +  goal; see TODO.md for what still needs to move.             
+      248 +                                                              
+      249 +---                                                           
+      250 +                                                              
+      251 +## Further documentation                                      
+      252 +                                                              
+      253 +More detailed docs are planned (see [TODO.md](TODO.md) §8):   
+      254 +                                                              
+      255 +- Architecture and layering rules                             
+      256 +- Port guide: required HAL functions, build hooks, board yaml,
+          + adding a board                                               
+      257 +- Module guide and `t3_mod.yaml` reference                    
+      258 +- Config and caps reference                                   
+      259 +- Build system internals and debugging                        
+      260 +- Getting started, per port                                   
+
+● I'll fix the markdown lint warnings:
+
+● Update(README.md)
+  ⎿  Added 1 line, removed 1 line
+      40  ## Repository layout
+      41  
+      42  | Path | What it is |
+      43 -|---|---|                                                      
+      43 +| --- | --- |                                                  
+      44  | `src/common/` | The root of the framework: shared types, macr
+          os, ids and generated config. Everything may depend on it; it d
+          epends on nothing in the framework. |
+      45  | `src/os/` | The framework itself, split into namespaces (see 
+          below). |
+      46  | `src/os/hal/` | HAL function signatures. Each port implements
+           them. |
+
+● Update(README.md)
+  ⎿  Added 1 line, removed 1 line
+       97    fault handling is written once per architecture instead of o
+           nce per vendor.
+       98  
+       99  | Port | Chips / boards | State |
+      100 -|---|---|---|                                                 
+      100 +| --- | --- | --- |                                           
+      101  | `rp2` | RP2040, RP2350: Pico, Pico W, Pico 2 | Active, most 
+           complete HAL |
+      102  | `esp32` | ESP32 family (ESP-IDF) | Dormant |
+      103  | `stm32` | STM32F1, STM32F7 | Dormant |
+
+● Update(README.md)
+  ⎿  Error editing file
+● Update(README.md)
+  ⎿  Added 1 line
+      222     and `tools/sh/monitor.sh` (serial, `COMM_PORT`).
+      223  
+      224  Known rough edges until the rework lands:
+      225 +                                                              
+      226  - After changing `tyos.env`, delete `build/` so CMake reconfig
+           ures.
+      227  - Check the build output yourself, because a failed compile ma
+           y still be reported as
+      228    success.
+
+● Update(README.md)
+  ⎿  Added 2 lines
+      210     toolchain, CMake and OpenOCD dependencies (apt) and adds `T
+           YOS_DIR` and related
+      211     variables to `~/.bashrc`. Check the paths in it first.
+      212  3. **Install the Python tooling** into `.venv` at the repo roo
+           t:
+      213 +                                                              
+      214     ```sh
+      215     python3 -m venv .venv && . .venv/bin/activate
+      216     pip install ./tools/py/ty3
+      217     pip install -e ./tools/py
+      218     ```
+      219 +                                                              
+      220  4. **Choose a target and modules** in `tyos.env`: `HAL_BOARD`,
+            `PICO_BOARD` and
+      221     `INCLUDE_MODULES`.
+      222  5. **Build:** `tools/sh/build.sh` produces `build/src/tyos.elf
+           `.
+
+● Written for: developers new to tyos, including future you. The TODO list is
+  just for you.
+
+  I've written both files. Neither is committed.
+
+  TODO.md is a checklist grouped by topic: urgent items, build system,
+  namespaces, ports, scheduler, src/lib, modules, repo housekeeping and
+  documentation. The documentation section lists the structured docs to write:
+  architecture, a port guide, a module guide and t3_mod.yaml reference, a config
+  and caps reference, build internals, and getting started for each port.
+
+  While checking facts for the README I found a few smaller problems we hadn't
+  discussed, and added them to the list:
+  - A stray directory literally named ~ at the repo root. It tracks an empty
+    VSCode settings.json. Remove it with git rm -r -- './~', and never run an
+    unquoted rm -rf ~.
+  - tools/sh/aptdeps.sh is from another project. It installs a package called
+    "beget".
+  - rp2_flash.sh ignores the probe setting. It hard-codes the CMSIS-DAP probe
+    instead of using TYOS_OPENOCD_INTERFACE.
+  - The .env loader drops lines. It skips any line containing #, so KEY=val #
+    comment disappears.
+  - The CMake version check does nothing. cmake_minimum_required(VERSION
+    ${CMAKE_VERSION}) is always satisfied.
+
+  README.md replaces the old one-line # t3. It covers:
+  - The goal, and the framework's role as a minimal OS.
+  - The repo layout.
+  - The layer diagram and the one-way dependency rule.
+  - Ports and their status.
+  - How configuration works: caps, CFG_* values, board specs and resources.
+  - Modules, with a short t3_mod.yaml example.
+  - The build system.
+  - Guidelines, and the planned docs.
+
+  For the build system, the README describes the design we discussed and then
+  gives "Building today" steps, with the known rough edges marked. That way it
+  doesn't promise a tyos CLI that doesn't exist yet.
+
+  Check these assumptions:
+  - The title. I titled it tyos and described t3 as the prefix used in the code.
+    I wasn't sure whether "t3" is the project name, the code prefix, or the
+    name of the folder that holds tyos and your apps, so correct this if it's
+    wrong.
+  - The Python setup steps. pip install ./tools/py/ty3 and pip install -e
+    ./tools/py are my guess from how your .venv is set up, not a documented
+    process.
+  - The layer order in the diagram follows the CMake add order, with ic, gui,
+    audio and net grouped as peers. You haven't confirmed that order, so change
+    it if your intended layering is different.

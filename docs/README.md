@@ -1,0 +1,38 @@
+# tyos documentation
+
+Start with the [project README](../README.md) for the overview. This folder holds the
+more detailed documentation.
+
+## Where documentation lives
+
+| What | Where |
+| --- | --- |
+| Project overview, goals, layout, quick start | [`/README.md`](../README.md) |
+| Cross-cutting guides (architecture, build, config…) | `docs/*.md` (this folder) |
+| Docs for one component | A `README.md` next to the code, e.g. `src/ports/rp2/README.md`, `src/modules/tests/spi_loopback/README.md` |
+| Open work and known issues | [`/TODO.md`](../TODO.md) (temporary, until there's a real tracker) |
+| Raw notes and session transcripts | [`docs/notes/`](notes/), named `YYYY-MM-DD-topic.txt`. A historical record, not kept up to date. |
+| Code examples | [`docs/examples/`](examples/) |
+| Reference links | [`docs/links.txt`](links.txt) |
+
+## Guides
+
+| Guide | Status |
+| --- | --- |
+| [Build system internals](build-system.md) | ✅ Describes the current build |
+| Architecture: namespaces, layering rules, `common` vs `core` | Planned. See README "Framework layers" and TODO §2 |
+| Port guide: what a port provides, hooks, board yaml, adding a board | Planned. See README "Ports", TODO §3 and build-system §7 |
+| Module guide and `t3_mod.yaml` reference | Planned. See README "Modules" and TODO §6 |
+| Config and caps reference | Planned. See README "Configuration" |
+| Third-party libraries: layout, patches, adding a library | Planned. See TODO §5 |
+| Getting started, per port | Planned. See README "Building today" |
+
+## Conventions
+
+- **Markdown with relative links**, so docs read correctly on GitHub and in the editor.
+- **Keep "current" and "planned" apart.** A doc should say clearly whether it describes
+  how things work now or how they're meant to work.
+- **Update docs in the same change as the code** they describe. When a TODO item is
+  done, remove it from `TODO.md` and make sure the relevant doc reflects it.
+- **Put information in the most specific place:** a component README before a guide,
+  and a guide before the top-level README.
