@@ -3,6 +3,15 @@
 ---
 cfg:
     core:
+        atomic:
+            OPS_POOLING_ENABLED:
+                type: bool
+                default: true
+                desc: whether or not to enable pooling for atomic operations, which can help reduce fragmentation and improve performance when there are many short-lived atomic operations. requires OS support for atomic operations
+            LOCKS_POOLING_ENABLED:
+                type: bool
+                default: true
+                desc: whether or not to enable pooling for locks, which can help reduce fragmentation and improve
         log:
             desc: settings for t3 logging subsystem, which can be omitted if port implements its own logging
             ADD_NEWLINE:
@@ -13,6 +22,12 @@ cfg:
                 type: enum.log_severity_t
                 default: LOG_SEVERITY_DEBUG
                 desc: the default log severity level. any log messages with a severity lower than this will not be logged
+        stream:
+            desc: settings for t3 stream subsystem, which can be omitted if port implements its own stream type
+            ATOMIC_OPS:
+                type: bool
+                default: false
+                desc: whether or not to use atomic operations for stream operations, which can help prevent race conditions when multiple threads are reading/writing to the same stream. requires OS support for atomic operations
         INT16_FORMAT:
             type: str
             default: hi
@@ -53,6 +68,14 @@ cfg:
     hal:
     io:
         spi:
+            ATOMIC_OPS:
+                type: bool
+                default: false
+                desc: whether or not to use atomic operations for SPI operations, which can help prevent race conditions when multiple threads are using the same SPI bus. requires OS support for atomic operations
+            CS_SETTLE_TIME_TICKS:
+                type: int
+                default: 0
+                desc: the number of ticks to wait after changing the state of the CS pin before performing SPI operations, to allow the signal to stabilize. this can help prevent communication errors on some hardware
             FALLBACK_DEFAULT_PINS:
                 type: bool
                 default: true
@@ -72,6 +95,14 @@ cfg:
                 type: int
                 default: 2
                 desc: maximum number of frame buffers that may be used in a frame_buf_t instance
+            dbus:
+                SEQUENCE_LOG_LEVEL:
+                    type: int
+                    default: 1
+                    desc: the verbose level for logging display dbus data. 
+                        set to 0 to disable logging dbus commands/data, 
+                        set to 1 to log dbus commands and basic data (such as lengths and addresses),
+                        set to 2 to log all dbus data in hex format
     port:
         rp2:
             PIO_ENABLED:
@@ -107,6 +138,14 @@ cfg:
             type: bool
             default: true
             desc: whether or not to include debug code, such as error checks and debug logs
+        CORE_COUNT:
+            type: int
+            default: BOARD_CPU_CORE_COUNT
+            desc: the number of CPU cores to utilize. if the board has multiple cores, this can be set to a lower number to only utilize some of the cores
+        CPU_COUNT:
+            type: int
+            default: BOARD_CPU_COUNT
+            desc: the number of CPUs to utilize. if the board has multiple CPUs, this can be set to a lower number to only utilize some of the CPUs
         ENTRY_POINT_NAME:
             type: def
             default: main

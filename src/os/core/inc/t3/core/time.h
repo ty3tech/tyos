@@ -145,6 +145,9 @@ void sleep_us(llen_t us);
 #endif
 void wait_ticks(ticks_t ticks);
 void wait_time(time_base_t time, time_prec_t prec);
+void wait_ms(time_base_t ms);
+void wait_us(time_base_t us);
+void wait_sec(time_base_t sec);
 
 //**** PREC TIME ****//
 void ptime_convert(ptime_t *from, ptime_t *to);
@@ -183,7 +186,7 @@ ticks_t stopwatch_timer_remaining(stopwatch_timer_t *self);
 
 
 //**** ASYNC_ALARM ****//
-void async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void *state);
+code_t async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void *state);
 code_t async_alarm_start_abs(async_alarm_t *self, ticks_t abs_time);
 code_t async_alarm_start_rel(async_alarm_t *self, ticks_t rel_start);
 code_t async_alarm_start(async_alarm_t *self, ticks_t start_time, time_measure_t measure);

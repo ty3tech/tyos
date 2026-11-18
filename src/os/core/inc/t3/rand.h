@@ -31,6 +31,8 @@ len_t rand_len(len_t min_inc, len_t max_exc);
 bool rand_chance(float chance);
 uint32_t rand_flag(uint32_t min, uint32_t max);
 bytes_t *rand_bytes(len_t min, len_t max);
+code_t rand_fill(void *buf, len_t size);
+code_t rand_fill_ascii(void *buf, len_t size, bool terminate);
 blob_t *rand_blob(len_t min_size, len_t max_size, char min_char, char max_char, bool terminate);
 time_base_t rand_time(time_base_t min_inc, time_base_t max_inc);
 

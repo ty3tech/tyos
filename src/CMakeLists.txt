@@ -182,7 +182,7 @@ if (${T3_OUTPUT_SRC})
     file(WRITE ${CMAKE_BINARY_DIR}/${T3_EXE_LIB_NAME}.inc "${inc_dirs}")
     file(WRITE ${CMAKE_BINARY_DIR}/${T3_EXE_LIB_NAME}.specs "${specs}")
     file(WRITE ${CMAKE_BINARY_DIR}/${T3_EXE_LIB_NAME}.caps "${caps}")
-    file(WRITE ${CMAKE_BINARY_DIR}/${T3_EXE_LIB_NAME}.resx "${caps}")
+    file(WRITE ${CMAKE_BINARY_DIR}/${T3_EXE_LIB_NAME}.resx "${resx}")
     file(WRITE ${CMAKE_BINARY_DIR}/${T3_EXE_LIB_NAME}.defs "${comp_defs}")
 endif()
 

@@ -171,7 +171,17 @@ void wait_time(time_base_t time, time_prec_t prec) {
     wait_ticks(time_convert(time, prec, TIME_PREC_TICKS));
 }
 
+void wait_ms(time_base_t ms) {
+    wait_time(ms, TIME_PREC_MS);
+}
 
+void wait_us(time_base_t us) {
+    wait_time(us, TIME_PREC_US);
+}
+
+void wait_sec(time_base_t sec) {
+    wait_time(sec, TIME_PREC_S);
+}
 
 
 //**** FREQUENCY FUNCTIONS ****//
@@ -367,8 +377,11 @@ IDGEN_CREATE(async_alarm);
 
 
 //======== ASYNC_ALARM ========//
-void async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void *state) {
-    self->callback = callback;    
+code_t async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void *state) {
+    validate_not_null(self);
+
+    // TODO: should callback be required? if not, we should allow the user to set it later and just have a default callback that does nothing
+    self->callback = callback;
     self->state = state;
     self->id = INST_NUM_INVALID;
     self->impl = NULL;
@@ -377,9 +390,11 @@ void async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void
     if (self->id == INST_NUM_INVALID) {
         self->id = IDGEN_NEXT(async_alarm);
     }
+    return CODE_SUCCESS;
 }
 
 code_t async_alarm_start_abs(async_alarm_t *self, ticks_t abs_start) {
+    validate_not_null(self, self->callback);
     // if (self->id != INST_NUM_INVALID) {
     //     async_alarm_cancel(self);
     // }
@@ -394,6 +409,8 @@ code_t async_alarm_start_abs(async_alarm_t *self, ticks_t abs_start) {
 }
 
 code_t async_alarm_start_rel(async_alarm_t *self, ticks_t rel_start) {
+    validate_not_null(self, self->callback);
+    
     code_t result = hal_async_alarm_set(self, rel_start, TIME_MEASURE_RELATIVE);
     if (result != CODE_SUCCESS) {
         error(result, "async_alarm_start_rel: failed to set alarm");

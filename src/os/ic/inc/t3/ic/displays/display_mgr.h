@@ -29,6 +29,7 @@ typedef struct {
     inst_num_t dc;
     inst_num_t rst;
     inst_num_t blk;
+    io_pin_active_mode_t cs_active_mode;
     spi_slave_t *spi_slave;
     spi_device_t *spi_dev;
 } display_mgr_spi_config_t;
@@ -41,6 +42,7 @@ typedef struct {
     .dc = INST_NUM_INVALID, \
     .rst = INST_NUM_INVALID, \
     .blk = INST_NUM_INVALID, \
+    .cs_active_mode = IO_PIN_ACTIVE_LOW, \
     .spi_slave = NULL, \
     .spi_dev = NULL
 #define DISPLAY_MGR_SPI_CONFIG(...) CONFIG(display_mgr_spi_config_t, DISPLAY_MGR_SPI_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))

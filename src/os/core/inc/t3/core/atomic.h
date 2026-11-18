@@ -9,8 +9,6 @@
 #if OS_CAPS(CORE_ATOMIC)
 
 
-#define ATOMIC_OPS_POOL_ENABLED 1
-#define LOCKS_POOL_ENABLED 1
 
 
 
@@ -32,6 +30,8 @@ bool __atomic_ops_initialized();
 
 
 lock_t *lock_create(ptr_t owner);
+// TODO: we have a naming conflict with rp2 sdk...
+code_t lock_initialize(lock_t *self, ptr_t owner);
 code_t lock_copy(lock_t *dest, lock_t *src, ptr_t owner, bool deep_copy);
 code_t lock_reset(lock_t *self, ptr_t owner);
 code_t lock_configure(lock_t *self, ptr_t owner, lock_config_t *config, atomic_op_t **global_op);

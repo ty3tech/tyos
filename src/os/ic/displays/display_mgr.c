@@ -143,7 +143,7 @@ static code_t __init_spi(display_mgr_t *self, managed_display_config_t *config) 
 
     if_not_try_seq(
         spi_bus_activate_master_mode(spi, sck, mosi, miso),
-        spi_slave_init(spi_slave, spi, cs, spi_dev, "display_spi_slave", config->display_config.bus_params.serial_config)
+        spi_slave_init(spi_slave, spi, cs, config->bus_config.spi.cs_active_mode, spi_dev, "display_spi_slave", config->display_config.bus_params.serial_config)
     ) {
         if (miso != NULL) {
             board_release_pin(board, bus_config->spi.miso, bus_config->pin_num_scheme);
@@ -152,6 +152,9 @@ static code_t __init_spi(display_mgr_t *self, managed_display_config_t *config) 
             board_release_pin(board, bus_config->spi.cs, bus_config->pin_num_scheme);
         }
     }
+
+    config->display_config.bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
+    config->display_config.bus_params.pins[DBUS_PINS_SPI4_CS] = cs;
 
     if (config->frame_buf.type != FRAME_BUF_INIT_TYPE_NONE && config->frame_buf.config.dma_config.use_dma) {
         if (config->frame_buf.config.dma_config.dest_type < DMA_PERIPH_SPI_DEVICE || config->frame_buf.config.dma_config.dest_type > DMA_PERIPH_SPI_MASTER) {
@@ -353,13 +356,21 @@ code_t display_mgr_add_st7789v2_spi(display_mgr_t *self, managed_display_config_
 
     try_fail(__init_spi(self, config));
 
+    config->display_config.rotation = config->rotation;
+    config->display_config.resolution = config->resolution;
+    config->display_config.color_mode = config->color_mode;
+    
+    config->display_config.bus_params.pins[DBUS_PINS_RST] = rst;
+    config->display_config.bus_params.pins[DBUS_PINS_SPI4_DC] = dc;
+    config->display_config.bus_params.pins[DBUS_PINS_SPI4_RST] = rst;
+
     if_not_try(st7789v2_spi_init((st7789v2_t *)config->display_impl, config->display,
-        config->bus_config.spi.spi_slave, dc, rst, blk,
-        &DISPLAY_CONFIG(
-            .rotation = config->rotation, 
-            .resolution = config->resolution,
-            .color_mode = config->color_mode
-        ))) {
+        config->bus_config.spi.spi_slave, dc, rst, blk, &config->display_config)) {
+        // &DISPLAY_CONFIG(
+        //     .rotation = config->rotation, 
+        //     .resolution = config->resolution,
+        //     .color_mode = config->color_mode
+        // ))) {
         __revert_component(config->display, display_allocd);
         __revert_component(config->display_impl, display_impl_allocd);
         return error(_os_code, "Failed to initialize ST7789V2 spi display");

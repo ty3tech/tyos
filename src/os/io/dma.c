@@ -74,9 +74,13 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
             return error(CODE_INVALID_PARAM, "invalid spi inst_num: %i", inst);
         }
         spi_bus_t *spi = board_get_spi(board, inst->bus_inst_num);
+        validate_not_null(spi);
         spi_slave_t *slave;
-        try_fail(spi_bus_get_slave(spi, inst->slave_inst_num, &slave));
-
+        if (spi_bus_is_master(spi)) {
+            try_fail(spi_master_get_slave(spi->local_device.master, inst->slave_inst_num, &slave));
+        } else {
+            return error(CODE_INVALID_STATE, "spi_bus%d is not a master", spi->inst_num);
+        }
         periph->type = DMA_PERIPH_SPI_SLAVE;
         return __get_dma_periph(board, periph, slave);
     } else if (periph->type == DMA_PERIPH_SPI_SLAVE) {

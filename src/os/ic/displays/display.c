@@ -258,6 +258,8 @@ code_t __display_get_serial_config_default(display_t *display, serial_config_t *
 #if OS_CAPS(IO_SPI)
 code_t display_init_spi4(display_t *self, display_driver_t *driver, 
     spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, display_config_t *params) {
+    validate_not_null(self, driver, spi_slave, spi_slave->bus, dc, rst);
+
     if (params == NULL) {
         params = &DISPLAY_CONFIG();
     }
@@ -425,7 +427,7 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     }
     
     if (driver->init_seq != NULL) {
-        info("running init sequence for display: %s", debug_name_get(driver));
+        // info("running init sequence for display: %s", debug_name_get(driver));
         display_bus_run_seq(&self->bus, driver->init_seq, init_args);
     } else {
         warn("no init sequence for display: %s", debug_name_get(driver));

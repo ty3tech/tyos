@@ -27,10 +27,18 @@ permanent tracker. Move items into issues or a project board as they get picked 
       `parse_build_output`, used by `build_os.sh`, only looks at memory usage, so a
       compile error prints "succeeded". Stream the output (tee it to a log file) and stop
       on a non-zero exit.
+      **This cost a week (found 2026-11-18):** every build from 12 Nov 16:00 failed to
+      compile `src/os/io/spi.c`, so `build/src/tyos.elf` was never relinked and the board
+      kept running the 12 Nov image while the source moved on.
 - [ ] **Stop rewriting `src/os/core/mem.c` and building twice.** In `build_os.sh`,
       `parse_build_output` writes the static RAM/flash sizes into a tracked source file
       and forces a rebuild. Read linker symbols at runtime instead (`__bss_end__`,
       `__end__`, `__HeapLimit`, `__flash_binary_end` in the pico-sdk linker scripts).
+      Every configure also resets both constants to 0: `src/CMakeLists.txt` runs the
+      Python `post_build` step, which calls `update_mem_usage()` with no sizes.
+- [ ] `tools/cmake/t3.cmake:13` calls `error(...)` before that function is defined. If
+      `TYOS_DIR` and `T3_DIR` are missing from the environment, configure stops with
+      `Unknown CMake command "error"` instead of the intended message.
 - [ ] **Merge `build.sh` and `build_os.sh`.** VSCode's "Build TYOS" task runs
       `build.sh`, which configures with `--preset` and doesn't update `mem.c`.
       `build_os.sh` configures without a preset and does update `mem.c`, and nothing in
@@ -240,3 +248,99 @@ code-behind files implementing it. Caps are worked out automatically, never chos
 - [ ] **Config and caps reference:** how `config.in.yaml`, port, board and module config
       are merged; `CFG_*` naming; `OS_CAPS()` / `HAL_CAPS()`.
 - [ ] **Getting started per port:** toolchain, probe, flashing and serial monitor.
+
+---
+
+## 9. IO: SPI, IRQ and GPIO
+
+Found on 2026-11-17 and 18 while tracing `tests/spi_loopback` (slave never receives).
+Background and the full trace are in
+[docs/notes/2026-11-17-spi-loopback.txt](docs/notes/2026-11-17-spi-loopback.txt). How rp2
+SPI works now is in [src/ports/rp2/README.md](src/ports/rp2/README.md#spi).
+
+### 9a. SPI
+
+`spi_loopback` passed on hardware on 2026-11-18 (Pico 2, reported by Tye): master to
+slave, mode 3, data matches, and the receive interrupt raises its events. That run had
+the master's CS driven by the SPI block.
+
+Later that day chip select was changed to the rules in
+[src/os/io/README.md](src/os/io/README.md#chip-select-and-transfers): CS is a plain GPIO,
+`spi_master_set_target` no longer asserts it, and every transfer runs between
+`spi_slave_begin_transfer` and `spi_slave_end_transfer`. `spi_loopback` passed again on
+hardware with that version (reported by Tye).
+
+Still open:
+
+- [ ] **Pins are routed to the SPI block before the block is set up.**
+      `__spi_bus_activate` sets the pin functions and then calls `hal_spi_activate`. On
+      rp2 a slave is briefly an enabled master in between `spi_init` and `spi_set_slave`
+      (well under a microsecond), with its SCK and CS pins already connected. Set up the
+      block first and route the pins last, as the pico-sdk examples do.
+- [ ] `__spi_bus_activate` sets a direction on each pin by signal name. On rp2 that is
+      ignored once the pin has the SPI function, but another port may act on it. Decide
+      whether direction belongs in the generic code or the port.
+- [ ] **Slave to master is untested and has no safe API.** A slave bus write goes through
+      `spi_write_blocking`, which waits for the transmit FIFO to empty and so blocks until
+      the master clocks. Add a non-blocking "load the slave's transmit FIFO" call.
+- [ ] `stream.read` (`__spi_stream_read`) on a slave bus still calls `spi_read_blocking`.
+      Make it read from the per-bus rx buffer like `read_to_end`.
+- [ ] The rx buffer is a flat 128-byte array that is shifted on partial reads. Replace it
+      with a ring buffer, as the UART has.
+- [ ] **A master can't read through the bus stream.** `__spi_stream_read`
+      (`src/ports/rp2/src/spi.c`) waits for received data before it starts clocking. A
+      master only receives while it clocks, so the wait always times out (2 s) and
+      nothing is read. A master read should clock straight away.
+- [ ] **The bus lock covers one transfer, not a whole select…deselect transaction.**
+      Another thread could use the bus between two transfers that share one CS
+      assertion. Also, `CFG_IO_SPI_ATOMIC_OPS` and `CFG_CORE_STREAM_ATOMIC_OPS` are not
+      defined anywhere, and the code under them in `src/os/io/spi.c` can't compile
+      (`__spi_stream_begin_op` uses `self->target`, which `spi_bus_t` doesn't have).
+- [ ] **The SPI serial interface (`spi_serial_interface_t`) is unused and has bugs.** Its
+      write passes the caller's buffer as the read buffer too, so the data just sent is
+      overwritten with whatever was clocked in. In master mode its read and write never
+      assert a CS, and its `select` does nothing. Fix or remove before anything uses it.
+- [ ] A device that needs CS held low all the time has no option for it yet. Today the
+      caller selects it once and never deselects. Add a per-slave flag if a display
+      needs it.
+- [ ] `__spi_slave_select` logs `self->inst_num` with `%d`, but it is a struct
+      (`spi_slave_inst_num_t`). `spi_slave_select(…, false, …)` returns
+      `CODE_ACCESS_DENIED` for a slave that isn't the current target, where "nothing to
+      do" would fit better.
+- [ ] `spi_slave_init` takes the slave index from the master's list but never adds the
+      slave to it. Its NULL-device branch can't be reached.
+- [ ] **Callers on the old SPI API.** `src/os/ic/displays/display_mgr.c`,
+      `tests/display_test/simple_st7789.c` and the gtrpal app still call
+      `spi_bus_activate_master_mode`, `spi_bus_add_slave` and `spi_slave_init` with the
+      old argument order. They aren't compiled in the `spi_loopback` build. Port them
+      before the display work.
+
+### 9b. IRQ
+
+- [ ] `hal_irq_set_priority` (`src/ports/rp2/src/irq.c`) never sets a priority: it
+      returns early unless the validator returns `CODE_UNHANDLED`, and the validator
+      returns `CODE_SUCCESS`. The priority is also inverted more than once
+      (`hal_irq_init`, `hal_irq_enable`, `hal_irq_set_priority`).
+- [ ] `irq_ctrl_set_irq_active` (`src/os/io/irq.c`) uses the IRQ number as a bit mask
+      instead of `1 << n`, and `irq_mask_t` is 32 bits while RP2350 has 52 IRQs.
+- [ ] `irq_event_t` is `unsigned char` but the IRQ event manager uses `HASHTABLE_KEY_INT`,
+      which reads 4 bytes at the key pointer. Make the id an `int` or set the key size.
+      `IRQ_EVENT_ERROR` has no value and is never registered.
+- [ ] IRQ event subscribers run in interrupt context. Decide whether peripheral RX events
+      should be queued by default (`CFG_IO_IRQ_ENQUEUE_EVENTS`).
+- [ ] `hal_irq_disable` does nothing for SPI, so the SPI block's interrupt mask stays set
+      after a disable (only the NVIC line is turned off).
+
+### 9c. GPIO
+
+- [ ] **Reading a pin reconfigures it.** `io_pin_get_value` and `hal_io_pin_read` switch
+      an output pin to an input before reading. Reading back an output should use the
+      last written value or the pad level without changing direction. (SPI chip select
+      now avoids this by using `last_write_value`.)
+- [ ] **Board init drives every unreserved GPIO low as an output**
+      (`src/os/io/board.c:109`). Default to input (or leave untouched) until a pin is
+      claimed. With jumpers between pins this can set two outputs against each other.
+- [ ] The `last_value` property of `io_pin_t` is never assigned for normal pins, so
+      `io_pin_toggle` calls a NULL function pointer.
+- [ ] `io_pin_config_in` takes a pull (`io_pull_t`) as its third argument. Some callers
+      pass `IO_DRIVE_DEFAULT`, which only works because both are 0.

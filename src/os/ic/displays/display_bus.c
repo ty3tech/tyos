@@ -16,6 +16,40 @@ static code_t __display_bus_write_raw_byte(display_bus_t *self, byte_t raw);
 #define DBUS_PIN_DELAY() 
 // #define DBUS_PIN_DELAY() hal_wait_ticks(1)
 
+static const char *__get_pin_name(display_bus_t *self, uint8_t pin_idx) {
+    if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
+        switch (pin_idx) {
+            case DBUS_PINS_SPI_CS:
+                return "SPI_CS";
+            case DBUS_PINS_SPI4_DC:
+                return "SPI_DC";
+            case DBUS_PINS_SPI4_RST:
+                return "SPI_RST";
+            default:
+                return "UNKNOWN";
+        }
+    } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
+        switch (pin_idx) {
+            case DBUS_PINS_SPI3_CS:
+                return "SPI_CS";
+            case DBUS_PINS_SPI3_RST:
+                return "SPI_RST";
+            default:
+                return "UNKNOWN";
+        }
+    } else if (self->interface == DISPLAY_BUS_INTERFACE_I2C || self->interface == DISPLAY_BUS_INTERFACE_I2C_HS) {
+        switch (pin_idx) {
+            case DBUS_PINS_I2C_RST:
+                return "I2C_RST";
+            default:
+                return "UNKNOWN";
+        }
+    } else {
+        // TODO: handle other interfaces that have standard pin assignments (e.g. parallel)
+        return "UNKNOWN";
+    }
+}
+
 // TODO: pass the pin active states in as args
 static const byte_t __default_select_seq[] = {
     DBUS_BEGIN_SEQ(),
@@ -140,6 +174,57 @@ static display_bus_seq_t __get_seq(display_bus_t *self, dbus_seq_type_t seq_type
         default:
             return NULL;
     }
+}
+
+static const char * __get_seq_type_name(display_bus_t *self, dbus_seq_type_t seq_type) {
+    switch (seq_type) {
+        case DBUS_SEQ_INIT:
+            return "init";
+        case DBUS_SEQ_SET_ADDR_WIN:
+            return "set_addr_win";
+        case DBUS_SEQ_RESET:
+            return "reset";
+        case DBUS_SEQ_SELECT:
+            return "select";
+        case DBUS_SEQ_DESELECT:
+            return "deselect";
+        case DBUS_SEQ_CMD_MODE:
+            return "cmd_mode";
+        case DBUS_SEQ_DATA_MODE:
+            return "data_mode";
+        default:
+            return NULL;
+    }
+}
+
+static const char * __get_seq_name(display_bus_t *self, display_bus_seq_t seq) {
+    if (seq == NULL) {
+        return NULL;
+    }
+
+    if (seq == self->driver->init_seq) {
+        return "init";
+    } else if (seq == self->driver->set_addr_win_seq) {
+        return "set_addr_win";
+    } else if (seq == self->driver->reset_seq) {
+        return "reset";
+    } else if (seq == self->driver->select_seq) {
+        return "select";
+    } else if (seq == self->driver->deselect_seq) {
+        return "deselect";
+    } else if (self->driver->mode_change.mode_change_type == DBUS_MODE_CHANGE_TYPE_SEQ && 
+            (seq == self->driver->mode_change.seq.cmd_mode_seq || 
+            seq == self->driver->mode_change.seq.data_mode_seq || 
+            seq == self->driver->mode_change.seq.args_mode_seq)) {
+        if (seq == self->driver->mode_change.seq.cmd_mode_seq) {
+            return "cmd_mode";
+        } else if (seq == self->driver->mode_change.seq.data_mode_seq) {
+            return "data_mode";
+        } else if (seq == self->driver->mode_change.seq.args_mode_seq) {
+            return "args_mode";
+        }
+    }
+    return NULL;
 }
 
 #if OS_CAPS(IO_SPI)
@@ -316,23 +401,53 @@ static code_t __display_bus_select(display_bus_t *self, bool selected) {
 #if OS_CAPS(IO_SPI)
     if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
         self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
-        if (DBUS_PIN_CS != NULL) {
-            DBUS_PIN_CS->value.set(DBUS_PIN_CS, selected ? self->driver->cs_mode : !self->driver->cs_mode);
-            DBUS_PIN_DELAY();
-            return CODE_SUCCESS;
-        } else if (self->impl != NULL) {
-            spi_slave_t *slave = (spi_slave_t *)self->impl;
-            if (slave->cs == NULL) {
-                return error(CODE_NULL_REF, "spi_slave_t->cs is NULL");
-            }
-            slave->cs->value.set(slave->cs, selected ? self->driver->cs_mode : !self->driver->cs_mode);
-            DBUS_PIN_DELAY();
-            return CODE_SUCCESS;
-        }
+        spi_slave_t *slave = (spi_slave_t *)self->impl;
+#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
+        component_debug(self->log, "  DBUS: SPI%u %s)", slave->device != NULL ? slave->bus->inst_num : 0xFF, selected ? "SELECT" : "DESELECT");
+#endif
+        try_fail(spi_slave_select(slave, selected, false));
+
+        // if (selected) {
+        //     try_fail(spi_bus_set_target(slave->bus, slave->device));
+        // } else {
+        //     if (slave->bus->target == slave->device) {
+        //         try_fail(spi_bus_clear_target(slave->bus));
+        //     }
+        // }
+
+        DBUS_PIN_DELAY();
+        return CODE_SUCCESS;
+
+        // if (DBUS_PIN_CS != NULL) {
+        //     DBUS_PIN_CS->value.set(DBUS_PIN_CS, selected ? self->driver->cs_mode : !self->driver->cs_mode);
+        //     DBUS_PIN_DELAY();
+        //     return CODE_SUCCESS;
+        // } else if (self->impl != NULL) {
+        //     spi_slave_t *slave = (spi_slave_t *)self->impl;
+        //     if (slave->cs == NULL) {
+        //         return error(CODE_NULL_REF, "spi_slave_t->cs is NULL");
+        //     }
+        //     slave->cs->value.set(slave->cs, selected ? self->driver->cs_mode : !self->driver->cs_mode);
+        //     DBUS_PIN_DELAY();
+        //     return CODE_SUCCESS;
+        // }
     }
 #endif
 
     return CODE_UNIMPLEMENTED;
+}
+
+const char *__display_bus_mode_name(dbus_mode_t mode) {
+    switch (mode) {
+        case DBUS_MODE_CMD:
+            return "CMD";
+        case DBUS_MODE_DATA:
+            return "DATA";
+        case DBUS_MODE_ARGS:
+            return "ARGS";
+        default:
+            return NULL;
+    }
 }
 
 code_t display_bus_set_mode(display_bus_t *self, dbus_mode_t mode) {
@@ -348,6 +463,9 @@ code_t display_bus_set_mode(display_bus_t *self, dbus_mode_t mode) {
         io_pin_t *dc_pin = DBUS_PIN_DC;
 
         if (DBUS_PIN_DC != NULL) {
+#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
+            component_debug(self->log, "  DBUS: MODE[DC=%u, MODE=%s]", (self->driver->mode_change.pins_cad & mode) != 0, __display_bus_mode_name(mode));
+#endif
             DBUS_PIN_DC->value.set(DBUS_PIN_DC, self->driver->mode_change.pins_cad & mode);
             DBUS_PIN_DELAY();
             return CODE_SUCCESS;
@@ -447,9 +565,9 @@ static code_t __display_bus_write_bytes(display_bus_t *self, dbus_mode_t mode, v
         // this was moved above the custom_interface handling because if the custom interface
         // relies on the SPI CS behavior, it needs to be set before the custom interface is called
         // e.g. pio_display_bus_interface_spi4
-        spi_slave_t *slave = (spi_slave_t *)self->impl;
+        // spi_slave_t *slave = (spi_slave_t *)self->impl;
         // TODO: this should be handled by spi_bus_set_target now...
-        __display_bus_select(self, true);
+        // __display_bus_select(self, true);
     }
 
     if (self->custom_interface != NULL && self->custom_interface->write_bytes != NULL) {
@@ -465,7 +583,15 @@ static code_t __display_bus_write_bytes(display_bus_t *self, dbus_mode_t mode, v
         }
     }
 
-#if CFG_IC_DISPLAYS_LOG_DBUS_DATA
+    if (self->interface == DISPLAY_BUS_INTERFACE_CUSTOM) {
+        return CODE_UNHANDLED;
+#if OS_CAPS(IO_SPI)
+    } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
+        self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
+        spi_slave_t *slave = (spi_slave_t *)self->impl;
+        try_fail(__display_bus_select(self, true));
+
+#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
     if (self->log != NULL) {
         char *mode_str = NULL;
         if (mode == DBUS_MODE_CMD) {
@@ -479,42 +605,57 @@ static code_t __display_bus_write_bytes(display_bus_t *self, dbus_mode_t mode, v
         } else {
             mode_str = "UNKNOWN";
         }
+        char *protocol_str = NULL;
+        if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
+        self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
+            protocol_str = "SPI";
+        } else if (self->interface == DISPLAY_BUS_INTERFACE_I2C) {
+            protocol_str = "I2C";
+        } else if (self->interface == DISPLAY_BUS_INTERFACE_CUSTOM) {
+            protocol_str = "CUSTOM";
+        } else {
+            protocol_str = "UNKNOWN";
+        }
         len_t chunk_size = MIN(32 + (len * 5), self->log->config.max_msg_len);
         len_t bytes_per_chunk = (chunk_size - 32) / 5;
         char data_str[chunk_size];
         char *p = data_str;
 
-        p += sprintf(p, "i2c write %s[0-%d]: ", mode_str, bytes_per_chunk);
+        
 
-        // char *p = MEMCCPY(data_str, "i2c write: ", 0, sizeof("i2c write: "));
-        // p = MEMCCPY(p - 1, mode_str, 0, strnlen(mode_str, 8));
+#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 1
+        if (len > bytes_per_chunk) {
+            p += sprintf(p, "    %s write %s[0-%d]: ", protocol_str, mode_str, bytes_per_chunk);
+        } else {
+            p += sprintf(p, "    %s write %s[%d]: ", protocol_str, mode_str, len);
+        }
 
         for (len_t i = 0; i < len; i++) {
             if (p - data_str >= self->log->config.max_msg_len - 5) {
                 data_str[p - (char *)data_str - 1] = '\0';
                 component_debug(self->log, data_str);
                 p = data_str;
-                p += sprintf(p, "i2c write %s[%d-%d]: ", mode_str, i , MIN(i + bytes_per_chunk - 1, len));
+                p += sprintf(p, "    %s write %s[%d-%d]: ", protocol_str, mode_str, i , MIN(i + bytes_per_chunk - 1, len));
             }
 
             p += snprintf(p - 1, 8, "0x%02X ", ((byte_t *)data)[i]);
         }
+#else
+        p += sprintf(p, "    %s write %s[%d]", protocol_str, mode_str, len);
+
+        if (len <= 8) {
+            for (len_t i = 0; i < len; i++) {
+                p += snprintf(p - 1, 8, ": 0x%02X ", ((byte_t *)data)[i]);
+            } 
+        }
+#endif
         data_str[p - (char *)data_str - 1] = '\0';
         component_debug(self->log, data_str);
     }
 #endif
 
-    if (self->interface == DISPLAY_BUS_INTERFACE_CUSTOM) {
-        return CODE_UNHANDLED;
-#if OS_CAPS(IO_SPI)
-    } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
-        self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
-        spi_slave_t *slave = (spi_slave_t *)self->impl;
-        try_fail_seq(
-            spi_bus_set_target(slave->bus, slave->device),
-            slave->bus->stream.write(&slave->bus->stream, data, len),
-            __display_bus_select(self, false)
-        );
+        try_fail(slave->bus->stream.write(&slave->bus->stream, data, len));
+        try_fail(__display_bus_select(self, false));
 #endif
 #if OS_CAPS(IO_I2C)
     } else if (self->interface == DISPLAY_BUS_INTERFACE_I2C) {
@@ -588,8 +729,8 @@ code_t display_bus_write_data(display_bus_t *self, void *data, len_t len) {
         return CODE_NO_DATA;
     }
     
-#if CFG_IC_DISPLAYS_LOG_DBUS_DATA
-    component_info(self->log, "display_bus_write_data: BEGIN_DATA len=%u", len);
+#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
+    component_info(self->log, "DBUS: BEGIN_DATA[len=%u]", len);
 #endif
     if (self->custom_interface != NULL && self->custom_interface->write_data != NULL) {
         if (self->custom_interface->write_data(self, data, len) == CODE_SUCCESS) {
@@ -616,8 +757,8 @@ code_t display_bus_write_data(display_bus_t *self, void *data, len_t len) {
         result = __display_bus_write_bytes(self, DBUS_MODE_DATA, data, len);
     }
     
-#if CFG_IC_DISPLAYS_LOG_DBUS_DATA
-    component_info(self->log, "display_bus_write_data: END_DATA len=%u", len);
+#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
+    component_info(self->log, "DBUS: END_DATA[len=%u]", len);
 #endif
     return result;
 }
@@ -687,6 +828,11 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
     if (seq == NULL) {
         return error(CODE_NULL_REF, "display_bus_seq_t is NULL");
     }
+
+#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
+    const char *seq_name = __get_seq_name(self, seq);
+    component_info(self->log, "DBUS: BEGIN_SEQ[%s]", seq_name ? seq_name : "unknown");
+#endif
     
     code_t result = CODE_SUCCESS;
     len_t i = 0;
@@ -705,9 +851,6 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
     //     validate(result == CODE_SUCCESS || result == CODE_UNIMPLEMENTED);
     // }
 
-#if CFG_IC_DISPLAYS_LOG_DBUS_DATA
-    component_info(self->log, "display_bus_run_seq: BEGIN_SEQUENCE");
-#endif
     
     byte_t cmd = seq[++i];
 
@@ -771,26 +914,48 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
                     vargs_src = data_args + in_start;
                     break;
                 case DBUS_OP_DLY:
+#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
+                    component_debug(self->log, "DBUS: DELAY[%u ms]", seq[i + 1]);
+#endif
                     sleep_ms(seq[++i]);
                     break;
                 case DBUS_OP_DLY_IV:
+#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
+                    component_debug(self->log, "DBUS: DELAY[%u ms]", data_args[seq[i + 1]]);
+#endif
                     sleep_ms(data_args[seq[++i]]);
                     break;
                 case DBUS_OP_PIN_HIGH:
                     i++;
+#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
+
+                    component_debug(self->log, "DBUS: PIN_HIGH[%s]", __get_pin_name(self, seq[i]));
+#endif
                     self->pins[seq[i]]->value.set(self->pins[seq[i]], true);
                     break;
                 case DBUS_OP_PIN_LOW:
                     i++;
+#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
+                    component_debug(self->log, "DBUS: PIN_LOW[%s]", __get_pin_name(self, seq[i]));
+#endif
                     self->pins[seq[i]]->value.set(self->pins[seq[i]], false);
                     break;
                 case DBUS_OP_PIN_ACTIVE:
+#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
+                    component_debug(self->log, "DBUS: PIN_ACTIVE[%s]", __get_pin_name(self, seq[i + 1]));
+#endif
                     io_pin_set_active(self->pins[seq[++i]], true);
                     break;
                 case DBUS_OP_PIN_INACTIVE:
+#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
+                    component_debug(self->log, "DBUS: PIN_INACTIVE[%s]", __get_pin_name(self, seq[i + 1]));
+#endif
                     io_pin_set_active(self->pins[seq[++i]], false);
                     break;
                 case DBUS_OP_RUN_SEQ:
+#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
+                    component_debug(self->log, "DBUS: SUB_SEQ[%u]", seq[i + 1]);
+#endif
                     result = __display_bus_run_seq(self, false, false, __get_seq(self, seq[++i]), data_args);
                     validate(result == CODE_SUCCESS);
                     break;
@@ -801,13 +966,14 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
         }
     }
 
-#if CFG_IC_DISPLAYS_LOG_DBUS_DATA
-    component_info(self->log, "display_bus_run_seq: END_SEQUENCE");
-#endif
     // if (deselect) {
     //     result = __display_bus_select(self, false);
     //     validate(result == CODE_SUCCESS || result == CODE_UNIMPLEMENTED);
     // }
+
+#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
+    component_info(self->log, "DBUS: END_SEQ[%s]", seq_name ? seq_name : "unknown");
+#endif
 
     return CODE_SUCCESS;
 }

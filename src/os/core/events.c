@@ -104,7 +104,6 @@ code_t event_emit_args(event_t *event, event_args_t *eargs) {
     validatec(event != NULL && eargs != NULL, CODE_NULL_REF);
     validatec(eargs->sender != NULL, CODE_INVALID_PARAM);
 
-    code_t result = CODE_SUCCESS;
     slen_t error_count = 0;
     slen_t success_count = 0;
 
@@ -113,7 +112,8 @@ code_t event_emit_args(event_t *event, event_args_t *eargs) {
     }
 
     eargs->event = event;
-    eargs->return_code = CODE_SUCCESS;
+    // TODO: allow the emitter to set the default return_code? or default to SUCCESS?
+    // eargs->return_code = CODE_SUCCESS;
     eargs->result = NULL;
     eargs->state = NULL;
 
@@ -138,12 +138,19 @@ code_t event_emit_args(event_t *event, event_args_t *eargs) {
         eargs->return_code = CODE_SUCCESS;
     }
 
+    // TODO: should we take eargs.return_code into account when determining the final result?
+    // or is that only for communicating back to the evebt emitter?
     if (event->chain_event != NULL) {
-        result = event_emit(event->chain_event, eargs->sender, eargs->args);
+        code_t result = event_emit(event->chain_event, eargs->sender, eargs->args);
+        if (result != CODE_SUCCESS) {
+            error_count++;
+        } else {
+            success_count++;
+        }
     }
 
     if (event->chain_handler != NULL) {
-        event->chain_handler(eargs);
+        event->chain_handler(eargs); 
     }
 
     if (error_count > 0 && success_count > 0) {
@@ -308,13 +315,24 @@ bool event_manager_is_empty(event_manager_t *self) {
     return self->count == 0;
 }
 
+event_t *event_manager_create_event(event_manager_t *self, void *event_id) {
+    event_t *event = event_create();
+    if (event == NULL) {
+        error(CODE_OUT_OF_MEMORY, "event_manager_create_event failed to create event for id %p", event_id);
+        return NULL;
+    }
+    return event_manager_add_event(self, event_id, event);
+}
 
-event_t *event_manager_add_event(event_manager_t *self, void *event_id) {
+event_t *event_manager_add_event(event_manager_t *self, void *event_id, event_t *event) {
     if (!__event_manager_is_initialized(self)) {
         error(CODE_NULL_REF, "event_manager uninitialized");
         return NULL;
     }
-    event_t *event = event_create();
+    if (event == NULL) {
+        warn("event_manager_add_event received NULL event, creating a new one");
+        event = event_create();
+    }
     if (hashtable_insert(&self->events, event_id, event) == CODE_SUCCESS) {
         self->count++;
         return event;
@@ -354,7 +372,7 @@ code_t event_manager_subscribe(event_manager_t *self, void *event_id, event_hand
                     return error(CODE_INVALID_STATE, "event_manager_subscribe event id %p not supported", event_id);
                 }
             }
-            event = event_manager_add_event(self, event_id);
+            event = event_manager_create_event(self, event_id);
         }
     }
     if (event != NULL) {
@@ -395,6 +413,24 @@ void event_manager_emit(event_manager_t *self, void *event_id, void *sender, voi
         event_emit(event, sender, args);
     }
 }
+
+code_t event_manager_emit_args(event_manager_t *self, void *event_id, event_args_t *eargs) {
+    if (!self->is_enabled) {
+        return CODE_UNHANDLED;
+    } else if (self->events.length < 1) {
+        return CODE_KEY_NOT_FOUND;
+    } else if (!event_manager_is_supported(self, event_id)) {
+        return error(CODE_INVALID_STATE, "event_manager_emit_args event id %p not supported", event_id);
+    }
+
+    event_t *event = hashtable_get(&self->events, event_id);
+    if (event != NULL) {
+        return event_emit_args(event, eargs);
+    } else {
+        return CODE_KEY_NOT_FOUND;
+    }
+}
+
 
 void event_manager_dispose(event_manager_t *self) {
     if (__event_manager_is_initialized(self)) {

@@ -86,7 +86,7 @@
         {
             "name": "t3 (pico2/rp2350)",
             "cwd": "${env:TYOS_DIR}",
-            "executable": "${config:cmake.buildDirectory}/src/tyos.elf",
+            "executable": "${config:cmake.default.buildDirectory}/src/tyos.elf",
             "request": "launch",
             "preLaunchTask": "serial_monitor",
             "type": "cortex-debug",
@@ -103,30 +103,30 @@
             ],
             "svdFile": "${env:PICO_SDK_PATH}/src/rp2350/hardware_regs/rp2350.svd",
             "runToEntryPoint": "main",
-            "showDevDebugOutput": "raw",
+            // "showDevDebugOutput": "raw",
             "postRestartCommands": [
                 "break main",
                 "continue"
             ],
             "numberOfProcessors": 2,
-            "targetProcessor": 0,
-            "chainedConfigurations": {
-                "enabled": true,
-                "waitOnEvent": "postInit",
-                "lifecycleManagedByParent": true,
-                "launches": [
-                    {
-                        "name": "t3 (pico2/rp2350) - CORE1",
-                        "folder": "${workspaceFolder}",
-                        "delayMs": 1000
-                    }
-                ]
-            }
+            "targetProcessor": 0
+            // "chainedConfigurations": {
+            //     "enabled": true,
+            //     "waitOnEvent": "postInit",
+            //     "lifecycleManagedByParent": true,
+            //     "launches": [
+            //         {
+            //             "name": "t3 (pico2/rp2350) - CORE1",
+            //             "folder": "${workspaceFolder}",
+            //             "delayMs": 1000
+            //         }
+            //     ]
+            // }
         },
         {
             "name": "t3 (pico2/rp2350) - CORE1",
             "cwd": "${env:TYOS_DIR}",
-            "executable": "${config:cmake.buildDirectory}/src/tyos.elf",
+            "executable": "${config:cmake.default.buildDirectory}/src/tyos.elf",
             "request": "launch",
             "preLaunchTask": "serial_monitor",
             "type": "cortex-debug",

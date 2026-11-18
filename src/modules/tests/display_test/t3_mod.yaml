@@ -10,9 +10,20 @@ t3:
     cfg:
         # config values for this module. keys can be absolute (CFG_CORE_LOG_DEF_LOG_SEVERITY),
         # or hierarchical and relative to the section they are in (cfg.core.log.DEF_LOG_SEVERITY)
+        core:
+            stream:
+                ATOMIC_OPS: true
+        ic:
+            DISPLAYS_LOG_DBUS_DATA: true
+        io:
+            spi:
+                ATOMIC_OPS: true
+                CS_SETTLE_TIME_TICKS: 5
         sys:
             SYSTICK_ENABLED: true
             SYSTICK_HZ: 1000
+            CORE_COUNT: 1
+            CPU_COUNT: 1
     reqs:
         # capabilities that this module requires. these are used to determine if a module can be
         # included in a build based on the target platform's capabilities. 

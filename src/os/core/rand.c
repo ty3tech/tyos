@@ -204,6 +204,32 @@ bytes_t *rand_bytes(len_t min, len_t max) {
     }
 }
 
+code_t rand_fill(void *buf, len_t size) {
+    validates(buf != NULL, "rand_fill: buffer must not be NULL");
+
+    if_try(hal_rand_bytes(buf, size)) {
+        return CODE_SUCCESS;
+    } else {
+        return error(_os_code, "rand_fill: failed to fill buffer with random bytes");
+    }
+}
+
+code_t rand_fill_ascii(void *buf, len_t size, bool terminate) {
+    validates(buf != NULL, "rand_fill: buffer must not be NULL");
+
+    for (int i = 0; i < (size - terminate); i++) {
+        // fill buffer with random ASCII characters
+        // https://en.wikipedia.org/wiki/ASCII
+        char c = rand_rangeu8(32, 126);
+        ((char *)buf)[i] = c;
+    }
+    if (terminate) {
+        ((char *)buf)[size - 1] = '\0';
+    }
+
+    return CODE_SUCCESS;
+}
+
 // ALLOCS
 blob_t *rand_blob(len_t min, len_t max, char min_char, char max_char, bool terminate) {
     blob_t *blob = blob_alloc(rand_rangeu32(min, max));

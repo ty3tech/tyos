@@ -1,0 +1,100 @@
+# rp2 port (RP2040, RP2350)
+
+Port-specific notes for the Raspberry Pi RP2 family. This is a stub: only the sections
+below exist so far. For the build, see [docs/build-system.md](../../../docs/build-system.md).
+
+## SPI
+
+Source: [src/spi.c](src/spi.c). The chip has two identical SPI blocks (ARM PL022), SPI0
+and SPI1.
+
+> Written 2026-11-18 from reading the code and the pico-sdk. The slave mode and receive
+> path below were confirmed on a Pico 2 the same day by the
+> [`spi_loopback`](../../modules/tests/spi_loopback/README.md) test (SPI mode 3).
+
+### Pins
+
+| | SCK | TX | RX | CSn |
+| --- | --- | --- | --- | --- |
+| SPI0 default | pico-sdk board default (GPIO18 on Pico and Pico 2) | board default (GPIO19) | board default (GPIO16) | board default (GPIO17) |
+| SPI1 default | GPIO10 | GPIO11 | GPIO8 | GPIO9 |
+
+- **A pin's direction never changes.** TX is always an output and RX is always an input,
+  in master and in slave mode. Only SCK and CSn change direction (outputs on a master,
+  inputs on a slave).
+- **MOSI and MISO name signals, not pins.** `hal_spi_bus_get_default_pins` returns TX as
+  MOSI for a master, and RX as MOSI for a slave. MISO is the other one.
+- When wiring two devices together, TX goes to RX.
+- The pins are claimed and set to the SPI function by `__spi_bus_activate` in
+  `src/os/io/spi.c`, before it calls `hal_spi_activate` here.
+
+### Chip select on a master
+
+**Use a plain GPIO.** tyos selects a target by writing its CS pin. A pad has one function
+at a time, so once a pin is on the SPI function the SPI block drives it and GPIO writes
+no longer reach it. The block then follows its own rules:
+
+- In modes 1 and 3, CS goes low at the first byte and rises when the transmit FIFO runs
+  empty.
+- In modes 0 and 2, CS pulses high between every byte.
+- CS can't stay low across two calls (write a command, then read the reply).
+- There is one CS signal per block, so one device per bus. It only comes out on that
+  block's CSn pins: GPIO 1, 5, 17, 21 for SPI0 and GPIO 9, 13 for SPI1 on a Pico.
+
+With a GPIO, any pin works, any number of devices can share the bus, and the code decides
+when a transaction starts and ends. Hardware CS is only required on the slave side
+(below).
+
+The generic SPI layer sets a target's CS up as a GPIO and owns it. The rules for when it
+is asserted are in [src/os/io/README.md](../../os/io/README.md#chip-select-and-transfers).
+The stream functions in [src/spi.c](src/spi.c) follow them by running between
+`spi_slave_begin_transfer` and `spi_slave_end_transfer`.
+
+### Slave mode
+
+- **Set slave mode after `spi_init`, never before.** The pico-sdk's `spi_init` resets the
+  whole SPI block, and a reset block is a master. `hal_spi_activate` calls
+  `spi_set_slave` straight after `spi_init`. With the order reversed the "slave" is a
+  second master: it receives nothing, and it drives SCK and CS against the real master.
+  (This was the bug behind "the slave never receives" on 2026-11-18.)
+- **The chip-select input must be routed to the SPI block.** A slave only listens while
+  its CSn input is asserted. `__spi_bus_activate` sets the local slave's CS pin to the SPI
+  function. It must be one of that block's CSn pins. A plain GPIO input is not enough.
+- **Use SPI mode 1 or 3 (CPHA = 1) for multi-byte messages.** With CPHA = 0 the PL022
+  needs CS raised between every byte. If the master holds CS low for a whole message,
+  the reported symptom is that only the first byte arrives. This is a hardware property
+  (ARM PL022 TRM, "Motorola SPI frame format"; also
+  [pico-examples issue 115](https://github.com/raspberrypi/pico-examples/issues/115)).
+- **A slave applies its own config.** On activation a slave bus is configured from its
+  `spi_slave_t.config`. A master starts on the port default and is reconfigured for each
+  target in `spi_master_set_target`.
+
+### Receive path (slave)
+
+1. `rp2_spi_irq_enable` turns on three interrupt sources: receive FIFO half full,
+   receive timeout (data waiting and the line idle for 32 bit periods), and overrun.
+2. `__spi_irq_rx_handler` empties the 8-entry hardware FIFO into a 128-byte buffer per
+   instance, then raises `IRQ_EVENT_RX` on the bus's `irq_t`. A long message raises the
+   event several times.
+3. Subscribers run **in interrupt context**. They can collect the data there with
+   `stream.read_to_end`, or just note the event and let the main loop collect it. Data
+   nobody reads stays in the buffer until it fills; after that new bytes are dropped and
+   counted.
+4. `stream.read_to_end` can also be polled from the main loop without subscribing. It
+   masks interrupts, empties the hardware FIFO into the same buffer, and returns what is
+   there. So it also returns the last few bytes of a message before their timeout
+   interrupt has fired.
+
+**One core is enough.** The SPI blocks shift bits in hardware. While the master's blocking
+write runs on a core, the slave's interrupt preempts it on the same core and empties the
+FIFO. The limit is time: the FIFO holds 8 bytes and the interrupt fires at 4, so the
+handler has 4 byte-times to run (about 280 µs at the default 115200 baud).
+
+The handler reads the data register directly. The pico-sdk's `spi_read_blocking` also
+queues a transmit byte for every byte it reads and waits for room to do so, which can
+hang a slave.
+
+### Known gaps
+
+Tracked in [TODO.md](../../../TODO.md) §9: a slave has no non-blocking way to load its
+transmit FIFO yet, and `stream.read` on a slave bus still uses the blocking SDK call.

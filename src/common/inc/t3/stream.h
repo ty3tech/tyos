@@ -93,6 +93,16 @@ typedef struct {
     ptr_t owner;
 } stream_config_t;
 
+// TODO: add stream_events to stream so we aren't allocating events at runtime
+// for every stream created? downside is that unused events will still consume memory.
+typedef struct {
+    event_t read_rx;
+    event_t write_tx;
+    event_t seek;
+    event_t end_of_stream;
+    event_t error;
+} stream_events_t;
+
 #define STREAM_CONFIG_DEFAULTS \
     .timeout = 0, \
     .caps = STREAM_CAPS_NONE, \
@@ -142,6 +152,8 @@ typedef struct __stream {
     void *owner; // TODO: owner of the stream? to prevent any other components from disposing it?
     
     // TODO: should these be read/write, or send/receive?
+    code_t(*begin_op)(struct __stream *stream, stream_channel_t channel);
+    code_t(*end_op)(struct __stream *stream, stream_channel_t channel);
     code_t(*read_byte)(struct __stream *stream, void *b); 
     code_t(*write_byte)(struct __stream *stream, void *b);
     len_t(*read)(struct __stream *stream, void *pdata, len_t size);
@@ -160,6 +172,12 @@ typedef struct __stream {
     code_t(*flush)(struct __stream *stream);
     code_t(*dispose)(struct __stream *stream);
     impl_t impl;
+    // TODO: add atomic support for stream operations to prevent race conditions when multiple threads are reading/writing to the same stream?
+#if OS_CAPS(CORE_ATOMIC)
+#if CFG_CORE_STREAM_ATOMIC_OPS
+    lock_t lock;
+#endif
+#endif
 } stream_t;
 
 #if OS_CAPS(CORE_LOG)

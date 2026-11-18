@@ -105,6 +105,8 @@ code_t board_init(board_t *self, bool init_gpio) {
             pin_config.caps = hal_io_get_pin_caps(&pin_nums);
 
             io_pin_init(&gpio_pins[i], &pin_nums, &pin_config);
+            // TODO: config for how to default GPIO pins? i.e. in/out, high/low, etc.
+            io_pin_config_out(&gpio_pins[i], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
 
             if (init_gpio) {
                 hal_io_pin_init(&self->gpio.pins[i]);

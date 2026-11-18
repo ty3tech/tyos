@@ -118,10 +118,17 @@ inst_num_t hal_irq_get_type_inst(irq_type_t irq_type, inst_num_t sub_inst_num) {
     return rp2_irq_type_to_num(irq_type, sub_inst_num);
 }
 
+static code_t __validate_irq_inst_num(inst_num_t inst_num) {
+    if (inst_num > RP2_IRQ_MAX) {
+        return error(CODE_INVALID_PARAM, "irq number %i is out of range", inst_num);
+    }
+    return CODE_SUCCESS;
+}
+    
 static code_t __validate_irq(irq_t *irq) {
-    if (irq->inst_num > RP2_IRQ_MAX) {
-        return error(CODE_INVALID_PARAM, "irq number %i is out of range", irq->inst_num);
-    } else if (irq->type == IRQ_TYPE_USER && irq->inst_num < RP2_USER_IRQ_MIN) {
+    try_fail(__validate_irq_inst_num(irq->inst_num));
+    
+    if (irq->type == IRQ_TYPE_USER && irq->inst_num < RP2_USER_IRQ_MIN) {
         return error(CODE_INVALID_PARAM, "user irq number %i is out of range", irq->inst_num);
     }
 
@@ -254,6 +261,7 @@ code_t hal_irq_enable(irq_t *self) {
             warn("no handler specified for irq%i.%i", self->inst_num, self->sub_inst_num);
         }
         set_flags(self->flags, IRQ_FLAG_ENABLED, true);
+        hal_irq_set_priority(self->inst_num, __translate_priority(self->priority));
         irq_set_enabled(self->inst_num, true);
         result = CODE_SUCCESS;
     }
@@ -290,24 +298,29 @@ code_t hal_irq_disable(irq_t *self) {
         } else if (has_flags(self->flags, RP2_IRQ_FLAGS_HANDLER_SET)) {
             // TODO: should we assume we're clearing here? or should we just leave whatever is set alone?
             irq_handler_t handler = irq_get_exclusive_handler(self->inst_num);
-            irq_remove_handler(self->inst_num, handler);
+
+            if (handler != NULL) {
+                irq_remove_handler(self->inst_num, handler);
+            } else {
+                warn("no exclusive handler set for irq%i", self->inst_num);
+            }
         }
         set_flags(self->flags, IRQ_FLAG_ENABLED | RP2_IRQ_FLAGS_HANDLER_SET, false); 
         irq_set_enabled(self->inst_num, false);
+        hal_irq_set_priority(self->inst_num, PICO_LOWEST_IRQ_PRIORITY);
         result = CODE_SUCCESS;
     }
 
     return result;
 }
 
-code_t hal_irq_set_priority(irq_t *irq, priority_t new_priority) {
-    irq->priority = new_priority;
-    code_t result = __validate_irq(irq);
+code_t hal_irq_set_priority(inst_num_t inst_num, priority_t new_priority) {
+    code_t result = __validate_irq_inst_num(inst_num);
     if (result != CODE_UNHANDLED) {
         return result;
     }
 
-    irq_set_priority(irq->inst_num, __translate_priority(irq->priority));
+    irq_set_priority(inst_num, __translate_priority(new_priority));
 
     return CODE_SUCCESS;
 }

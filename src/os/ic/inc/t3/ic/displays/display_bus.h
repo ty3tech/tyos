@@ -13,7 +13,7 @@
 #if OS_CAPS(IC_DISPLAYS)
 
 
-#define CFG_IC_DISPLAYS_LOG_DBUS_DATA 0
+#define CFG_IC_DISPLAYS_LOG_DBUS_DATA 1
 
 
 typedef enum {
@@ -144,7 +144,6 @@ typedef enum {
 } dbus_pin_type_t;
 
 
-
 typedef enum {
     DBUS_SEQ_NONE,
     DBUS_SEQ_INIT,
@@ -157,8 +156,6 @@ typedef enum {
     DBUS_SEQ_SET_ADDR_WIN,
     DBUS_SEQ_CUSTOM
 } dbus_seq_type_t;
-
-
 
 typedef struct {
     io_pin_t *pin;
@@ -184,6 +181,8 @@ typedef struct {
     log_config_t *log_config;
     component_log_t *log;
 } display_bus_config_t;
+
+
 
 #define DISPLAY_BUS_CONFIG_DEFAULTS \
     .pins = NULL, \

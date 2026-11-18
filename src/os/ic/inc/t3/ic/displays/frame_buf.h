@@ -54,7 +54,7 @@ typedef struct {
     void *dest;
 } framebuf_dma_config_t;
 #define FRAMEBUF_DMA_CONFIG_DEFAULTS \
-    .use_dma = true, \
+    .use_dma = false, \
     .auto_update_dma = false, \
     .auto_update_func = NULL, \
     .dma = NULL, \
@@ -125,6 +125,8 @@ void frame_buf_set_rotation(frame_buf_t *self, drawing_surface_rotation_t rotati
 code_t frame_buf_write_to_display(frame_buf_t *self, struct __display *display);
 code_t frame_buf_write_to_surface(frame_buf_t *self, drawing_surface_t *surface);
 code_t frame_buf_write_to_dbus(frame_buf_t *self, display_bus_t *dbus);
+// convenience function that will write to the associated display if it exists, otherwise returns an error
+code_t frame_buf_write(frame_buf_t *self);
 code_t frame_buf_set_active_buffers(frame_buf_t *self, void *write_buffer, void *read_buffer);
 bool frame_buf_is_locked(frame_buf_t *self);
 uint8_t frame_buf_buffer_count(frame_buf_t *self);

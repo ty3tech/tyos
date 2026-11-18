@@ -76,6 +76,8 @@ code_t irq_enable(irq_t *self) {
             irq_set_event_types(self, IRQ_EVENT_TYPE_TRIGGERED | IRQ_EVENT_TYPE_EDGE_CHANGE);
         } else if (self->type == IRQ_TYPE_DMA) {
             irq_set_event_types(self, IRQ_EVENT_TYPE_TRIGGERED | IRQ_EVENT_TYPE_DMA_FINISHED);
+        } else if (self->type == IRQ_TYPE_SPI) {
+            irq_set_event_types(self, IRQ_EVENT_TYPE_TRIGGERED | IRQ_EVENT_TYPE_RX | IRQ_EVENT_TYPE_TX | IRQ_EVENT_TYPE_ERROR);
         } else {
             warn("irq[%i] event types not set, unable to set defaults", self->inst_num);
         }
@@ -188,7 +190,7 @@ code_t irq_enable_all() {
 // }
 
 code_t irq_priority(irq_t *irq, priority_t new_priority) {
-    return hal_irq_set_priority(irq, new_priority);
+    return hal_irq_set_priority(irq->inst_num, new_priority);
 }
 
 code_t irq_emit_event_args(event_t *event, event_args_t *eargs, event_handler_t dispose_callback) {

@@ -37,8 +37,8 @@ bool __atomic_ops_initialized() {
 void __init_atomic_ops() {
     if (__atomic_initialize_status != INITIALIZATION_STATUS_UNINITIALIZED) return;
     __atomic_initialize_status = INITIALIZATION_STATUS_INITIALIZING;
-    
-#if ATOMIC_OPS_POOL_ENABLED
+
+#if CFG_CORE_ATOMIC_OPS_POOLING_ENABLED
     {
         pool_config_t pool_args = POOL_CONFIG();
         debug_name_set(&pool_args, "transient_ops_pool");
@@ -57,7 +57,7 @@ void __init_atomic_ops() {
     }
 #endif
 
-#if LOCKS_POOL_ENABLED
+#if CFG_CORE_ATOMIC_LOCKS_POOLING_ENABLED
     {
         pool_config_t pool_args = POOL_CONFIG();
         debug_name_set(&pool_args, "locks_pool");
@@ -265,6 +265,7 @@ void atomic_op_dispose(atomic_op_t *self) {
 
 static code_t __lock_verify_owner(lock_t *self, ptr_t requesting_owner) {
     if (self->owner == NULL && requesting_owner != NULL) {
+        // TODO: should we fail here? or claim the lock for the requesting owner? claiming the lock for the requesting owner would make it easier to use nullable locks, but it could also lead to accidental claims if the caller is not careful. for now, we'll just fail and require the caller to explicitly claim the lock before using it.
         return error(CODE_INVALID_STATE, "lock owner is not set");
     }
     if (self->owner != requesting_owner) {
@@ -296,7 +297,7 @@ static code_t __lock_claim(lock_t *self, ptr_t owner) {
 lock_t *lock_create(ptr_t owner) {
     lock_t *lock = NULL;
     bool allocd = false;
-#if LOCKS_POOL_ENABLED
+#if CFG_CORE_ATOMIC_LOCKS_POOLING_ENABLED
     lock = pool_take(&__locks_pool);
     if (lock == NULL) {
         // TODO: fallback to dynamic allocation if pool is exhausted?
@@ -314,18 +315,24 @@ lock_t *lock_create(ptr_t owner) {
         allocd = true;
     }
 
-    lock_reset(lock, NULL);
-    
-    if_try(__lock_claim(lock, owner)) {
-        return lock;
-    } else {
-        // if we fail to initialize the lock, we need to return it to the pool or free it
+    if_not_try(lock_initialize(lock, owner)) {
         if (allocd) {
             FREE(lock);
         } else {
             pool_return(&__locks_pool, lock);
         }
+        return NULL;
     }
+
+    return lock;
+}
+
+code_t lock_initialize(lock_t *self, ptr_t owner) {
+    validatec(self != NULL, CODE_NULL_REF);
+    
+    lock_reset(self, NULL);
+    
+    return __lock_claim(self, owner);
 }
 
 code_t lock_copy(lock_t *dest, lock_t *src, ptr_t owner, bool deep_copy) {
@@ -415,7 +422,7 @@ code_t lock_configure(lock_t *self, ptr_t owner, lock_config_t *config, atomic_o
     return CODE_SUCCESS;
 }
 
-code_t lock_acquire(lock_t *self, ptr_t owner) {
+code_t lock_acquire(lock_t *self, ptr_t requester) {
     if (self == NULL) {
         // don't throw an error to make it easier to use nullable locks
         return CODE_UNHANDLED;
@@ -425,7 +432,7 @@ code_t lock_acquire(lock_t *self, ptr_t owner) {
         return CODE_SUCCESS;
     }
     
-    try_fail(__lock_verify_owner(self, owner));
+    try_fail(__lock_verify_owner(self, requester));
 
     // TODO: other types of locks
     

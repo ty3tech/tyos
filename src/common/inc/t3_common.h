@@ -274,16 +274,22 @@ extern code_t fatal(code_t code, char *msg, ...);
 extern len_t len(void *parray, size_t item_size);
 
 // TODO: should these be turned off in release?
+// validation macros check one or more conditions each and return an error code if the condition fails
+// these macros require that the calling function returns a code_t value.
 #define fail(_cond) if (_cond) return error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond)
 #define validateq(_cond) if (!(_cond)) return CODE_VALIDATION_FAILURE
 #define validate(_cond) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond)
+#define __validate_not_null(_cond) if ((_cond) == NULL) return error(CODE_NULL_REF, "null reference assert failed: "#_cond);
+#define validate_not_null(...) do { CALL_MACRO_FOR_EACH(__validate_not_null, ##__VA_ARGS__) } while(0)
+#define __validate_null(_cond) if ((_cond) != NULL) return error(CODE_NULL_REF, "not-null reference assert failed: "#_cond);
+#define validate_null(...) do { CALL_MACRO_FOR_EACH(__validate_null, ##__VA_ARGS__) } while(0)
 #define validates(_cond, _msg) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, _msg)
 #define validatesf(_cond, _msg, ...) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, _msg, __VA_ARGS__)
 #define validatec(_cond, _code) if (!(_cond)) return error(_code, "assert failed: "#_cond)
 #define validatecs(_cond, _code, _msg) if (!(_cond)) return error(_code, _msg)
 #define validatecsf(_cond, _code, _msg, ...) if (!(_cond)) return error(_code, _msg, __VA_ARGS__)
 #define validate_alloc(_ptr) if (_ptr == NULL) return error(CODE_ALLOC_FAIL, "failed to allocate memory for "#_ptr)
-#define validate_allocn(_ptr) if (_ptr == NULL) error(CODE_ALLOC_FAIL, "failed to allocate memory for "#_ptr); return NULL
+#define validate_allocn(_ptr) if (_ptr == NULL) { error(CODE_ALLOC_FAIL, "failed to allocate memory for "#_ptr); return NULL; }
 #define __validate(_cond) if (_cond) { _os_code = CODE_SUCCESS; } else { _os_code = CODE_VALIDATION_FAILURE; }
 #define if_validate(_cond) __validate(_cond) if (_os_code >= CODE_SUCCESS)
 #define if_not_validate(_cond) __validate(_cond) if (_os_code < CODE_SUCCESS)
@@ -293,7 +299,20 @@ extern len_t len(void *parray, size_t item_size);
 #define if_validate_seq(...) do { CALL_MACRO_FOR_EACH(__if_validate_seq_member, ##__VA_ARGS__) break; } while(0); if (_os_code >= CODE_SUCCESS)
 #define __validate_seq_member(_cond) validate(_cond);
 #define validate_seq(...) do { CALL_MACRO_FOR_EACH(__validate_seq_member, ##__VA_ARGS__) } while(0)
+#define __validate_one_member(_cond) if_validate(_cond) { break; }
+#define validate_one(...) do { CALL_MACRO_FOR_EACH(__validate_one_member, ##__VA_ARGS__); return error(_os_code, "validate_one failed for all members."); } while(0)
+#define __if_validate_one_member(_cond) if_not_validate(_cond) { break; }
+#define if_validate_one(...) validate_one(__VA_ARGS__) if (_os_code >= CODE_SUCCESS)
+#define __if_not_validate_one_member(_cond) if_not_validate(_cond) { break; }
+#define if_not_validate_one(...) do { CALL_MACRO_FOR_EACH(__if_not_validate_one_member, ##__VA_ARGS__) break; } while(0); if (_os_code < CODE_SUCCESS)
+#define __validate_one_not_null_member(_cond) if ((_cond) != NULL) { break; }
+#define validate_one_not_null(...) do { CALL_MACRO_FOR_EACH(__validate_one_not_null_member, ##__VA_ARGS__); return error(_os_code, "validate_one_not_null failed for all members."); } while(0)
+#define __validate_one_null_member(_cond) if ((_cond) == NULL) { break; }
+#define validate_one_null(...) do { CALL_MACRO_FOR_EACH(__validate_one_null_member, ##__VA_ARGS__); return error(_os_code, "validate_one_null failed for all members."); } while(0)
 
+
+// check macros work like validation macros, but return true/false instead of setting _os_code 
+// and/or returning error codes so they can be used in conditional statements.
 #define check(_cond) ((_cond) ? true : error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond) == CODE_SUCCESS)
 #define checks(_cond, _msg) ((_cond) ? true : error(CODE_VALIDATION_FAILURE, _msg) == CODE_SUCCESS)
 #define checksf(_cond, _msg, ...) ((_cond) ? true : error(CODE_VALIDATION_FAILURE, _msg, __VA_ARGS__) == CODE_SUCCESS)

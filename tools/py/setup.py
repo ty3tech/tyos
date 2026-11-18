@@ -24,6 +24,8 @@ setup(
     entry_points={
         "console_scripts": [
             "tyos_mod_create = tyos.mod:tyos_mod_create",
+            "tyos_mod_create_test = tyos.mod:tyos_mod_create_test",
+            "tyos_mod_create_sys = tyos.mod:tyos_mod_create_sys",
             "tyos_gen_id = tyos.gen_id:tyos_gen_id",
             "tyos_gen_fonts = tyos.gui.gen_fonts:tyos_gen_fonts",
             "tyos_gen_caps = tyos.caps:tyos_gen_caps",

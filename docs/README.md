@@ -27,6 +27,14 @@ more detailed documentation.
 | Third-party libraries: layout, patches, adding a library | Planned. See TODO §5 |
 | Getting started, per port | Planned. See README "Building today" |
 
+## Component docs
+
+| Component | Doc |
+| --- | --- |
+| io layer | [src/os/io/README.md](../src/os/io/README.md). Stub: the SPI objects, and the chip select and transfer rules |
+| rp2 port | [src/ports/rp2/README.md](../src/ports/rp2/README.md). Stub: SPI pins, slave mode and the receive path so far |
+| `spi_loopback` test module | [src/modules/tests/spi_loopback/README.md](../src/modules/tests/spi_loopback/README.md): wiring, expected output, how it works |
+
 ## Conventions
 
 - **Markdown with relative links**, so docs read correctly on GitHub and in the editor.

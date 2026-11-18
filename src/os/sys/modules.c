@@ -306,7 +306,7 @@ code_t module_update(module_t *self) {
             // really this should be handled elsewhere, either by the scheduler or kernel
             // but for now we will do it here to be sure until all other paths are
             // fleshed out
-            cpu_core_active_proc_set(self->proc->cpu_core, self->proc);
+            // cpu_core_active_proc_set(self->proc->cpu_core, self->proc);
 #endif
             self->state = MOD_STATE_RUNNING;
             code_t result = self->update();

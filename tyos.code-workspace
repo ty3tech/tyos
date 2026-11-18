@@ -42,13 +42,15 @@
 
 		"task.allowAutomaticTasks": "on",
 		
-		"cmake.cmakeAPI": "File API",
-		"cmake.cmakePath": "/home/tye/.local/cmake-4.1.0/bin/cmake",
-		"cmake.cpackPath": "/home/tye/.local/cmake-4.1.0/bin/cpack",
-		"cmake.ctestPath": "/home/tye/.local/cmake-4.1.0/bin/ctest",
+		"cmake.cmakePath": "/usr/bin/cmake",
+		// "cmake.cmakePath": "/home/tye/.local/cmake-4.1.0/bin/cmake",
+		// "cmake.cpackPath": "/home/tye/.local/cmake-4.1.0/bin/cpack",
+		// "cmake.ctestPath": "/home/tye/.local/cmake-4.1.0/bin/ctest",
 		"cmake.useCMakePresets": "always",
 		"cmake.allowCommentsInPresetsFile": true,
 		"cmake.buildBeforeRun": true,
+		"cmake.languageSupport.enableFileAPI": true,
+		"cmake.default.buildDirectory": "${workspaceFolder}/build",
 		// "cmake.configureArgs": [
 		//     "--graphviz=./viz/tyos_deps.dot",
 		// ],
@@ -81,13 +83,12 @@
 			"**/__bak": true
 		},
 		"files.exclude": {
-			"**/.git": true,
 			"**/.svn": true,
 			"**/.hg": true,
 			"**/.DS_Store": true,
 			"**/Thumbs.db": true,
 			"**/.logs": true,
-			"**/build": true,
+			"**/build": false,
 			"**/.vscode": false,
 			"**/.vscode_idf": true,
 			"**/.vs": true,
@@ -99,7 +100,7 @@
 			".dist": true,
 			".venv": false,
 			"**/*.egg-info": false,
-			"build": true,
+			"build": false,
 			"test": true,
 			"tools/tyos_tools.egg-info": true,
 			"data/__bak": true,
@@ -109,7 +110,7 @@
 			"docs": false,
 			"tools/py/build": true,
 			"src/ports/rp2/sdk": false,
-			"src/ports/rp2/picotool": true
+			"src/ports/rp2/picotool": false
 		},
 		"search.exclude": {
 			"**/node_modules": true,
@@ -121,7 +122,7 @@
 			"**/.logs": true,
 			"**/.DS_Store": true,
 			"**/Thumbs.db": true,
-			"**/build": true,
+			"**/build": false,
 			"**/.vscode": true,
 			"**/.vscode_idf": true,
 			"**/.vs": true,
@@ -425,7 +426,9 @@
 		},
 		"python.analysis.include": [
 			"tools/py"
-		]
+		],
+		"explorerExcludeManager.backup": {},
+		"explorerExcludeManager.showPicker": false
 	},
 	"extensions": {
 		"recommendations": [
@@ -433,7 +436,6 @@
 			"ms-vscode.cpptools-extension-pack",
 			"marus25.cortex-debug",
 			"mcu-debug.debug-tracker-vscode",
-			"github.copilot",
 			"eamodio.gitlens",
 			"donjayamanne.python-extension-pack",
 			"tushortz.python-extended-snippets",

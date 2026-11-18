@@ -144,6 +144,8 @@ static void __next_frame(event_args_t *eargs);
     else fatal(CODE_UNIMPLEMENTED, "display driver type %d config not implemented", _type);
 
 code_t display_test_init() {
+    return CODE_SUCCESS;
+
     if (DISPLAY_TEST_COUNT < 1) {
         fatal(CODE_UNINITIALIZED, "At least one display test must be enabled");
     }
@@ -277,7 +279,8 @@ static void __on_test_completed(event_args_t *eargs) {
 
 code_t display_test_start() {
     // TODO: called on first frame when the module should start functioning
-
+    return simple_st7789_test();
+    
 #if OS_CAPS(CORE_PERF)
     if (__use_perf_counters) {
         perf_counters_set_enabled(true);
@@ -381,6 +384,11 @@ code_t display_test_get_streams(stream_t **send, stream_t **recv) {
 // }
 
 code_t display_test_update() {
+    sleep_ms(1000); // to allow vregs to stabilize?
+
+    return simple_st7789_test();
+
+    return CODE_SUCCESS;
     elapsed_frame += sys.clk.elapsed;
     elapsed_total += sys.clk.elapsed;
     frame_count++;

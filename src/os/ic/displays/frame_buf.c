@@ -243,6 +243,12 @@ static code_t __frame_buf_write_to_display_area(frame_buf_t *self, display_t *di
 
 code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
     validatec(self != NULL, CODE_NULL_REF);
+
+    if (display == NULL) {
+        // if no display is provided, we will try to write to the display associated with the frame buffer's surface
+        display = self->display;
+    }
+    
     validatec(display != NULL, CODE_NULL_REF);
 
     rect2_t rect = drawing_surface_get_rect(&self->surface, true);
@@ -251,6 +257,12 @@ code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
 
 code_t frame_buf_write_to_surface(frame_buf_t *self, drawing_surface_t *surface) {
     validatec(self != NULL, CODE_NULL_REF);
+
+    if (surface == NULL) {
+        // if no surface is provided, we will try to write to the surface associated with the frame buffer
+        surface = &self->surface;
+    }
+    
     validatec(surface != NULL, CODE_NULL_REF);
     validatecs(surface->draw != NULL || surface->draw_px != NULL || surface->draw_px_alpha != NULL, CODE_NULL_REF, "drawing surface must implement at least draw, draw_px, or draw_px_alpha");
     
@@ -266,6 +278,15 @@ code_t frame_buf_write_to_surface(frame_buf_t *self, drawing_surface_t *surface)
         return surface->draw(surface, &fb_area, self->writer.data->buf);
     }
 }
+
+code_t frame_buf_write(frame_buf_t *self) {
+    if (self->display != NULL) {
+        return frame_buf_write_to_display(self, self->display);
+    } else {
+        return error(CODE_INVALID_STATE, "frame_buf_write: no display or surface to write to");
+    }
+}
+
 
 static code_t __frame_buf_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color, uint8_t alpha) {
     if (alpha == 0) {

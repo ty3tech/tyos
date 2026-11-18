@@ -509,19 +509,19 @@ static ibuf_t ibuf_EMPTY = { .buf = NULL, .size = 0 };
 
 // __attribute__((malloc, malloc(ibuf_dispose, 1)))
 ibuf_t *ibuf_alloc(len_t len, datatype_t datatype) {
-    if (len == 0) {
-        // TODO: return null? allow for an empty buffer?
-        return NULL;
+    ibuf_t *self = MALLOC(sizeof(ibuf_t));
+    validate_allocn(self);
+    if_not_try(ibuf_init(self, MALLOC0(sizeof(byte_t) * len), len, datatype, true)) {
+        FREE(self);
+        self = NULL;
     }
-    ibuf_t *bytes = MALLOC(sizeof(ibuf_t));
-    ibuf_init(bytes, MALLOC0(sizeof(byte_t) * len), len, datatype, true);
-    return bytes;
+    return self;
 }
 
 ibuf_t *ibuf_wrap(void *buf, len_t len, datatype_t datatype, bool allocd) {
-    ibuf_t *bytes = MALLOC(sizeof(ibuf_t));
-    ibuf_init(bytes, buf, len, datatype, allocd);
-    return bytes;
+    ibuf_t *self = MALLOC(sizeof(ibuf_t));
+    ibuf_init(self, buf, len, datatype, allocd);
+    return self;
 }
 
 ibuf_t *ibuf_from_memblock(memblock_t block, datatype_t datatype, bool allocd) {
@@ -548,14 +548,39 @@ ibuf_t *ibuf_from_typed_array(typed_array_t array, bool allocd) {
     return ibuf_wrap(array.data, datatype_get_size(array.datatype, 0, array.data), array.datatype, allocd);
 }
 
-void ibuf_init(ibuf_t *buf, void *pdata, len_t size, datatype_t datatype, bool allocd) {
-    buf->buf = pdata;
-    buf->size = size;
-    buf->allocd = allocd;
-    buf->datatype = datatype;
+code_t ibuf_init(ibuf_t *self, void *buf, len_t size, datatype_t datatype, bool allocd) {
+    validate_not_null(self);
+    
+    self->buf = buf;
+    self->size = size;
+    self->allocd = allocd;
+    self->datatype = datatype;
+
+    if (buf == NULL && size > 0) {
+        self->buf = MALLOC0(size);
+        validate_alloc(self->buf);
+        self->allocd = true;
+    }
 
     // TODO: assume we want to 0 out the buffer?
     // memset(buf, 0, len);
+    return CODE_SUCCESS;
+}
+
+code_t ibuf_write(ibuf_t *self, len_t insert_at, len_t len, void *buf) {
+    validate_not_null(self);
+    if (len == 0 || buf == NULL) {
+        return CODE_NO_CHANGE;
+    }
+
+    if (insert_at + len > self->size) {
+        return error(CODE_OUT_OF_BOUNDS, "ibuf_write: bytes %p: insert_at + len (%zu + %zu) exceeds size %zu", self, insert_at, len, self->size);
+    }
+
+    size_t data_size = datatype_get_size(self->datatype, 0, self->buf);
+
+    memcpy(self->buf + insert_at * data_size, buf, len * data_size);
+    return CODE_SUCCESS;
 }
 
 len_t ibuf_get_len(ibuf_t *buf) {
@@ -692,12 +717,12 @@ static bytes_t BYTES_EMPTY = { .buf = NULL, .size = 0 };
 
 // __attribute__((malloc, malloc(bytes_dispose, 1)))
 bytes_t *bytes_alloc(len_t len) {
-    if (len == 0) {
-        // return null?
-        return NULL;
-    }
     bytes_t *bytes = MALLOC(sizeof(bytes_t));
-    bytes_init(bytes, MALLOC0(sizeof(byte_t) * len), len, true);
+    validate_allocn(bytes);
+    if_not_try(bytes_init(bytes, MALLOC0(sizeof(byte_t) * len), len, true)) {
+        FREE(bytes);
+        bytes = NULL;
+    }
     return bytes;
 }
 
@@ -707,17 +732,15 @@ bytes_t *bytes_wrap(byte_t *buf, len_t len, bool allocd) {
     return bytes;
 }
 
-void bytes_init(bytes_t *bytes, byte_t *buf, len_t len, bool allocd) {
-    bytes->buf = buf;
-    bytes->size = len;
-    bytes->allocd = allocd;
-    bytes->ibuf = (ibuf_t *)bytes;
-    // TODO: assume we want to 0 out the buffer?
-    // memset(buf, 0, len);
-    if (buf == NULL && len > 0) {
-        bytes->buf = MALLOC0(len);
-        bytes->allocd = true;
-    }
+code_t bytes_init(bytes_t *self, byte_t *buf, len_t len, bool allocd) {
+    validate_not_null(self);
+    self->ibuf = (ibuf_t *)self;
+    return ibuf_init(self->ibuf, buf, len, DATATYPE_BYTE, allocd);
+}
+
+code_t bytes_write(bytes_t *self, len_t insert_at, len_t len, byte_t *buf) {
+    validate_not_null(self);
+    return ibuf_write(self->ibuf, insert_at, len, buf);
 }
 
 code_t bytes_resize(bytes_t *self, len_t new_len) {
@@ -860,12 +883,12 @@ static blob_t BLOB_EMPTY = { .buf = NULL, .size = 0 };
 
 // __attribute__((malloc, malloc(bytes_dispose, 1)))
 blob_t *blob_alloc(len_t len) {
-    if (len == 0) {
-        // return null?
-        return NULL;
-    }
     blob_t *blob = MALLOC(sizeof(blob_t));
-    blob_init(blob, MALLOC0(sizeof(char) * len), len, true);
+    validate_allocn(blob);
+    if_not_try(blob_init(blob, MALLOC0(sizeof(char) * len), len, true)) {
+        FREE(blob);
+        blob = NULL;
+    }
     return blob;
 }
 
@@ -875,17 +898,15 @@ blob_t *blob_wrap(char *buf, len_t len, bool allocd) {
     return blob;
 }
 
-void blob_init(blob_t *blob, char *buf, len_t len, bool allocd) {
-    blob->buf = buf;
-    blob->size = len;
-    blob->allocd = allocd;
-    blob->ibuf = (ibuf_t *)blob;
-    // TODO: assume we want to 0 out the buffer?
-    // memset(buf, 0, len);
-    if (buf == NULL && len > 0) {
-        blob->buf = MALLOC0(len);
-        blob->allocd = true;
-    }
+code_t blob_init(blob_t *self, char *buf, len_t len, bool allocd) {
+    validate_not_null(self);
+    self->ibuf = (ibuf_t *)self;
+    return ibuf_init(self->ibuf, buf, len, DATATYPE_CHAR, allocd);
+}
+
+code_t blob_write(blob_t *self, len_t insert_at, len_t len, char *buf) {
+    validate_not_null(self);
+    return ibuf_write(self->ibuf, insert_at, len, buf);
 }
 
 code_t blob_resize(blob_t *self, len_t new_len) {
@@ -1537,7 +1558,7 @@ code_t bin_write(bin_writer_t *self, void *pvalue, len_t size) {
     }
 }
 
-code_t bin_write_byte(bin_writer_t *self, void* pvalue) {
+code_t  bin_write_byte(bin_writer_t *self, void* pvalue) {
     return bin_write(self, pvalue, 1);
 }
 
@@ -2110,50 +2131,52 @@ bool ring_buffer_can_read(ring_buffer_t *self) {
     return self->reader.len > 0;
 }
 
-// code_t ring_buffer_write(ring_buffer_t *self, void *pvalue, len_t len) {
-//     code_t result = CODE_SUCCESS;
+code_t ring_buffer_write(ring_buffer_t *self, void *pvalue, len_t len) {
+    code_t result = CODE_SUCCESS;
 
-//     if (len > self->reader.data->size) {
-//         error(CODE_OVERFLOW, "ring_buffer_write: len=%i > reader.data->size=%i", len, self->reader.data->size);
-//         return CODE_OVERFLOW;
-//     }
+    bin_write( &self->writer, pvalue, len);
 
-//     if (self->writer.pos >= self->writer.data->size) {
-//         self->writer.pos = 0;
-//     }
+    if (len > self->reader.data->size) {
+        error(CODE_OVERFLOW, "ring_buffer_write: len=%i > reader.data->size=%i", len, self->reader.data->size);
+        return CODE_OVERFLOW;
+    }
 
-//     if (self->writer.pos + len > self->writer.data->size) {
-//         // data will wrap around, break it into 2 parts
-//         len_t rem = self->writer.data->size - self->writer.pos;
-//         result = ring_buffer_write(self, pvalue, rem);
-//         RETURN_ON_FAILURE;
+    if (self->writer.pos >= self->writer.data->size) {
+        self->writer.pos = 0;
+    }
 
-//         pvalue += rem;
-//         rem = len - rem;
-//         result = ring_buffer_write(self, pvalue, rem);
-//         return result;
-//     } else {
-//         result = bin_write(&self->writer, pvalue, len);
-//         RETURN_ON_FAILURE;
+    if (self->writer.pos + len > self->writer.data->size) {
+        // data will wrap around, break it into 2 parts
+        len_t rem = self->writer.data->size - self->writer.pos;
+        result = ring_buffer_write(self, pvalue, rem);
+        RETURN_ON_FAILURE;
 
-//         self->writer.pos += len;
+        pvalue += rem;
+        rem = len - rem;
+        result = ring_buffer_write(self, pvalue, rem);
+        return result;
+    } else {
+        result = bin_write(&self->writer, pvalue, len);
+        RETURN_ON_FAILURE;
 
-//         len_t rem = self->writer.data->size - self->reader.len;
+        self->writer.pos += len;
 
-//         if ((self->reader.len + len) > self->reader.data->size) {
-//             warn("rbuf_write: unread data is being overwritten: reader.len=%i >= reader.data->size=%i", self->reader.len, self->reader.data->size);
-//         }
+        len_t rem = self->writer.data->size - self->reader.len;
+
+        if ((self->reader.len + len) > self->reader.data->size) {
+            warn("rbuf_write: unread data is being overwritten: reader.len=%i >= reader.data->size=%i", self->reader.len, self->reader.data->size);
+        }
         
-//         self->reader.len = clampu32(self->reader.len + len, 0, self->reader.data->size);
-//         self->writer.len = clampu32(self->writer.len + len, 0, self->writer.data->size);
+        self->reader.len = clampu32(self->reader.len + len, 0, self->reader.data->size);
+        self->writer.len = clampu32(self->writer.len + len, 0, self->writer.data->size);
 
-//         if (self->reader.pos >= self->reader.data->size) {
-//             self->writer.pos = 0;
-//         }
+        if (self->reader.pos >= self->reader.data->size) {
+            self->writer.pos = 0;
+        }
 
-//         return CODE_SUCCESS;
-//     }
-// }
+        return CODE_SUCCESS;
+    }
+}
 
 code_t ring_buffer_write_byte(ring_buffer_t *self, void *pvalue) {
     // if (self->writer.pos >= self->writer.data->size) {

@@ -35,7 +35,7 @@ static byte_t __st7789v2_init_seq_esp[] = {
     // JLX240 display datasheet
     DBUS_CAA(0xB6, 0x0A, 0x82), // Display Function Control
 
-    DBUS_CA(ST7789_COLMOD, 0x55),
+    DBUS_CA(ST7789_COLMOD, 0x85),
     DBUS_DLY(10),
 
     // *** ST7789V Frame rate setting ***
@@ -418,7 +418,7 @@ st7789v2_t *st7789v2_spi_create(display_t *display, spi_slave_t *spi_slave, io_p
 
 code_t st7789v2_spi_init(st7789v2_t *self, display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, 
     io_pin_t *blk, display_config_t *config) {
-    validate(spi_slave != NULL);
+    validate_not_null(spi_slave);
 
     if (config == NULL) {
         config = &DISPLAY_CONFIG();
@@ -427,6 +427,9 @@ code_t st7789v2_spi_init(st7789v2_t *self, display_t *display, spi_slave_t *spi_
     spi_slave->config.baudrate = display_driver_st7789v2.max_speed_hz;
     config->bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
     config->bus_params.impl = spi_slave;
+    config->bus_params.pins[DBUS_PINS_SPI_CS] = spi_slave->cs;
+    config->bus_params.pins[DBUS_PINS_RST] = rst;
+    config->bus_params.pins[DBUS_PINS_SPI4_DC] = dc;
 
     __st7789v2_init(self, display, dc, rst, blk, config, false);
 
@@ -523,7 +526,7 @@ display_driver_t display_driver_st7789v2 = (display_driver_t){
     },
     .default_addressing_mode = DISPLAY_ADDRESSING_MODE_HORIZONTAL,
     .default_color_mode = COLOR_MODE_RGB565,
-    .init_seq = __st7789v2_init_seq_esp,
+    .init_seq = __st7789v2_init_seq,
     .reset_seq = __st7789v2_hw_reset_seq,
     .set_addr_win_seq = __st7789v2_set_addr_win_seq,
     .addr_win_bitdepth = 16,

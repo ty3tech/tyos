@@ -92,11 +92,14 @@ void async_event_dispose(async_event_t *event);
 code_t event_manager_init(event_manager_t *self, event_manager_config_t *config);
 len_t event_manager_event_count(event_manager_t *self);
 len_t event_manager_subscriber_count(event_manager_t *self, void *event_id);
-event_t *event_manager_add_event(event_manager_t *self, void *id);
+// ALLOCS
+event_t *event_manager_create_event(event_manager_t *self, void *id);
+event_t *event_manager_add_event(event_manager_t *self, void *id, event_t *event);
 event_t *event_manager_get_event(event_manager_t *self, void *event_id);
 code_t event_manager_subscribe(event_manager_t *self, void *id, event_handler_t callback, void *state);
 bool event_manager_unsubscribe(event_manager_t *self, void *id, event_handler_t callback);
 void event_manager_emit(event_manager_t *self, void *id, void *sender, void *args);
+code_t event_manager_emit_args(event_manager_t *self, void *event_id, event_args_t *eargs);
 void event_manager_set_enabled(event_manager_t *self, bool enabled);
 code_t event_manager_add_supported_event(event_manager_t *self, void *event_id);
 code_t event_manager_remove_supported_event(event_manager_t *self, void *event_id);

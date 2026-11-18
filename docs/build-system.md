@@ -101,7 +101,9 @@ configures when the cache is missing. After editing `tyos.env`, delete `build/`.
    8. **`py_cli(post_config …)`** generates `src/common/inc/t3_config_generated.h` from
       the modules, port, board, caps, resx and specs.
    9. **`py_cmd(pre_build)`** copies headers and runs the port's Python command.
-   10. `port_or_t3_invoke(build_exe)`, then `port_invoke(post_build)`.
+   10. `port_or_t3_invoke(build_exe)`, then **`py_cmd(post_build)`** and
+       `port_invoke(post_build)`. Despite the name, the Python `post_build` runs here,
+       at configure time. It resets the two constants in `src/os/core/mem.c` to 0 (§5).
 
 ## 4. Build step
 
@@ -123,7 +125,7 @@ second build.
 | `tools/cmake/__generated/resx.out.cmake` | `tyos_gen_resx` | resource includes |
 | `src/common/inc/t3_config_generated.h` | Python `post_config` (template: `data/templates/t3_config_generated.h`) | `t3_config.h` → everything |
 | `build/tyos.{src,inc,specs,caps,resx,defs}`, `build/compile_commands.json` | CMake | you, when debugging |
-| `src/os/core/mem.c` (two constants) | `parse_build_output` in `build_os.sh` | runtime memory stats |
+| `src/os/core/mem.c` (two constants) | Python `post_build` on every configure (sets both to 0), and `parse_build_output` in `build_os.sh` (sets the real sizes). A copy goes to `data/__bak/__mem.c.bak`. | runtime memory stats |
 | `src/ports/rp2/src/**/*.pio.h` | `rp2_pio_compile` | rp2 sources |
 
 All generated files except those under `build/` are written into the source tree and
@@ -138,8 +140,8 @@ Installed by `pip install -e tools/py` (see `tools/py/setup.py`):
 
 | Command | Role |
 | --- | --- |
-| `pre_config`, `post_config`, `pre_build`, `post_build` | Build stages called from CMake (`post_build` doesn't appear to be called). |
-| `parse_build_output` | Reads the linker's memory report and rewrites `mem.c`. Only `build_os.sh` uses it. |
+| `pre_config`, `post_config`, `pre_build`, `post_build` | Build stages called from CMake. All four run during configure, including `post_build` (`src/CMakeLists.txt`), which calls `update_mem_usage()` with no sizes and so zeroes the constants in `mem.c`. |
+| `parse_build_output` | Reads the linker's memory report and rewrites `mem.c` with the real sizes. Only `build_os.sh` uses it. |
 | `tyos_gen_config`, `tyos_gen_caps`, `tyos_gen_resx`, `tyos_gen_id`, `tyos_gen_fonts` | Generators that can be run on their own. |
 | `tyos_mod_create`, `tyos_mod_create_test`, `tyos_mod_create_sys` | Scaffold a module from `data/templates`. |
 | `rp2_pio_compile`, `rp2_parse_board_code`, `esp32_*`, `flash_esp32` | Port helpers. |
@@ -173,6 +175,15 @@ Each port also defines the plain-named functions `port_parse_part_num` and
 
 - **Check the result yourself.** `build.sh` doesn't stop on a failed compile. Run
   `cmake --build build --target tyos; echo $?` to see the real exit code.
+- **Check the image is fresh before flashing.** `ls -l build/src/tyos.elf` should show
+  the time of the build you just ran. If a compile fails, the old image stays in place
+  and still flashes. In November 2026 this hid a week of failed builds.
+- **See every compile error at once:** `cmake --build build --target tyos -- -k` keeps
+  going past the first failure.
+- **Running cmake outside the scripts** needs the variables that `~/.bashrc` and
+  `__init__.sh` normally provide: `T3_DIR`, `TYOS_DIR`, `TYOS_PRESET` (the hostname) and
+  `PICO_SDK_PATH`. Without them a reconfigure stops with
+  `Unknown CMake command "error"` (TODO §1a).
 - **Clean after changing the target:** `rm -rf build` after editing `tyos.env` or
   switching presets.
 - **See what was resolved:** read `build/tyos.caps`, `.defs`, `.specs`, `.inc` and

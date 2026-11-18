@@ -30,40 +30,51 @@ code_t spi_device_init(spi_device_t *device, spi_bus_t *spi);
 
 //**** SPI_BUS ****//
 // initializes the spi_bus without activating it for use
-code_t spi_bus_init(spi_bus_t *self, inst_num_t inst_num_t);
+code_t spi_bus_init(spi_bus_t *self, inst_num_t inst_num);
+bool spi_bus_is_master(spi_bus_t *self);
+bool spi_bus_is_slave(spi_bus_t *self);
 // activate the spi instance using the system default pins if they are not already set
 code_t spi_bus_activate_default(spi_bus_t *self);
-// activate the spi instance using the provided pins
-// code_t spi_bus_activate(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso);
-int spi_bus_read_write(spi_bus_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t len);
-int spi_bus_write(spi_bus_t *self, uint8_t *buf, size_t len);
+code_t spi_bus_get_default_pins(spi_bus_t *self, io_pin_t **sck, io_pin_t **mosi, io_pin_t **miso, io_pin_t **cs);
+code_t spi_bus_activate_master(spi_bus_t *self, spi_master_t *master, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso);
+code_t spi_bus_activate_slave(spi_bus_t *self, spi_slave_t *slave, io_pin_t *sck, io_pin_t *mosi,
+    io_pin_t *miso, io_pin_t *cs, io_pin_active_mode_t cs_active_mode, serial_config_t *config);
+int spi_bus_read_write(spi_bus_t *self, void *read_buf, void *write_buf, len_t len);
+int spi_bus_write(spi_bus_t *self, void *buf, len_t len);
+int spi_bus_write_byte(spi_bus_t *self, uint8_t byte);
+int spi_bus_read(spi_bus_t *self, void *buf, len_t len);
 code_t spi_bus_configure(spi_bus_t *self, serial_config_t *config);
 void spi_bus_dispose(spi_bus_t *self);
-code_t spi_bus_set_target(spi_bus_t *self, spi_device_t *target);
-code_t spi_bus_clear_target(spi_bus_t *self);
 
 
 /********* SPI_MASTER *********/
-code_t spi_bus_set_master(spi_bus_t *self, spi_device_t *master_device, char *name);
-code_t spi_bus_remove_master(spi_bus_t *self);
-// activates the SPI bus in master mode
-code_t spi_bus_activate_master_mode(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso);
+code_t spi_master_init(spi_master_t *self, spi_bus_t *bus, spi_device_t *device, char *name);
+code_t spi_master_add_slave(spi_master_t *self, spi_slave_t *slave);
+code_t spi_master_remove_slave(spi_master_t *self, spi_slave_t *slave);
+code_t spi_master_get_slave(spi_master_t *self, inst_num_t slave_inst, spi_slave_t **slave);
+// makes target the device the master talks to and configures the bus for it.
+// does not assert the target's CS: a transfer or spi_slave_select does that.
+code_t spi_master_set_target(spi_master_t *self, spi_slave_t *target, bool force);
+code_t spi_master_clear_target(spi_master_t *self);
 
 /********* SPI_SLAVE *********/
-spi_slave_t *spi_slave_create(spi_bus_t *bus, io_pin_t *cs, spi_device_t *device, 
-    char *name, serial_config_t *config);
+// chip select (CS) rules, see src/os/io/README.md:
+//  - a single read or write asserts CS before it starts and releases it when it ends.
+//  - to keep CS asserted over several of them, call spi_slave_select(slave, true, ...)
+//    first and spi_slave_select(slave, false, ...) afterwards.
+spi_slave_t *spi_slave_create(spi_bus_t *bus, spi_device_t *device, io_pin_t *cs, io_pin_active_mode_t cs_active_mode, char *name, serial_config_t *config);
 // initializes a new spi_slave device instance to be communicated with by the provided spi bus
-code_t spi_slave_init(spi_slave_t *self, spi_bus_t *spi, io_pin_t *cs, spi_device_t *device, 
-    char *name, serial_config_t *config);
-// activates the SPI bus in slave mode
-code_t spi_bus_activate_slave_mode(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, serial_config_t *slave_config, spi_slave_t *slave, char *name);
-code_t spi_bus_add_slave(spi_bus_t *self, spi_slave_t *slave);
-code_t spi_bus_get_slave(spi_bus_t *self, inst_num_t slave_inst, spi_slave_t **slave);
-code_t spi_bus_remove_slave(spi_bus_t *self, spi_slave_t *slave);
-int spi_slave_write(spi_slave_t *self, uint8_t *buf, size_t len);
-int spi_slave_read_write(spi_slave_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t len);
-code_t spi_slave_select(spi_slave_t *self, bool selected);
+code_t spi_slave_init(spi_slave_t *self, spi_bus_t *spi, spi_device_t *device, io_pin_t *cs, io_pin_active_mode_t cs_active_mode, char *name, serial_config_t *config);
+int spi_slave_write(spi_slave_t *self, void *buf, len_t len);
+int spi_slave_read_write(spi_slave_t *self, void *read_buf, void *write_buf, len_t len);
+// asserts or releases the slave's CS. selecting also makes it the master's target.
+code_t spi_slave_select(spi_slave_t *self, bool selected, bool force);
 bool spi_slave_is_selected(spi_slave_t *self);
+// the pair every transfer runs between: takes the bus and asserts CS if it isn't
+// already, then releases CS only if begin asserted it. used by spi_slave_write,
+// spi_slave_read_write and the bus stream. a port's own transfer code should use it too.
+code_t spi_slave_begin_transfer(spi_slave_t *self, bool *release_cs);
+code_t spi_slave_end_transfer(spi_slave_t *self, bool release_cs);
 void spi_slave_dispose(spi_slave_t *self);
 
 /********* SPI_SERIAL_INTERFACE *********/

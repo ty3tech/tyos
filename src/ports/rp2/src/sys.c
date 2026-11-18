@@ -153,14 +153,28 @@ WEAK code_t hal_sys_tick_register(sys_handler_t systick_handler, ticks_t interva
     alarm->frequency = interval;
     alarm->state = (void *)systick_handler;
     alarm->callback = __systick_alarm_callback;
-    return async_alarm_start_rel(alarm, interval);
+    if_try(async_alarm_start_rel(alarm, interval)) {
+        info("hal_sys_tick_register: failed to start alarm for handler %p with interval %u", systick_handler, interval);
+    } 
+
+    return _os_code;
 
     // hal_set_exception_handler(SYS_EXCEPTION_SYSTICK, systick_handler);
-    return CODE_SUCCESS;
+    // return CODE_SUCCESS;
 }
 
 WEAK code_t hal_sys_tick_unregister(sys_handler_t systick_handler) {
-    
+    iterator_t itr;
+    try_fail(container_get_iterator(&__systick_alarm_pool.base, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_ITEM_TYPE_ACTIVE, ITERATOR_DIR_FORWARD));
+    while (iterator_next(&itr)) {
+        async_alarm_t *alarm = (async_alarm_t *)itr.current;
+        if (alarm->state == (void *)systick_handler) {
+            async_alarm_cancel(alarm);
+            pool_return(&__systick_alarm_pool, alarm);
+            return CODE_SUCCESS;
+        }
+    }
+    return error(CODE_NOT_FOUND, "hal_sys_tick_unregister: failed to find alarm for handler %p", systick_handler);
 }
 #endif
 
@@ -180,11 +194,11 @@ code_t hal_sys_init() {
     }
 
 #if OS_CAPS(SYS_SYSTICK)
-    pool_config_t alarm_pool_config = {
+    pool_config_t alarm_pool_config = POOL_CONFIG(
         .item_type = { .datatype = DATATYPE_OBJECT, .size_hint = sizeof(async_alarm_t) },
         .auto_expand = true,
         .init_capacity = 4, // TODO: make this configurable
-    };
+    );
     pool_init(&__systick_alarm_pool, &alarm_pool_config);
 #endif
     

@@ -328,10 +328,11 @@ static void __scheduler_end_frame(sys_scheduler_t *self) {
 }
 
 static void __systick_handler(void) {
+    // this is where the scheduler has a chance to interrupt the current process and switch to another one, etc. 
+    // it's also where we would want to process any events that have been queued, etc.
     // this is called in interrupt context, so we need to be careful about what we do here
     // we should only do the minimum amount of work necessary to handle the systick interrupt
     // and defer any other work to the main loop
-    verbose("sys tick at %d on scheduler %d", get_ticks(), SYS_SCHEDULER_CURRENT->id);
 
     if (sys.state != OS_STATE_PAUSED && sys.state != OS_STATE_SLEEPING) {
         if (sys.state == OS_STATE_UPDATING) {
@@ -719,7 +720,7 @@ static code_t __scheduler_run_synchronously(void *args) {
     
 #if OS_CAPS(SYS_SYSTICK)
     debug("scheduler%d enabling systick update routine at %i ticks", self->id, CFG_SYS_SYSTICK_HZ);
-    hal_sys_tick_register(__systick_handler, CFG_SYS_SYSTICK_HZ);
+    try_fail(hal_sys_tick_register(__systick_handler, CFG_SYS_SYSTICK_HZ));
 
     verbose("scheduler%d systick enabled at %i ticks", self->id, CFG_SYS_SYSTICK_HZ);
 #endif

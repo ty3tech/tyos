@@ -121,7 +121,7 @@ typedef enum {
 #define DISPLAY_I2C_ADDR(n) (n ? DISPLAY0_I2C_ADDR : DISPLAY1_I2C_ADDR)
 
 #define CFG_MOD_USE_FRAME_BUF 1
-#define CFG_MOD_USE_DMA 1
+#define CFG_MOD_USE_DMA 0
 // if multiple cores are available, enable this to run each display on it's own core,
 // using round-robin assignment if there are more displays than cores
 // requires multicore support in the HAL
@@ -201,7 +201,6 @@ typedef struct {
 
 
 extern display_test_module_t display_test_mod;
-extern canvas_t canvas;
 
 extern float fps;
 extern float dps;
@@ -229,6 +228,8 @@ code_t px_flood_test_init(display_tester_t *tester);
 code_t shapes_test_init(display_tester_t *tester);
 code_t gui_test_init(display_tester_t *tester);
 code_t font_test_init(display_tester_t *tester);
+
+code_t simple_st7789_test();
 
 // void shape_test_init();
 // void shape_test_update();
