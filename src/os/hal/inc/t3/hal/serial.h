@@ -73,6 +73,7 @@ typedef struct {
     .read_chunk_size = SERIAL_DEF_CHUNK_SIZE
 #define SERIAL_CONFIG(...) CONFIG(serial_config_t, SERIAL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
+// TODO: add blocking flag to read/write functions or to the serial interface itself
 typedef struct __serial_interface {
     impl_t impl;
     code_t (*select)(struct __serial_interface *self, bool state);

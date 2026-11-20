@@ -31,7 +31,7 @@ more detailed documentation.
 
 | Component | Doc |
 | --- | --- |
-| io layer | [src/os/io/README.md](../src/os/io/README.md). Stub: the SPI objects, and the chip select and transfer rules |
+| io layer | [src/os/io/README.md](../src/os/io/README.md). Stub: the SPI objects, chip select and transfer rules, what a port has to provide, and how to choose whether a read or write waits |
 | rp2 port | [src/ports/rp2/README.md](../src/ports/rp2/README.md). Stub: SPI pins, slave mode and the receive path so far |
 | `spi_loopback` test module | [src/modules/tests/spi_loopback/README.md](../src/modules/tests/spi_loopback/README.md): wiring, expected output, how it works |
 

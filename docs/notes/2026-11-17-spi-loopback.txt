@@ -537,3 +537,186 @@ form (several transfers under one CS), a bus with more than one target, and slav
 master.
 
 Next: slave to master, then back to displays (9.5, 12.3).
+
+
+13. 2026-11-20: moving generic SPI logic out of the rp2 port (proposal)
+=======================================================================
+
+13.1 What Tye changed on 2026-11-19 and 20 (read from the tree, not built by Claude)
+
+- spi_loopback alternates between the stream and the direct calls (spi_bus_write,
+  spi_bus_read) for both sending and receiving.
+- New flags: spi_master_flag_t (AUTO_SET_TARGET, AUTO_CLEAR_TARGET) and spi_slave_flag_t
+  (AUTO_SELECT, AUTO_DESELECT). begin/end transfer no longer track "did I assert CS";
+  the slave's flags decide. This replaces the "release only if begin asserted it" rule
+  from section 12.
+- A "bool blocking" argument on hal_spi_write/read/read_write, spi_bus_write/read/
+  read_write/write_byte and spi_slave_write/read_write.
+- Port: hal_spi_write/read now branch on blocking; new __spi_write_to_end.
+- build/src/tyos.elf is from 2026-11-19 18:56. The sources changed after that
+  (2026-11-20 12:07), so the tree as it stands has not been built or run.
+
+13.2 Tye's goals (in Tye's words, condensed)
+
+The alternating test showed a hang: a blocking read of a fixed length when the amount
+of data is unknown. Tye wants three things:
+1. Slave transfers (begin/end) belong in the framework and should wrap the HAL call for
+   any hardware. The HAL only moves the data.
+2. The stream functions are mostly wrappers that unpack the stream and call the HAL.
+   Set them up generically, and let a port override them or hook in.
+3. A blocking option. Blocking: wait until the whole request is done (usual for
+   writes). Non-blocking: a write sends what the hardware accepts and returns the
+   count; a read returns what is available and its count. Open question from Tye:
+   function argument, or config on the bus or device?
+
+13.3 What Claude found in the current tree that bears on this
+
+- begin/end transfer is called from six places in the port, and two nest:
+  __spi_stream_write begins, then calls spi_bus_write(..., false) -> hal_spi_write ->
+  __spi_write_to_end, which begins and ends again. With AUTO_DESELECT that releases CS
+  after the first chunk.
+- hal_spi_write and hal_spi_read: the blocking slave branches are empty (no return
+  value). hal_spi_read blocking on a master does no begin/end; hal_spi_write does.
+- The non-blocking write sends one byte at a time with spi_write_blocking, which waits
+  for each byte to leave the shift register. On a master that is the same as blocking,
+  only slower. On a slave it waits until the master clocks.
+- spi_slave_select(true) with AUTO_SET_TARGET sets the target, then falls off the end
+  of the function: CS is not asserted and nothing is returned.
+- The flag enums have no explicit values (1 and 2 work as bits by accident).
+- stream_config_t already has read_behavior, write_behavior (stream_behavior_t:
+  BLOCK_WAIT, BLOCK_TIMEOUT, AVAILABLE, ALL_OR_NOTHING) and timeout. The rp2 I2C stream
+  already honours them. stream_init defaults both to BLOCK_WAIT.
+- No other port implements SPI (esp32 only has prototypes), so nothing else constrains
+  the HAL contract yet. ESP-IDF's SPI driver is transaction based, which argues for a
+  HAL contract at "transfer" level and not at FIFO level.
+
+13.4 Proposal given to Tye
+
+One rule for the HAL: a HAL call never waits for the other end of the wire.
+- Master: it owns the clock, so a transfer of len bytes always finishes in a known
+  time. The HAL does the whole transfer and returns. There is no "available" on a
+  master: a read always returns exactly len bytes.
+- Slave: the HAL takes what has arrived, or queues what fits, and returns the count.
+Waiting (forever, or with a timeout) is then a loop in the generic layer, written once.
+So "unknown length" is only a slave-side problem, and the blocking argument can leave
+the HAL.
+
+Where the option lives: in the stream config that already exists (read_behavior,
+write_behavior, timeout on bus->stream.cfg), read by one generic transfer function that
+both the stream and the direct calls use. A bool can't say "wait with a timeout" or
+"all or nothing", it would run through every signature, and it means nothing for a
+master. If a per-call choice is wanted, make the argument a stream_behavior_t in the
+generic layer only.
+
+Order of work, each step keeping spi_loopback passing:
+1. One generic transfer function in src/os/io/spi.c (find device, begin, HAL, end).
+   Remove begin/end from the port.
+2. The rx buffer moves to the bus (ring buffer). The port's interrupt handler only
+   pushes bytes into it.
+3. Generic stream functions, assigned in spi_bus_init; hal_spi_init may replace them.
+4. Behaviours and timeout in the generic layer, plus a non-blocking "load the slave's
+   transmit FIFO" call (also closes the slave-to-master TODO).
+
+Not decided yet. Tye's message was cut off before the end of the question.
+
+
+14. 2026-11-20: the refactor, as built
+======================================
+
+14.1 Decisions from Tye
+
+- Behaviour lives in the stream config, and the per-call "blocking" arguments go.
+  Tye asked whether that config would also cover the direct (non-stream) calls. It
+  does: the stream is a member of the bus, and both kinds of call run the same code.
+- Work from the tree as Tye left it. (The last commit has none of this week's SPI
+  work, so going back to it was never an option.)
+
+14.2 What was built
+
+HAL contract (src/os/hal/inc/t3/hal/spi.h). hal_spi_write, hal_spi_read and
+hal_spi_read_write are gone. In their place, four calls that never wait for the other
+end of the wire:
+    hal_spi_transfer        master: clock len bytes out and/or in
+    hal_spi_slave_rx_count  slave: bytes received and not collected
+    hal_spi_slave_take_rx   slave: copy out up to max_len of them
+    hal_spi_slave_load_tx   slave: queue up to len bytes for the master to clock out
+Also: SPI_DEF_TIMEOUT_MS moved here from the port, and the two flag enums got explicit
+bit values.
+
+Generic layer (src/os/io/spi.c).
+- __spi_transfer is the one path for moving data: find the device (target, or local
+  slave), begin transfer, HAL, end transfer. spi_bus_*, spi_slave_* and the stream all
+  call it. begin/end is no longer called from anywhere else except the stream's
+  read_to_end.
+- Master: __spi_master_transfer, chunked by the device's write/read chunk size.
+- Slave: __spi_local_read and __spi_local_write implement the four stream_behavior_t
+  values with a tick-based timeout. The waits spin (no yield yet).
+- The five stream functions are generic and assigned in spi_bus_init before
+  hal_spi_init, so a port can replace them. Defaults: BLOCK_TIMEOUT for read and
+  write, 2 s.
+- SPI_MASTER_FLAG_AUTO_SET_TARGET for a bus-level call now follows the flag's own
+  description: with no target and exactly one slave, that slave becomes the target
+  (through spi_master_set_target, so the bus is configured for it); with more, it fails.
+- spi_slave_select(true): sets the target when the flag allows, then asserts CS. It
+  used to stop after setting the target.
+- spi_slave_end_transfer skips the local slave (it has no CS to release).
+
+Port (src/ports/rp2/src/spi.c): 874 lines to 538. Gone: both wait loops, the device
+lookup, all five stream functions, __spi_write_to_end, the three old hal data calls,
+the tx buffers and the stream setup in hal_spi_init. Kept unchanged: the rx drain, the
+interrupt handler, activation, configure, pins. __spi_read_to_end became
+hal_spi_slave_take_rx with the same body.
+
+Test: the two "blocking" arguments removed, SPI1's read_behavior set to
+STREAM_BEHAVIOR_AVAILABLE, and the "stream" / "direct read" names in the three log
+lines swapped (they were the wrong way round for the call actually used).
+
+14.3 What was left out, and why
+
+The slave receive buffer stayed in the port. The proposal (13.4, step 2) was to make it
+a ring buffer owned by the bus. That needs generic code to keep the rx interrupt out
+while a reader copies, and there is nothing to do that with yet:
+- hal_irq_disable_all on rp2350 writes 0 to the NVIC set-enable register, which does
+  nothing, and it can't be nested.
+- ring_buffer_t keeps length counters that both sides update, so it isn't safe with an
+  interrupt on one side.
+The port has save_and_disable_interrupts, and its buffer code has run on hardware, so
+it keeps the job behind hal_spi_slave_take_rx. Recorded in TODO 9a and 9b.
+
+14.4 Things learned
+
+- stream_config_t already had read_behavior, write_behavior and timeout, and the rp2
+  I2C stream honours them. SPI now does too. UART does not use them.
+- The PL022 has no "TX FIFO level" register, only "not full" and "empty" flags. So a
+  slave can't know in advance whether len bytes will fit, and ALL_OR_NOTHING writes
+  are refused.
+- yield() is declared in the HAL but implemented in the sys layer, and what it does
+  depends on the build (threads, procs, or just the event queue). Not used in the
+  waits until it is known to be safe everywhere.
+- The edits were made with two small scripts that check each line range before
+  replacing it, because Edit can't match the whitespace-only lines reliably. The
+  scripts and a copy of the five files as they were are in the session scratch
+  folder, which a reboot may clear.
+
+14.5 State
+
+Built at 13:16:47 on 2026-11-20, exit 0. Not flashed, not run on hardware.
+Docs: src/os/io/README.md (new "Moving data" section), rp2 port README, spi_loopback
+README, TODO 9a and 9b.
+
+14.6 Result
+
+Tye changed the test's stream receive from stream_read_to_end to stream_read, rebuilt
+(14:15), flashed, and reported that all tests pass. So the refactored data path is
+confirmed on a Pico 2 for: master writes through the stream and spi_bus_write, and
+slave reads with STREAM_BEHAVIOR_AVAILABLE through stream_read and spi_bus_read.
+
+Still never run on hardware: a master read, the stream's byte functions, the waiting
+behaviours on a slave, and any write on a slave bus (TODO 9a).
+
+Tye agreed the rx buffer move is a TODO for when the framework has a critical section
+that generic code can use.
+
+Next candidates: the slave replying to the master (covers the slave write and the
+master read in one test), or back to displays (port the display callers to the current
+SPI API, 9.5 and 12.3).

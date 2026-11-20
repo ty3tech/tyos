@@ -283,6 +283,10 @@ extern len_t len(void *parray, size_t item_size);
 #define validate_not_null(...) do { CALL_MACRO_FOR_EACH(__validate_not_null, ##__VA_ARGS__) } while(0)
 #define __validate_null(_cond) if ((_cond) != NULL) return error(CODE_NULL_REF, "not-null reference assert failed: "#_cond);
 #define validate_null(...) do { CALL_MACRO_FOR_EACH(__validate_null, ##__VA_ARGS__) } while(0)
+#define __if_any_null(_cond) if ((_cond) == NULL) { _os_code = error(CODE_NULL_REF, "null reference assert failed: "#_cond); break; }
+#define if_any_null(...) do { CALL_MACRO_FOR_EACH(__if_any_null, ##__VA_ARGS__) } while(0); if (_os_code < CODE_SUCCESS) 
+#define __if_all_null(_cond) if ((_cond) != NULL) { _os_code = CODE_NULL_REF; } else { _os_code = CODE_SUCCESS; }
+#define if_all_null(...) do { CALL_MACRO_FOR_EACH(__if_all_null, ##__VA_ARGS__) } while(0); if (_os_code < CODE_SUCCESS) 
 #define validates(_cond, _msg) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, _msg)
 #define validatesf(_cond, _msg, ...) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, _msg, __VA_ARGS__)
 #define validatec(_cond, _code) if (!(_cond)) return error(_code, "assert failed: "#_cond)
@@ -326,6 +330,9 @@ extern len_t len(void *parray, size_t item_size);
 #define has_no_flags(flags, mask) ((flags & (mask)) == 0)
 // TODO: has_flags default behavior is "has_any_flags", should we change this to be more explicit?
 #define has_flags(flags, mask) has_any_flags(flags, mask)
+// convenience macro for checking a single flag so it reads clearer whencalled, 
+// it still uses the has_any_flags logic but is intended for single flags.
+#define has_flag(flags, mask) has_any_flags(flags, mask)
 #define set_flags(flags, mask, on) flags = (on) ? (flags | (mask)) : (flags & ~(mask))
 #define toggle_flags(flags, mask) flags ^= (mask)
 #define count_flags(flags) __builtin_popcount(flags)

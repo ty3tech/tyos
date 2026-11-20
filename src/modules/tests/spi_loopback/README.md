@@ -5,9 +5,9 @@ by four jumper wires. Twice a second the master sends a random message of 4 to 3
 The slave receives it through its interrupt, and the module compares what arrived with
 what was sent.
 
-> **Status (2026-11-18):** passes on a Pico 2 with the wiring below, with the master's CS
-> as a plain GPIO asserted around each message. Only the master-to-slave direction is
-> tested.
+> **Status (2026-11-20):** passes on a Pico 2 with the wiring below. This is the version
+> that alternates between the stream and the direct calls, running on the generic SPI
+> data path. Only the master-to-slave direction is tested.
 
 ## Wiring (rp2: Pico, Pico 2)
 
@@ -55,8 +55,19 @@ A failure is logged as an error and the test carries on with the next message:
   slave can only receive a multi-byte message that way when CPHA is 1 (mode 1 or 3). See
   [the rp2 port notes](../../../ports/rp2/README.md#spi).
 - The master's CS is a plain GPIO. `spi_master_set_target` only configures the bus for
-  the target. Each `stream_write` asserts CS, sends one message, and releases CS. See
+  the target. The target has `SPI_SLAVE_FLAG_AUTO_SELECT` and
+  `SPI_SLAVE_FLAG_AUTO_DESELECT`, so each write asserts CS, sends one message, and
+  releases CS. See
   [chip select and transfers](../../../os/io/README.md#chip-select-and-transfers).
+- **Each message uses a different pair of calls**, to cover both ways in:
+  sending alternates between `stream_write` and `spi_bus_write`, and receiving
+  alternates between `stream_read` and `spi_bus_read`. The PASS and FAIL lines say
+  which receive call was used. (`stream.read_to_end` is still used to throw away
+  anything left over before each message.)
+- The update loop doesn't know how much of a message has arrived, so SPI1's
+  `read_behavior` is set to `STREAM_BEHAVIOR_AVAILABLE`: a read returns what is there
+  and never waits. That one setting covers `spi_bus_read` and the stream. See
+  [whether a call waits](../../../os/io/README.md#moving-data-one-path-and-whether-a-call-waits).
 - Only `spi_loopback_update` touches the received data. On each pass it appends whatever
   SPI1 has received (`__collect_rx`), then compares and logs once the message is
   complete or has timed out.
@@ -70,4 +81,7 @@ A failure is logged as an error and the test carries on with the next message:
 ## Not covered yet
 
 - Slave to master. The slave never loads its transmit FIFO, so the master reads zeros.
+  The call to do it exists now (a write on the slave bus) but has never run.
+- A master read, the stream's byte functions, and the waiting behaviours (the slave only
+  reads with `STREAM_BEHAVIOR_AVAILABLE`).
 - Other ports. The pin numbers above are for rp2.

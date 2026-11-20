@@ -33,9 +33,26 @@ len_t tx_size;               // size of the message being checked
 len_t rx_count;              // bytes of it collected so far
 volatile uint32_t rx_events; // IRQ_EVENT_RX events seen for it. written in interrupt context.
 ticks_t last_send_time;
+int last_send_test;
+int last_receive_test;
+char *rx_test_name;
 bool awaiting_message;   // a message was sent and hasn't been checked yet
 uint32_t pass_count;
 uint32_t fail_count;
+
+typedef enum {
+    TX_TEST_DIRECT,
+    TX_TEST_STREAM,
+    TX_TEST_WRITE_BYTE ,
+    TX_TEST_LAST
+} tx_test_t;
+
+typedef enum {
+    RX_TEST_DIRECT,
+    RX_TEST_STREAM,
+    RX_TEST_STREAM_TO_END,
+    RX_TEST_LAST
+} rx_test_t;
 
 
 void __send_test_data() {
@@ -51,11 +68,37 @@ void __send_test_data() {
     awaiting_message = true;
     last_send_time = get_ticks();
 
-    verbose("spi_loopback: SPI0 sending %u bytes: %.*s", tx_size, tx_size, test_data_tx);
+    spi_master_set_target(&__master, &__target, false);
 
-    if_not_try(stream_write(&spi_tx->stream, test_data_tx, tx_size)) {
-        error(_os_code, "spi_loopback: failed to send test data");
+    if (last_send_test == TX_TEST_DIRECT) {
+        verbose("spi_loopback: SPI0 sending %u bytes using direct write: %.*s", tx_size, tx_size, test_data_tx);
+
+        if_not_try(spi_bus_write(spi_tx, test_data_tx, tx_size)) {
+            error(_os_code, "spi_loopback: failed to send test data");
+        }
+    } else if (last_send_test == TX_TEST_STREAM) {
+        verbose("spi_loopback: SPI0 sending %u bytes using stream: %.*s", tx_size, tx_size, test_data_tx);
+
+        if_not_try(stream_write(&spi_tx->stream, test_data_tx, tx_size)) {
+            error(_os_code, "spi_loopback: failed to send test data");
+        }
+    } else if (last_send_test == TX_TEST_WRITE_BYTE) {
+        verbose("spi_loopback: SPI0 sending %u bytes using write_byte: %.*s", tx_size, tx_size, test_data_tx);
+
+        for (len_t i = 0; i < tx_size; i++) {
+            if_not_try(spi_bus_write_byte(spi_tx, test_data_tx[i])) {
+                error(_os_code, "spi_loopback: failed to send test data");
+            }
+        }
     }
+
+    spi_master_clear_target(&__master);
+    
+    last_send_test++;
+    if (last_send_test >= TX_TEST_LAST) {
+        last_send_test = 0;
+    }
+
 }
 
 // runs in interrupt context, one or more times per message. by now the port has moved
@@ -67,9 +110,38 @@ void __on_spi1_rx(event_args_t *eargs) {
 // appends whatever SPI1 has received to test_data_rx. only called from the update loop,
 // so nothing else writes rx_count or test_data_rx while it runs.
 static void __collect_rx() {
+    rx_test_name = last_receive_test == RX_TEST_DIRECT ? "direct read" : last_receive_test == RX_TEST_STREAM ? "stream" : "stream to end";
+
     if (rx_count < sizeof(test_data_rx)) {
         ibuf_t dest = { .buf = test_data_rx + rx_count, .size = sizeof(test_data_rx) - rx_count, .allocd = false, .datatype = DATATYPE_BYTE };
-        rx_count += stream_read_to_end(&spi_rx->stream, &dest);
+
+        if (last_receive_test == RX_TEST_DIRECT) {
+            // the direct call. it returns what has arrived and doesn't wait, because
+            // spi_loopback_init set SPI1's read_behavior to STREAM_BEHAVIOR_AVAILABLE.
+            int result = spi_bus_read(spi_rx, dest.buf, dest.size);
+
+            if (result > 0) {
+                rx_count += result;
+            } else if (result < 0) {
+                error(result, "spi_loopback: failed to direct read from SPI1");
+            }
+        } else if (last_receive_test == RX_TEST_STREAM) {
+            int result = stream_read(&spi_rx->stream, dest.buf, dest.size);
+
+            if (result > 0) {
+                rx_count += result;
+            } else if (result < 0) {
+                error(result, "spi_loopback: failed to stream read from SPI1 stream");
+            }
+        } else if (last_receive_test == RX_TEST_STREAM_TO_END) {
+            int result = stream_read_to_end(&spi_rx->stream, &dest);
+
+            if (result > 0) {
+                rx_count += result;
+            } else if (result < 0) {
+                error(result, "spi_loopback: failed to stream read_to_end from SPI1 stream");
+            }
+        }
     }
 }
 
@@ -93,12 +165,12 @@ code_t spi_loopback_init() {
     // the order below keeps the shared lines quiet while both ends come up.
 
     // 1. the slave's CS pin becomes an input, so it can't fight the master's CS output
-    try_fail(spi_slave_init(&__slave, spi_rx, &spi_rx->local_device, slave_cs, IO_PIN_ACTIVE_LOW, "loopback_rx", &config));
+    try_fail(spi_slave_init(&__slave, spi_rx, &spi_rx->local_device, slave_cs, IO_PIN_ACTIVE_LOW, SPI_SLAVE_FLAG_NONE, "loopback_rx", &config));
 
     // 2. the master, and its view of the peripheral. this drives CS high (deselected).
-    try_fail(spi_master_init(&__master, spi_tx, &spi_tx->local_device, "loopback_tx"));
+    try_fail(spi_master_init(&__master, spi_tx, &spi_tx->local_device, SPI_MASTER_FLAG_NONE, "loopback_tx"));
     try_fail(spi_device_init(&__target_device, spi_tx));
-    try_fail(spi_slave_init(&__target, spi_tx, &__target_device, master_cs, IO_PIN_ACTIVE_LOW, "loopback_target", &config));
+    try_fail(spi_slave_init(&__target, spi_tx, &__target_device, master_cs, IO_PIN_ACTIVE_LOW, SPI_SLAVE_FLAG_AUTO_SELECT, "loopback_target", &config));
     try_fail(spi_bus_activate_default(spi_tx));
     try_fail(spi_master_add_slave(&__master, &__target));
     verbose("spi_loopback_init: SPI master initialized");
@@ -106,6 +178,11 @@ code_t spi_loopback_init() {
     // 3. the slave starts listening. it isn't selected yet.
     try_fail(spi_bus_activate_default(spi_rx));
     try_fail(event_manager_subscribe(&spi_rx->irq->events, &IRQ_EVENT_RX, __on_spi1_rx, NULL));
+
+    // the update loop polls SPI1 without knowing how much of a message has arrived, so
+    // a read must return what is there and never wait. this is the bus stream's config,
+    // and it applies to spi_bus_read as well as to the stream.
+    spi_rx->stream.cfg.read_behavior = STREAM_BEHAVIOR_AVAILABLE;
     verbose("spi_loopback_init: SPI slave initialized");
 
     // 4. the master switches to the target's SPI mode. CS stays inactive here: each
@@ -157,6 +234,7 @@ code_t spi_loopback_update() {
     }
 
     len_t received = rx_count;
+    bool rx_finished = false;
 
     if (received > 0 && rx_events == 0 && (received >= tx_size || rate_elapsed)) {
         // every message is at least MSG_MIN_SIZE (4) bytes, which is enough to raise the
@@ -166,20 +244,30 @@ code_t spi_loopback_update() {
     }
 
     if (received >= tx_size) {
+        
         if (received == tx_size && memcmp(test_data_tx, test_data_rx, tx_size) == 0) {
             pass_count++;
-            info("spi_loopback: PASS, %u bytes (%u passed, %u failed)", tx_size, pass_count, fail_count);
+            info("spi_loopback: PASS, %u bytes using %s (%u passed, %u failed)", tx_size, rx_test_name, pass_count, fail_count);
         } else {
             fail_count++;
-            error(CODE_VALIDATION_FAILURE, "spi_loopback: FAIL, data mismatch. sent %u bytes: %.*s, received %u bytes: %.*s (%u passed, %u failed)",
-                tx_size, tx_size, test_data_tx, received, received, test_data_rx, pass_count, fail_count);
+            error(CODE_VALIDATION_FAILURE, "spi_loopback: FAIL, data mismatch using %s. sent %u bytes: %.*s, received %u bytes: %.*s (%u passed, %u failed)",
+                rx_test_name, tx_size, tx_size, test_data_tx, received, received, test_data_rx, pass_count, fail_count);
         }
         awaiting_message = false;
+        rx_finished = true;
     } else if (rate_elapsed) {
         fail_count++;
-        error(CODE_TIMEOUT, "spi_loopback: FAIL, received %u of %u bytes before the timeout (%u passed, %u failed)",
-            received, tx_size, pass_count, fail_count);
+        error(CODE_TIMEOUT, "spi_loopback: FAIL, received %u of %u bytes before the timeout using %s (%u passed, %u failed)",
+            received, tx_size, rx_test_name, pass_count, fail_count);
         awaiting_message = false;
+        rx_finished = true;
+    }
+
+    if (rx_finished) {
+        last_receive_test++;
+        if (last_receive_test >= RX_TEST_LAST) {
+            last_receive_test = 0;
+        }
     }
 
     return CODE_SUCCESS;

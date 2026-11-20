@@ -21,7 +21,6 @@
 #ifndef SPI_DEF_BAUDRATE
 #endif
 
-#define SPI_DEF_TIMEOUT_MS 2000
 #define PIN_SCHEME PIN_NUM_SCHEME_GPIO
 
 void __spi0_irq_rx_handler();
@@ -32,14 +31,12 @@ spi_bus_t *spi1_inst = NULL;
 
 // TODO: use ring buffer instead?
 byte_t __spi0_rx_buf[SPI_STREAM_BUF_SIZE];
-byte_t __spi0_tx_buf[SPI_STREAM_BUF_SIZE];
 byte_t __spi1_rx_buf[SPI_STREAM_BUF_SIZE];
-byte_t __spi1_tx_buf[SPI_STREAM_BUF_SIZE];
 bytes_t __spi0_rx_bytes;
 bytes_t __spi1_rx_bytes;
 
-// receive state per instance. the IRQ handler moves bytes from the 8-entry hardware
-// FIFO into the rx buffer above, and __spi_read_to_end hands them to the reader.
+// receive state per instance (slave mode). the IRQ handler moves bytes from the 8-entry
+// hardware FIFO into the rx buffer above, and hal_spi_slave_take_rx hands them on.
 // rx_count: bytes waiting in the rx buffer
 // rx_lost: bytes dropped because the hardware FIFO or the rx buffer was full
 static volatile len_t __spi_rx_count[2] = {0, 0};
@@ -59,10 +56,6 @@ static volatile len_t __spi_rx_lost[2] = {0, 0};
 #define SPI_GET_RX_BUF(n) \
 (n == 0 ? (&__spi0_rx_bytes) : \
 (n == 1 ? (&__spi1_rx_bytes) : NULL))
-
-#define SPI_GET_TX_BUF(n) \
-(n == 0 ? __spi0_tx_buf : \
-(n == 1 ? __spi1_tx_buf : NULL))
 
 #define SPI_GET_IRQ(n) \
 (n == 0 ? SPI0_IRQ : \
@@ -113,99 +106,12 @@ serial_config_t __spi_default_config = SERIAL_CONFIG(
 );
 
 
-static bool __wait_for_tx(spi_bus_t *self, stream_t *stream) {
-    if (stream->cfg.timeout == 0) {
-        return true;
-    }
-    spi_inst_t *inst = self->impl;
-    stopwatch_timer_t timer = {0};
-    stopwatch_timer_init(&timer, &sys.clk, "spi_tx", stream->cfg.timeout, TIME_PREC_TICKS, true);
-
-    while (!spi_is_writable(inst)) {
-        if (stopwatch_timer_has_elapsed(&timer)) {
-            return false;
-        }
-        tight_loop_contents();
-    }
-
-    return true;
-}
-
-static bool __wait_for_rx(spi_bus_t *self, stream_t *stream) {
-    if (stream->cfg.timeout == 0) {
-        return true;
-    }
-    spi_inst_t *inst = self->impl;
-    stopwatch_timer_t timer = {0};
-    stopwatch_timer_init(&timer, &sys.clk, "spi_rx", stream->cfg.timeout, TIME_PREC_TICKS, true);
-
-    while (!spi_is_readable(inst)) {
-        if (stopwatch_timer_has_elapsed(&timer)) {
-            return false;
-        }
-        tight_loop_contents();
-    }
-
-    return true;
-}
-
-
-// The device a stream operation on this bus talks to: the master's current target, or
-// the local instance itself when the bus is a slave.
+// ---- moving data ----
 //
-// Every stream operation below runs between spi_slave_begin_transfer and
-// spi_slave_end_transfer on that device. On a master that asserts the target's CS for
-// the length of the operation, unless the caller selected the target beforehand to
-// keep CS asserted over several operations. On a slave bus it does nothing to CS.
-static code_t __spi_stream_device(spi_bus_t *self, spi_slave_t **device) {
-    if (spi_bus_is_master(self)) {
-        *device = self->local_device.master->target;
-
-        if (*device == NULL) {
-            return error(CODE_INVALID_STATE, "spi%u master has no target. call spi_master_set_target or spi_slave_select first", self->inst_num);
-        }
-    } else if (spi_bus_is_slave(self)) {
-        *device = self->local_device.slave;
-    } else {
-        *device = NULL;
-        return error(CODE_INVALID_STATE, "spi%u is neither master nor slave", self->inst_num);
-    }
-
-    return CODE_SUCCESS;
-}
-
-code_t __spi_stream_read_byte(stream_t *stream, void *out) {
-    spi_bus_t *self = (spi_bus_t*)stream->impl;
-    spi_slave_t *device = NULL;
-    bool release_cs = false;
-
-    try_fail(__spi_stream_device(self, &device));
-    try_fail(spi_slave_begin_transfer(device, &release_cs));
-
-    int count = hal_spi_read_write(self, out, stream->output, 1);
-
-    try_fail(spi_slave_end_transfer(device, release_cs));
-
-    return count > 0 ? CODE_SUCCESS : CODE_NO_DATA;
-}
-
-code_t __spi_stream_write_byte(stream_t *stream, void *byte) {
-    spi_bus_t *self = (spi_bus_t*)stream->impl;
-    spi_slave_t *device = NULL;
-    bool release_cs = false;
-
-    try_fail(__spi_stream_device(self, &device));
-    try_fail(spi_slave_begin_transfer(device, &release_cs));
-
-    // write only. this used to pass stream->input as the read buffer, but that is the
-    // bytes_t that describes the rx buffer, not the buffer itself, so the byte clocked
-    // in was written over the start of that struct (its buf pointer).
-    int count = hal_spi_read_write(self, NULL, byte, 1);
-
-    try_fail(spi_slave_end_transfer(device, release_cs));
-
-    return count > 0 ? CODE_SUCCESS : CODE_ERROR;
-}
+// The generic SPI layer (src/os/io/spi.c) owns everything around a transfer: which
+// device it is for, the bus lock, chip select, the stream, and any waiting. The
+// functions in this section only touch the hardware, and none of them waits for the
+// device at the other end of the wire. See "extern" comments in t3/hal/spi.h.
 
 // Moves everything in the hardware RX FIFO into the instance's rx buffer and returns the
 // number of bytes moved. Bytes that don't fit are dropped and counted in __spi_rx_lost.
@@ -234,29 +140,39 @@ static len_t __spi_rx_drain(spi_bus_t *self) {
     return moved;
 }
 
-// Copies the bytes received so far into dest and removes them from the rx buffer.
-// With dest == NULL the received bytes are discarded. If dest is too small, it is
-// filled, the rest stays buffered for the next call, and CODE_OVERFLOW is returned.
-code_t __spi_read_to_end(spi_bus_t *self, ibuf_t *dest, len_t *read_len) {
+// slave: the number of received bytes waiting to be collected.
+len_t hal_spi_slave_rx_count(spi_bus_t *self) {
+    // the interrupt handler fills the same buffer, so keep it out while we look
+    uint32_t irq_state = save_and_disable_interrupts();
+
+    // count what is still in the hardware FIFO as well
+    __spi_rx_drain(self);
+    len_t count = __spi_rx_count[self->inst_num];
+
+    restore_interrupts(irq_state);
+
+    return count;
+}
+
+// slave: copies up to max_len of the bytes received so far into buf, removes them from
+// the rx buffer, and returns how many that was. With buf == NULL they are discarded.
+// Bytes that don't fit in max_len stay buffered for the next call.
+len_t hal_spi_slave_take_rx(spi_bus_t *self, byte_t *buf, len_t max_len) {
     bytes_t *rx = SPI_GET_RX_BUF(self->inst_num);
-    code_t result = CODE_SUCCESS;
 
     // the interrupt handler fills the same buffer, so keep it out while we copy.
     // this also makes the function safe to call from the handler's own subscribers.
     uint32_t irq_state = save_and_disable_interrupts();
 
-    // pick up anything still in the hardware FIFO (a master has no rx interrupt)
+    // pick up anything still in the hardware FIFO. the last few bytes of a message sit
+    // there until the receive timeout interrupt fires.
     __spi_rx_drain(self);
 
     len_t available = __spi_rx_count[self->inst_num];
-    len_t count = available;
+    len_t count = available > max_len ? max_len : available;
 
-    if (dest != NULL) {
-        if (count > dest->size) {
-            count = dest->size;
-            result = CODE_OVERFLOW;
-        }
-        memcpy(dest->buf, rx->buf, count);
+    if (buf != NULL) {
+        memcpy(buf, rx->buf, count);
     }
 
     if (count < available) {
@@ -266,169 +182,54 @@ code_t __spi_read_to_end(spi_bus_t *self, ibuf_t *dest, len_t *read_len) {
 
     restore_interrupts(irq_state);
 
-    if (read_len != NULL) {
-        *read_len = count;
-    }
-
-    return result;
+    return count;
 }
 
-len_t __spi_stream_read_to_end(stream_t *stream, ibuf_t *dest) {
-    // this returns a length, so a problem is reported as "nothing read", not as a code
-    if (stream == NULL || stream->impl == NULL || dest == NULL || dest->buf == NULL) {
-        error(CODE_NULL_REF, "__spi_stream_read_to_end: a stream and a destination buffer are required");
-        return 0;
+// slave: queues up to len bytes for the remote master to clock out, and returns how
+// many were accepted. The only queue is the 8-entry hardware TX FIFO, so at most 8
+// bytes fit until the master has clocked some out.
+//
+// NOT YET RUN ON HARDWARE (the slave to master direction is untested as a whole).
+len_t hal_spi_slave_load_tx(spi_bus_t *self, byte_t *buf, len_t len) {
+    spi_hw_t *hw = spi_get_hw((spi_inst_t *)self->impl);
+    len_t count = 0;
+
+    while (count < len && (hw->sr & SPI_SSPSR_TNF_BITS)) {
+        hw->dr = buf[count++];
     }
 
-    spi_bus_t *self = (spi_bus_t*)stream->impl;
-
-    if (self->impl == NULL) {
-        error(CODE_NULL_REF, "__spi_stream_read_to_end: spi%u has no hardware instance", self->inst_num);
-        return 0;
-    }
-
-    len_t read_len = 0;
-    __spi_read_to_end(self, dest, &read_len);
-
-    return read_len;
+    return count;
 }
 
-
-len_t __spi_stream_read(stream_t *stream, void *pdata, len_t size) {
-    spi_bus_t *self = (spi_bus_t*)stream->impl;
+// master: clocks len bytes. Sends tx (zeros when tx is NULL) and stores what comes back
+// in rx (discarded when rx is NULL). Returns the number of bytes transferred.
+//
+// The SDK calls only return once the last bit has left the shift register, so the
+// caller can release CS straight afterwards without cutting a byte short.
+int hal_spi_transfer(spi_bus_t *self, byte_t *rx, byte_t *tx, len_t len) {
     spi_inst_t *inst = self->impl;
-    len_t max_size = 0;
-    spi_slave_t *device = NULL;
-    bool release_cs = false;
 
-    // this returns a length, so a problem is reported as "nothing read", not as a code.
-    // both calls log their own error.
-    if (__spi_stream_device(self, &device) < CODE_SUCCESS ||
-        spi_slave_begin_transfer(device, &release_cs) < CODE_SUCCESS) {
-        return 0;
+    if (rx != NULL && tx != NULL) {
+        return spi_write_read_blocking(inst, tx, rx, len);
+    } else if (tx != NULL) {
+        return spi_write_blocking(inst, tx, len);
+    } else if (rx != NULL) {
+        return spi_read_blocking(inst, 0, rx, len);
     }
 
-    len_t chunk_size = device->config.write_chunk_size;
-
-    if (chunk_size == 0) {
-        chunk_size = size;
-    }
-
-    if (pdata == NULL) {
-        pdata = ((bytes_t*)stream->input)->buf;
-        max_size = ((bytes_t*)stream->input)->size;
-    }
-
-    len_t read = 0;
-    len_t remain = size;
-
-    while (read < size && (spi_is_readable(inst) || __wait_for_rx(self, stream))) {
-        if (max_size > 0 && read >= max_size) {
-            error(CODE_OVERFLOW, "spi read overflow");
-        }
-
-        if (remain < chunk_size) {
-            chunk_size = remain;
-        }
-
-        len_t n = spi_read_blocking(inst, 0, pdata + read, chunk_size);
-
-        if (n == 0) {
-            break;
-        }
-
-        read += n;
-        remain -= n;
-    }
-
-    spi_slave_end_transfer(device, release_cs);
-
-    if (read < size) {
-        error(CODE_TIMEOUT, "spi read timeout");
-    }
-
-    // bytes_t rxdata = { buf, size };
-    bytes_t rxdata;
-    bytes_init(&rxdata, pdata , size, false);
-    event_manager_emit(&self->stream.events, &STREAM_EVENT_READ, self, &rxdata);
-
-    return read;
+    return error(CODE_NULL_REF, "hal_spi_transfer: spi%u needs a tx or an rx buffer", self->inst_num);
 }
 
-// TODO: can most these spi_stream functions be moved out of hal into the io lib?
-// only hal call should be the actual write, not the stream specifics
-// that way this logic can be shared with other ports
-// i.e.determine the chunk size, target selection, and handle the stream logic outside of the HAL layer
-code_t __spi_stream_write(stream_t *stream, void *pdata, len_t size) {
-    validate_not_null(stream, pdata);
-    if (size < 1) {
-        return error(CODE_INVALID_VALUE, "spi write size must be greater than 0");
+bool hal_spi_can_read(spi_bus_t *self) {
+    if (self->local_device.mode == SPI_MODE_SLAVE) {
+        // a slave's data is moved out of the hardware FIFO by the interrupt handler
+        return hal_spi_slave_rx_count(self) > 0;
     }
-    
-    spi_bus_t *self = (spi_bus_t*)stream->impl;
-    validate_not_null(self, self->impl);
-    spi_inst_t *inst = self->impl;
-    len_t max_size = 0;
-    spi_slave_t *device = NULL;
-    bool release_cs = false;
+    return spi_is_readable((spi_inst_t*)self->impl);
+}
 
-    try_fail(__spi_stream_device(self, &device));
-    len_t chunk_size = device->config.write_chunk_size;
-
-    // on a master this asserts the target's CS. from here on, every way out of this
-    // function has to go through spi_slave_end_transfer at the bottom.
-    try_fail(spi_slave_begin_transfer(device, &release_cs));
-
-    if (pdata == NULL) {
-        pdata = ((bytes_t*)stream->input)->buf;
-        max_size = ((bytes_t*)stream->input)->size;
-    }
-
-    len_t written = 0;
-    len_t remain = size;
-
-    if (chunk_size == 0) {
-        chunk_size = remain;
-    }
-
-    code_t result = CODE_SUCCESS;
-    len_t n = 0;
-
-    // TODO: write available data in chunks instead of one by one?
-    while (written < size && (spi_is_writable(inst) || __wait_for_tx(self, stream))) {
-        if (max_size > 0 && written >= max_size) {
-            result = CODE_OVERFLOW;
-            break;
-        }
-
-        if (remain < chunk_size) {
-            chunk_size = remain;
-        }
-
-        n = spi_bus_read_write(self, NULL, pdata + written, chunk_size);
-
-        if (n == 0) {
-            result = error(CODE_TIMEOUT, "spi write timed out");
-            break;
-        }
-        
-        written += n;
-        remain -= n;
-    }
-
-    if (written < size) {
-        result = error(CODE_TRUNCATED, "spi write truncated");
-    }
-
-    // releases CS if this write asserted it. spi_write_blocking only returns once the
-    // last bit has left the shift register, so CS can't rise in the middle of a byte.
-    code_t end_result = spi_slave_end_transfer(device, release_cs);
-
-    if (end_result < CODE_SUCCESS && result >= CODE_SUCCESS) {
-        result = end_result;
-    }
-
-    return result;
+bool hal_spi_can_write(spi_bus_t *self) {
+    return spi_is_writable((spi_inst_t*)self->impl);
 }
 
 #if OS_CAPS(IO_IRQ)
@@ -682,17 +483,10 @@ code_t hal_spi_init(spi_bus_t *self) {
     self->impl = SPI_GET_IMPL(self->inst_num);
 
     SPI_INIT_BUFFERS(self->inst_num);
-    
-    self->stream.cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
-    self->stream.cfg.timeout = time_convert(SPI_DEF_TIMEOUT_MS, TIME_PREC_MS, TIME_PREC_TICKS);
-    self->stream.impl = self;
-    self->stream.input = SPI_GET_RX_BUF(self->inst_num);
-    self->stream.output = SPI_GET_TX_BUF(self->inst_num);
-    self->stream.read_byte = &__spi_stream_read_byte;
-    self->stream.write_byte = &__spi_stream_write_byte;
-    self->stream.read = &__spi_stream_read;
-    self->stream.write = &__spi_stream_write;
-    self->stream.read_to_end = &__spi_stream_read_to_end;
+
+    // the bus stream (functions, capabilities, behaviour, timeout) is set up by
+    // spi_bus_init before this is called. anything assigned to self->stream here would
+    // replace the generic version for this port; nothing needs replacing on rp2.
 
     SPI_SET_INST(self->inst_num, self);
 
@@ -701,27 +495,6 @@ code_t hal_spi_init(spi_bus_t *self) {
 #endif
 
     return CODE_SUCCESS;
-}
-
-bool hal_spi_can_read(spi_bus_t *self) {
-    return spi_is_readable((spi_inst_t*)self->impl);
-}
-
-bool hal_spi_can_write(spi_bus_t *self) {
-    return spi_is_writable((spi_inst_t*)self->impl);
-}
-
-int hal_spi_read_write(spi_bus_t *self, byte_t *read_buf, byte_t *write_buf, size_t size) {
-    spi_inst_t *inst = self->impl;
-    validate_one_not_null(read_buf, write_buf);
-
-    if (read_buf == NULL) {
-        return spi_write_blocking(inst, write_buf, size);
-    } else if (write_buf == NULL) {
-        return spi_read_blocking(inst, 0, read_buf, size);
-    } else {
-        return spi_write_read_blocking(inst, write_buf, read_buf, size);
-    }
 }
 
 code_t hal_spi_configure(spi_bus_t *self, serial_config_t *config) {
@@ -760,14 +533,6 @@ code_t hal_spi_configure(spi_bus_t *self, serial_config_t *config) {
 code_t hal_spi_deinit(spi_bus_t *self) {
     spi_deinit((spi_inst_t*)self->impl);
     return CODE_SUCCESS;
-}
-
-int hal_spi_write(spi_bus_t *self, byte_t *buf, size_t size) {
-    return spi_write_blocking((spi_inst_t*)self->impl, buf, size);
-}
-
-int hal_spi_read(spi_bus_t *self, byte_t *buf, size_t size) {
-    return spi_read_blocking((spi_inst_t*)self->impl, 0, buf, size);
 }
 
 

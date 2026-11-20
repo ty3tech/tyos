@@ -32,9 +32,10 @@ The code tells them apart by the device pointer (`__spi_slave_is_local`).
 ### Setting up a master with one peripheral
 
 ```c
-spi_master_init(&master, bus, &bus->local_device, "my_master");
+spi_master_init(&master, bus, &bus->local_device, SPI_MASTER_FLAG_NONE, "my_master");
 spi_device_init(&target_device, bus);
-spi_slave_init(&target, bus, &target_device, cs_pin, IO_PIN_ACTIVE_LOW, "my_target", &config);
+spi_slave_init(&target, bus, &target_device, cs_pin, IO_PIN_ACTIVE_LOW,
+    SPI_SLAVE_FLAG_AUTO_SELECT | SPI_SLAVE_FLAG_AUTO_DESELECT, "my_target", &config);
 spi_bus_activate_default(bus);
 spi_master_add_slave(&master, &target);
 spi_master_set_target(&master, &target, false);
@@ -44,10 +45,25 @@ stream_write(&bus->stream, data, len);   // asserts CS, sends, releases CS
 
 ### Chip select and transfers
 
-> Current behaviour, decided and implemented on 2026-11-18, and confirmed on a Pico 2 by
-> the `spi_loopback` test (single transfers through the bus stream; the select-first
-> form has not been exercised on hardware). Before that, `spi_master_set_target`
-> asserted CS and left it asserted.
+> Decided and implemented on 2026-11-18, and confirmed on a Pico 2 by the `spi_loopback`
+> test. Before that, `spi_master_set_target` asserted CS and left it asserted.
+>
+> The per-slave and per-master flags below were added on 2026-11-19, and on 2026-11-20
+> the transfer handling moved out of the port into this layer (next section). That
+> version also passes `spi_loopback` on a Pico 2, with both slave flags set on the
+> target. The select-first form has not been exercised on hardware.
+
+What a transfer does with CS is set per slave with `spi_slave_flag_t`
+(`src/os/hal/inc/t3/hal/spi.h`):
+
+- `SPI_SLAVE_FLAG_AUTO_SELECT`: a transfer asserts CS if it isn't asserted already.
+  Without it, a transfer to a slave that isn't selected fails.
+- `SPI_SLAVE_FLAG_AUTO_DESELECT`: every transfer releases CS when it ends, even if the
+  caller selected the slave first. Leave it off for a device that needs CS held over
+  several transfers.
+
+`spi_master_flag_t` does the same for the target: `SPI_MASTER_FLAG_AUTO_SET_TARGET` and
+`SPI_MASTER_FLAG_AUTO_CLEAR_TARGET`.
 
 - **CS is a plain GPIO output that tyos writes.** `spi_slave_init` and
   `spi_master_add_slave` set it up at its inactive level. It is never put on the SPI
@@ -55,11 +71,13 @@ stream_write(&bus->stream, data, len);   // asserts CS, sends, releases CS
 - **The target is the device the bus is configured for.** `spi_master_set_target` applies
   that device's config (SPI mode, baud rate). It does not assert CS. The bus is only
   reconfigured while CS is inactive, so no device sees the clock line change level.
-- **A transfer asserts CS, moves the data, and releases CS.** Every transfer runs between
-  `spi_slave_begin_transfer` and `spi_slave_end_transfer`. Begin takes the bus lock (when
-  `CFG_IO_SPI_ATOMIC_OPS` is on) and asserts CS. End releases both.
+- **A transfer runs between `spi_slave_begin_transfer` and `spi_slave_end_transfer`.**
+  Begin takes the bus lock (when `CFG_IO_SPI_ATOMIC_OPS` is on) and asserts CS as the
+  flags above say. End releases CS as the flags say, then the lock. With both flags set,
+  a transfer asserts CS, moves the data, and releases CS.
 - **To keep CS asserted over several transfers, select first.** A transfer that finds CS
-  already asserted leaves it asserted when it ends:
+  already asserted leaves it asserted when it ends, as long as the slave does not have
+  `SPI_SLAVE_FLAG_AUTO_DESELECT`:
 
   ```c
   spi_slave_select(&target, true, false);     // sets the target, asserts CS
@@ -73,13 +91,70 @@ stream_write(&bus->stream, data, len);   // asserts CS, sends, releases CS
 - **The local instance in slave mode** has no CS to drive. Begin and end leave CS alone
   for it.
 
-What handles CS for you, and what does not:
+Every call that moves data is a transfer, so CS is handled the same way for all of them:
 
-| Call | CS |
+| Call | Who it talks to |
 | --- | --- |
-| `spi_slave_write`, `spi_slave_read_write` | Asserted and released around the call |
-| The bus stream: `stream_write`, `stream_read`, and the byte versions | Same, for the master's current target |
-| `spi_slave_select` | Asserts or releases, and stays that way |
-| `spi_bus_write`, `spi_bus_read`, `spi_bus_read_write` | Not touched. These only move data. |
+| `spi_bus_write`, `spi_bus_read`, `spi_bus_read_write` | The master's current target, or the remote master when the bus is a slave |
+| The bus stream: `stream_write`, `stream_read`, and the byte versions | Same |
+| `spi_slave_write`, `spi_slave_read_write` | The given slave. It is made the target first if the master has `SPI_MASTER_FLAG_AUTO_SET_TARGET`; otherwise the call fails when it isn't the target |
+| `spi_slave_select` | Moves no data. Asserts or releases CS, and it stays that way |
+
+### Moving data: one path, and whether a call waits
+
+> Implemented on 2026-11-20. It replaced a `bool blocking` argument on each call.
+> Confirmed on a Pico 2 by `spi_loopback` for: master writes (stream and
+> `spi_bus_write`), and slave reads with `STREAM_BEHAVIOR_AVAILABLE` (`stream_read` and
+> `spi_bus_read`). Not run on hardware yet: a master read, the byte functions, the
+> waiting behaviours, and any write on a slave bus.
+
+Everything in the table above goes through one function, `__spi_transfer` in
+[spi.c](spi.c). It finds the device, calls `spi_slave_begin_transfer`, calls the HAL, and
+calls `spi_slave_end_transfer`. Nothing else wraps the HAL, and a port never handles the
+lock, CS or the stream.
+
+**What a port provides.** Four calls (`src/os/hal/inc/t3/hal/spi.h`), with one rule: none
+of them waits for the device at the other end of the wire.
+
+| HAL call | Used by | What it does |
+| --- | --- | --- |
+| `hal_spi_transfer` | master | Clocks `len` bytes out and/or in. A master owns the clock, so this always finishes |
+| `hal_spi_slave_rx_count` | slave | How many received bytes are waiting |
+| `hal_spi_slave_take_rx` | slave | Copies out up to `max_len` bytes that have already arrived |
+| `hal_spi_slave_load_tx` | slave | Queues up to `len` bytes for the remote master to clock out |
+
+**Whether a call waits** is set on the bus stream's config. It applies to the direct
+calls (`spi_bus_read` and so on) as well as to the stream, because both are the same code:
+
+```c
+bus->stream.cfg.read_behavior  = STREAM_BEHAVIOR_AVAILABLE;      // never wait for data
+bus->stream.cfg.write_behavior = STREAM_BEHAVIOR_BLOCK_TIMEOUT;  // the default
+bus->stream.cfg.timeout        = time_convert(500, TIME_PREC_MS, TIME_PREC_TICKS);
+```
+
+| Behaviour | Read | Write |
+| --- | --- | --- |
+| `STREAM_BEHAVIOR_BLOCK_TIMEOUT` (default, 2 s) | Waits for `len` bytes or the timeout | Waits until `len` bytes are queued or the timeout |
+| `STREAM_BEHAVIOR_BLOCK_WAIT` | Waits for `len` bytes, however long | Waits until `len` bytes are queued |
+| `STREAM_BEHAVIOR_AVAILABLE` | Returns what has arrived | Queues what fits |
+| `STREAM_BEHAVIOR_ALL_OR_NOTHING` | `len` bytes if that many have arrived, otherwise none | Not supported (fails) |
+
+- The calls return the number of bytes moved. A short count means the wait ended early
+  or there was nothing more to do. `stream_write` returns a code, not a count, so there a
+  short write is `CODE_TRUNCATED`.
+- **This only matters on a bus in slave mode**, where the remote master decides when
+  data moves. A master ignores the settings: its transfers always complete, and a master
+  read always returns exactly `len` bytes.
+- `stream_read_to_end` returns what has arrived and never waits, whatever
+  `read_behavior` says. On a master it returns 0.
+- The waits spin. They don't yield to other tasks yet.
+
+**A port can replace a stream function.** `spi_bus_init` assigns the generic ones and then
+calls `hal_spi_init`, so anything the port assigns to `bus->stream` there wins.
+
+**Where receive buffering lives.** A slave's received bytes are buffered in the port,
+behind `hal_spi_slave_take_rx`. Moving that buffer here is planned, but it needs an
+interrupt-safe critical section that generic code can use, and the framework doesn't
+have a working one yet (TODO.md §9a and §9b).
 
 Open work is in [TODO.md](../../../TODO.md) §9a.

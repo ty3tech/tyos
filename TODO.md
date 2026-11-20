@@ -270,8 +270,37 @@ Later that day chip select was changed to the rules in
 `spi_slave_begin_transfer` and `spi_slave_end_transfer`. `spi_loopback` passed again on
 hardware with that version (reported by Tye).
 
+On 2026-11-20 the generic SPI logic moved out of the rp2 port (Tye's goal; sections 13
+and 14 of the notes). One function in `src/os/io/spi.c` now does every transfer, the
+stream functions are generic, the port provides four hardware calls that never wait, and
+whether a call waits is read from the bus stream's config
+([src/os/io/README.md](src/os/io/README.md#moving-data-one-path-and-whether-a-call-waits)).
+The `bool blocking` arguments are gone. `spi_loopback` passed on hardware with this
+version the same day (reported by Tye): master writes through the stream and through
+`spi_bus_write`, slave reads through `stream_read` and `spi_bus_read` with
+`STREAM_BEHAVIOR_AVAILABLE`.
+
 Still open:
 
+- [ ] **SPI paths that have never run on hardware:** a master read, the stream's byte
+      functions, the waiting behaviours on a slave (`BLOCK_TIMEOUT`, `BLOCK_WAIT`,
+      `ALL_OR_NOTHING`), and any write on a slave bus. Extend `spi_loopback` to cover
+      them, starting with the slave replying to the master.
+- [ ] **Move the slave receive buffer into the generic layer** (the part of the
+      refactor that was left out). It is a flat 128-byte array in the rp2 port, shifted
+      on partial reads, behind `hal_spi_slave_take_rx`. It should be a ring buffer owned
+      by the bus, with the port's interrupt handler only pushing bytes. Blocked on an
+      interrupt-safe critical section for generic code (§9b).
+- [ ] The blocking waits in `__spi_local_read` and `__spi_local_write` spin. Call
+      `yield()` once that is known to be safe from every context they run in.
+- [ ] Dormant ports (esp32 has prototypes only) need the four new HAL calls in place
+      of `hal_spi_write`, `hal_spi_read` and `hal_spi_read_write`.
+- [ ] `spi_slave_select(…, true, …)` without `SPI_MASTER_FLAG_AUTO_SET_TARGET` asserts CS
+      even when the slave is not the master's target (the bus may be configured for
+      another device). Decide whether that should fail. There is a question in the code.
+- [ ] `stream_init` (`src/os/core/stream.c`) reads `cfg->owner` after handling
+      `cfg == NULL`, so `stream_init(&s, NULL)` (as `__spi_reset` calls it) reads
+      through a NULL pointer.
 - [ ] **Pins are routed to the SPI block before the block is set up.**
       `__spi_bus_activate` sets the pin functions and then calls `hal_spi_activate`. On
       rp2 a slave is briefly an enabled master in between `spi_init` and `spi_set_slave`
@@ -280,17 +309,11 @@ Still open:
 - [ ] `__spi_bus_activate` sets a direction on each pin by signal name. On rp2 that is
       ignored once the pin has the SPI function, but another port may act on it. Decide
       whether direction belongs in the generic code or the port.
-- [ ] **Slave to master is untested and has no safe API.** A slave bus write goes through
-      `spi_write_blocking`, which waits for the transmit FIFO to empty and so blocks until
-      the master clocks. Add a non-blocking "load the slave's transmit FIFO" call.
-- [ ] `stream.read` (`__spi_stream_read`) on a slave bus still calls `spi_read_blocking`.
-      Make it read from the per-bus rx buffer like `read_to_end`.
-- [ ] The rx buffer is a flat 128-byte array that is shifted on partial reads. Replace it
-      with a ring buffer, as the UART has.
-- [ ] **A master can't read through the bus stream.** `__spi_stream_read`
-      (`src/ports/rp2/src/spi.c`) waits for received data before it starts clocking. A
-      master only receives while it clocks, so the wait always times out (2 s) and
-      nothing is read. A master read should clock straight away.
+- [ ] **Slave to master is untested.** The call now exists: a write on a slave bus
+      (`spi_bus_write`, or the stream) queues bytes with `hal_spi_slave_load_tx` and
+      follows `write_behavior`. Extend `spi_loopback` to have the slave reply. The only
+      queue is the 8-entry hardware FIFO, so a longer reply needs a software transmit
+      queue and the TX interrupt.
 - [ ] **The bus lock covers one transfer, not a whole select…deselect transaction.**
       Another thread could use the bus between two transfers that share one CS
       assertion. Also, `CFG_IO_SPI_ATOMIC_OPS` and `CFG_CORE_STREAM_ATOMIC_OPS` are not
@@ -330,6 +353,14 @@ Still open:
       should be queued by default (`CFG_IO_IRQ_ENQUEUE_EVENTS`).
 - [ ] `hal_irq_disable` does nothing for SPI, so the SPI block's interrupt mask stays set
       after a disable (only the NVIC line is turned off).
+- [ ] **There is no interrupt-safe critical section that generic code can use.**
+      `hal_irq_disable_all` on rp2350 (`src/ports/rp2/src/rp2350/rp2350_irq.c`) writes 0
+      to the NVIC set-enable register, which disables nothing (clearing needs the
+      clear-enable register), saves only the first 32 of 52 interrupts, and can't be
+      nested. `ring_buffer_t` (`src/os/core/bin.c`) updates shared length counters from
+      both the writer and the reader, so it is not safe with an interrupt on one side;
+      the rp2 UART uses it that way. Provide a small nestable "interrupts off / restore"
+      pair in the HAL and use it for buffers shared with interrupt handlers.
 
 ### 9c. GPIO
 

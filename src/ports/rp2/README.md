@@ -80,10 +80,11 @@ The stream functions in [src/spi.c](src/spi.c) follow them by running between
    `stream.read_to_end`, or just note the event and let the main loop collect it. Data
    nobody reads stays in the buffer until it fills; after that new bytes are dropped and
    counted.
-4. `stream.read_to_end` can also be polled from the main loop without subscribing. It
-   masks interrupts, empties the hardware FIFO into the same buffer, and returns what is
-   there. So it also returns the last few bytes of a message before their timeout
-   interrupt has fired.
+4. Every read on a slave bus (`stream.read_to_end`, `stream_read`, `spi_bus_read`) ends
+   up in `hal_spi_slave_take_rx`. It masks interrupts, empties the hardware FIFO into the
+   same buffer, and copies out what is there. So a read can be polled from the main loop
+   without subscribing, and it also returns the last few bytes of a message before their
+   timeout interrupt has fired.
 
 **One core is enough.** The SPI blocks shift bits in hardware. While the master's blocking
 write runs on a core, the slave's interrupt preempts it on the same core and empties the
@@ -94,7 +95,22 @@ The handler reads the data register directly. The pico-sdk's `spi_read_blocking`
 queues a transmit byte for every byte it reads and waits for room to do so, which can
 hang a slave.
 
+### What this port provides for moving data
+
+Since 2026-11-20 the port only makes the hardware calls. The bus lock, chip select, the
+stream functions and any waiting are in the generic layer
+([src/os/io/README.md](../../os/io/README.md#moving-data-one-path-and-whether-a-call-waits)).
+None of these waits for the device at the other end:
+
+| Call | Mode | On rp2 |
+| --- | --- | --- |
+| `hal_spi_transfer` | master | `spi_write_blocking`, `spi_read_blocking` or `spi_write_read_blocking`. They return once the last bit is out, so CS can be released straight after |
+| `hal_spi_slave_rx_count` | slave | Bytes waiting in the rx buffer and the hardware FIFO |
+| `hal_spi_slave_take_rx` | slave | Step 4 of the receive path above |
+| `hal_spi_slave_load_tx` | slave | Writes to the 8-entry TX FIFO while it has room. **Not run on hardware yet** |
+
 ### Known gaps
 
-Tracked in [TODO.md](../../../TODO.md) §9: a slave has no non-blocking way to load its
-transmit FIFO yet, and `stream.read` on a slave bus still uses the blocking SDK call.
+Tracked in [TODO.md](../../../TODO.md) §9: the slave to master direction is untested, a
+slave can only queue 8 bytes for sending at a time, and the receive buffer is still a
+flat array in this port.
