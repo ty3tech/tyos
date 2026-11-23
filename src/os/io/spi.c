@@ -70,6 +70,26 @@ code_t spi_device_init(spi_device_t *device, spi_bus_t *spi) {
     return CODE_SUCCESS;
 }
 
+code_t spi_device_master_init(spi_device_t *device, spi_bus_t *spi, spi_master_t *master) {
+    // debug_name_setf(device, "spi_device%i", spi->inst_num);
+    device->mode = SPI_MODE_MASTER;
+    device->slave = NULL;
+    device->master = master;
+    master->device = device;
+    debug_name_ref_set(device, master);
+    return CODE_SUCCESS;
+}
+
+code_t spi_device_slave_init(spi_device_t *device, spi_bus_t *spi, spi_slave_t *slave) {
+    // debug_name_setf(device, "spi_device%i", spi->inst_num);
+    device->mode = SPI_MODE_SLAVE;
+    device->master = NULL;
+    device->slave = slave;
+    slave->device = device;
+    debug_name_ref_set(device, slave);
+    return CODE_SUCCESS;
+}
+
 
 /********* SPI_BUS *********/
 static void __spi_reset(spi_bus_t *self) {
@@ -111,11 +131,11 @@ static code_t __spi_bus_end_op(spi_bus_t *self, spi_device_t *device) {
 // and end_op to wrap stream operations in atomic ops to prevent race conditions when multiple threads are using the same SPI bus
 static code_t __spi_stream_begin_op(stream_t *stream, stream_channel_t channel) {
     spi_bus_t *self = stream->impl;
-    return __spi_bus_begin_op(self, self->target);
+    return __spi_bus_begin_op(self, &self->local_device);
 }
 static code_t __spi_stream_end_op(stream_t *stream, stream_channel_t channel) {
     spi_bus_t *self = stream->impl;
-    return __spi_bus_end_op(self, self->target);
+    return __spi_bus_end_op(self, &self->local_device);
 }
 #endif
 #endif
@@ -250,11 +270,11 @@ code_t spi_bus_get_default_pins(spi_bus_t *self, io_pin_t **sck, io_pin_t **mosi
 code_t spi_bus_activate_master(spi_bus_t *self, spi_master_t *master, io_pin_t *sck, io_pin_t *mosi, 
     io_pin_t *miso, spi_master_flag_t flags) {
     validate_not_null(self, master);
-    if (self->local_device.master != NULL) {
+    if (self->local_device.master != NULL && self->local_device.master != master) {
         return error(CODE_INVALID_STATE, "spi bus already has a local_device, must first call spi_bus_deactivate");
     }
 
-    try_fail(spi_master_init(master, self, &self->local_device, flags, self->debug_name));
+    try_fail(spi_master_init(master, self, flags, self->debug_name));
     try_fail(__spi_bus_activate(self, sck, mosi, miso));
 
     return CODE_SUCCESS;
@@ -601,29 +621,30 @@ void spi_bus_dispose(spi_bus_t *self) {
 
 
 /********* SPI_MASTER *********/
-code_t spi_master_init(spi_master_t *self, spi_bus_t *bus, spi_device_t *device, spi_master_flag_t flags, char *name) {
-    validatec(self != NULL && bus != NULL && device != NULL, CODE_NULL_REF);
-
+code_t spi_master_init(spi_master_t *self, spi_bus_t *bus, spi_master_flag_t flags, char *name) {
+    validatec(self != NULL && bus != NULL, CODE_NULL_REF);
+    spi_device_t *device = &bus->local_device;
+    
     self->bus = bus;
-    self->device = device;
     self->target = NULL;
     self->flags = flags;
-    device->mode = SPI_MODE_MASTER;
-    device->master = self;
-
-    event_init(&self->on_target_change);
-
-    arraylist_config_t cfg = ARRAYLIST_CONFIG();
-    debug_name_setf(&cfg, "spi%i_slaves", bus->inst_num);
-    cfg.item_type.size_hint = sizeof(spi_slave_t);
-    cfg.item_type.datatype = DATATYPE_OBJECT;
-    arraylist_init(&self->slaves, &cfg);
+    self->device = device;
 
     if (name == NULL) {
         debug_name_setf(self, "spi%i_master", bus->inst_num);
     } else {
         debug_name_set(self, name);
     }
+    
+    try_fail(spi_device_master_init(device, bus, self)); 
+
+    try_fail(event_init(&self->on_target_change));
+
+    arraylist_config_t cfg = ARRAYLIST_CONFIG();
+    debug_name_setf(&cfg, "spi%i_slaves", bus->inst_num);
+    cfg.item_type.size_hint = sizeof(spi_slave_t);
+    cfg.item_type.datatype = DATATYPE_OBJECT;
+    try_fail(arraylist_init(&self->slaves, &cfg));
 
     return CODE_SUCCESS;
 }
@@ -833,16 +854,10 @@ code_t spi_slave_init(spi_slave_t *self, spi_bus_t *spi, spi_device_t *device, i
     if (device == NULL) {
         warn("spi_slave_init: device is NULL, creating new device");
         device = spi_device_create(spi);
+        validate_alloc(device);
     }
 
-    self->device = device;
-    if (self->device == NULL) {
-        warn("spi_slave_init: device is NULL, creating new device");
-        self->device = spi_device_create(spi);
-    }
-    device->slave = self;
-    device->mode = SPI_MODE_SLAVE;
-    debug_name_ref_set(self->device, self);
+    try_fail(spi_device_slave_init(device, spi, self));
 
     return CODE_SUCCESS;
 }
@@ -897,11 +912,11 @@ static code_t __spi_slave_select(spi_slave_t *self, bool selected) {
             return CODE_NO_CHANGE;
         }
 
-        if (selected) {
-            verbose("selecting CS pin[%u] for SPI slave%d", self->cs->pin_nums.gpio, self->inst_num);
-        } else {
-            verbose("deselecting CS pin[%u] for SPI slave%d", self->cs->pin_nums.gpio, self->inst_num);
-        }
+        // if (selected) {
+        //     verbose("selecting CS pin[%u] for SPI slave%d", self->cs->pin_nums.gpio, self->inst_num);
+        // } else {
+        //     verbose("deselecting CS pin[%u] for SPI slave%d", self->cs->pin_nums.gpio, self->inst_num);
+        // }
 
         io_pin_set_active(self->cs, selected);
 #if CFG_IO_SPI_CS_SETTLE_TIME_TICKS > 0

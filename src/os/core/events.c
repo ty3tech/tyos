@@ -23,16 +23,22 @@ void *queued_event_dispose_args(event_args_t *eargs) {
 
 event_t *event_create() {
     event_t *self = (event_t*)mem->alloc(sizeof(event_t));
-    return event_init(self);
+    code_t result = event_init(self);
+    if (result != CODE_SUCCESS) {
+        mem->free(self);
+        return NULL;
+    }
+    return self;
 }
 
-event_t *event_init(event_t *self) {
+code_t event_init(event_t *self) {
+    validate_not_null(self);
     self->subscriptions = NULL;
     self->subscriber_count = 0;
     self->on_emit_result = NULL;
     self->chain_event = NULL;
     self->chain_handler = NULL;
-    return self;
+    return CODE_SUCCESS;
 }
 
 code_t event_subscribe(event_t *event, event_handler_t callback, void *state) {

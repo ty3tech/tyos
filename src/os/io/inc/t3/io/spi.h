@@ -26,7 +26,8 @@ void spi_validate_config(serial_config_t *config);
 //**** SPI_DEVICE ****//
 spi_device_t *spi_device_create(spi_bus_t *spi);
 code_t spi_device_init(spi_device_t *device, spi_bus_t *spi);
-
+code_t spi_device_master_init(spi_device_t *device, spi_bus_t *spi, spi_master_t *master);
+code_t spi_device_slave_init(spi_device_t *device, spi_bus_t *spi, spi_slave_t *slave);
 
 //**** SPI_BUS ****//
 // initializes the spi_bus without activating it for use
@@ -84,8 +85,7 @@ void spi_bus_dispose(spi_bus_t *self);
 
 
 /********* SPI_MASTER *********/
-code_t spi_master_init(spi_master_t *self, spi_bus_t *bus, spi_device_t *device, 
-    spi_master_flag_t flags, char *name);
+code_t spi_master_init(spi_master_t *self, spi_bus_t *bus, spi_master_flag_t flags, char *name);
 code_t spi_master_add_slave(spi_master_t *self, spi_slave_t *slave);
 code_t spi_master_remove_slave(spi_master_t *self, spi_slave_t *slave);
 code_t spi_master_get_slave(spi_master_t *self, inst_num_t slave_inst, spi_slave_t **slave);

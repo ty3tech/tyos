@@ -73,7 +73,7 @@ extern event_coordinator_t *event_coordinator;
 
 
 event_t *event_create();
-event_t *event_init(event_t *self);
+code_t event_init(event_t *self);
 code_t event_subscribe(event_t *event, event_handler_t callback, void *state);
 bool event_unsubscribe(event_t *event, event_handler_t callback);
 bool event_is_subscribed(event_t *event, event_handler_t callback);

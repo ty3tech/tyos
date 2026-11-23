@@ -94,9 +94,7 @@ code_t arraylist_init(arraylist_t *self, arraylist_config_t *args) {
 
     container_config_t base_args = CONTAINER_CONFIG();
     base_args.mem = args->mem;
-#ifdef DEBUG
-    MEMCCPY_FROM(args->mem, base_args.debug_name, debug_name_get(args), 0, sizeof(debug_name_t));
-#endif
+    debug_name_set(&base_args, debug_name_get(args));
     base_args.init_capacity = maxu32(args->init_capacity, MIN_ARRAYLIST_CAPACITY);
     base_args.item_type = args->item_type;
     base_args.item_init = args->item_init;

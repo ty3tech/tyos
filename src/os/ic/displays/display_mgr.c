@@ -97,6 +97,7 @@ static code_t __init_spi(display_mgr_t *self, managed_display_config_t *config) 
     validatec(config != NULL, CODE_NULL_REF);
 
     display_mgr_bus_config_t *bus_config = &config->bus_config;
+    display_mgr_spi_config_t *spi_config = &bus_config->spi;
 
     validatec(self != NULL && bus_config != NULL, CODE_NULL_REF);
     validatec(bus_config->bus_type == DISPLAY_MGR_BUS_TYPE_SPI, CODE_INVALID_STATE);
@@ -104,52 +105,65 @@ static code_t __init_spi(display_mgr_t *self, managed_display_config_t *config) 
         bus_config->spi.sck != INST_NUM_INVALID && 
         bus_config->spi.mosi != INST_NUM_INVALID, CODE_INVALID_INST);
 
-
     board_t *board = board_get_local();
-    spi_bus_t *spi = board_get_spi(board, bus_config->spi.inst_num);
+    spi_bus_t *spi = spi_config->bus;
+    if (spi == NULL) {
+        spi = board_get_spi(board, bus_config->spi.inst_num);
+    }
+    validate_not_null(spi);
 
-    validatec(spi != NULL, CODE_INVALID_INST);
+    spi_master_t *master = spi_config->master;
+    if (master == NULL && spi->local_device.mode == SPI_MODE_MASTER ) {
+        master = spi->local_device.master;
+    }
+    validate_not_null(master);
+    spi_config->master = master;
 
-    io_pin_t *sck = board_claim_pin(board, bus_config->spi.sck, bus_config->pin_num_scheme);
-    io_pin_t *mosi = board_claim_pin(board, bus_config->spi.mosi, bus_config->pin_num_scheme);
+    // try_fail(spi_device_master_init(&spi->local_device, spi, spi_config->master));
+
+    io_pin_t *sck = board_claim_pin(board, spi_config->sck, bus_config->pin_num_scheme);
+    io_pin_t *mosi = board_claim_pin(board, spi_config->mosi, bus_config->pin_num_scheme);
 
     validatec(mosi != NULL && sck != NULL, CODE_INVALID_INST);
 
     io_pin_t *miso = NULL;
     io_pin_t *cs = NULL;
-    spi_slave_t *spi_slave = bus_config->spi.spi_slave;
-    spi_device_t *spi_dev = bus_config->spi.spi_dev;
+    spi_device_t *slave_dev = spi_config->slave_device;
+    if (slave_dev == NULL) {
+        warn("SPI slave device not specified, creating a new one");
+        slave_dev = spi_device_create(spi);
+        validate_alloc(slave_dev);
+    }
+    validate_not_null(slave_dev);
+    spi_config->slave_device = slave_dev;
+
+    spi_slave_t *slave = spi_config->slave;
+    if (slave == NULL && slave_dev->slave != NULL) {
+        slave = slave_dev->slave;
+    }
+    validate_not_null(slave);
+    spi_config->slave = slave;
+
+    // try_fail(spi_device_slave_init(slave_dev, spi, slave)); 
     
-    if (bus_config->spi.miso != INST_NUM_INVALID) {
-        miso = board_claim_pin(board, bus_config->spi.miso, bus_config->pin_num_scheme);
+    if (spi_config->miso != INST_NUM_INVALID) {
+        miso = board_claim_pin(board, spi_config->miso, bus_config->pin_num_scheme);
     }
-    if (bus_config->spi.cs != INST_NUM_INVALID) {
-        cs = board_claim_pin(board, bus_config->spi.cs, bus_config->pin_num_scheme);
-    }
-
-    if (spi_dev == NULL) {
-        spi_dev = spi_device_create(spi);
-        validatec(spi_dev != NULL, CODE_ALLOC_FAIL);
-        bus_config->spi.spi_dev = spi_dev;
-    } else {
-        spi_device_init(spi_dev, spi);
-    }
-
-    if (spi_slave == NULL) {
-        // spi_slave = spi_slave_create(spi, cs, spi_dev, "display_spi_slave", bus_config->bus_params.serial_config);
-        spi_slave = MALLOC0(sizeof(spi_slave_t));
-        bus_config->spi.spi_slave = spi_slave;
+    if (spi_config->cs != INST_NUM_INVALID) {
+        cs = board_claim_pin(board, spi_config->cs, bus_config->pin_num_scheme);
     }
 
     if_not_try_seq(
-        spi_bus_activate_master_mode(spi, sck, mosi, miso),
-        spi_slave_init(spi_slave, spi, cs, config->bus_config.spi.cs_active_mode, spi_dev, "display_spi_slave", config->display_config.bus_params.serial_config)
+        spi_bus_activate_master(spi, master, sck, mosi, miso, SPI_MASTER_FLAG_AUTO_SET_TARGET),
+        spi_slave_init(slave, spi, slave_dev, cs, spi_config->cs_active_mode, 
+            SPI_SLAVE_FLAG_NONE, "display_spi_slave", config->display_config.bus_params.serial_config),
+        spi_master_add_slave(master, slave)
     ) {
         if (miso != NULL) {
-            board_release_pin(board, bus_config->spi.miso, bus_config->pin_num_scheme);
+            board_release_pin(board, spi_config->miso, bus_config->pin_num_scheme);
         }
         if (cs != NULL) {
-            board_release_pin(board, bus_config->spi.cs, bus_config->pin_num_scheme);
+            board_release_pin(board, spi_config->cs, bus_config->pin_num_scheme);
         }
     }
 
@@ -163,7 +177,7 @@ static code_t __init_spi(display_mgr_t *self, managed_display_config_t *config) 
                 warn("DMA destination type for SPI display frame buffer is specified but not DMA_PERIPH_SPI_SLAVE_INST_NUM, this may lead to unintended behavior");
             } else {
                 config->frame_buf.config.dma_config.dest_type = DMA_PERIPH_SPI_DEVICE;
-                config->frame_buf.config.dma_config.dest = spi_dev;    
+                config->frame_buf.config.dma_config.dest = slave_dev;    
             }
         } 
     }
@@ -271,7 +285,7 @@ code_t display_mgr_add_ssd1309_spi(display_mgr_t *self, managed_display_config_t
 
     __ensure_component(display_t, config->display, display_allocd);
     
-    if_not_try(display_init_spi4(config->display, &display_driver_ssd1309, config->bus_config.spi.spi_slave, dc, rst, 
+    if_not_try(display_init_spi4(config->display, &display_driver_ssd1309, config->bus_config.spi.slave, dc, rst, 
         &DISPLAY_CONFIG(
             .rotation = config->rotation, 
             .resolution = config->resolution,
@@ -297,7 +311,7 @@ code_t display_mgr_add_ssd1351_spi(display_mgr_t *self, managed_display_config_t
     
     try_fail(__init_spi(self, config));
 
-    if_not_try(display_init_spi4(config->display, &display_driver_ssd1351, config->bus_config.spi.spi_slave, 
+    if_not_try(display_init_spi4(config->display, &display_driver_ssd1351, config->bus_config.spi.slave, 
         dc, rst, &DISPLAY_CONFIG(
             .rotation = config->rotation, 
             .resolution = config->resolution,
@@ -325,7 +339,7 @@ code_t display_mgr_add_st7735_spi(display_mgr_t *self, managed_display_config_t 
 
     try_fail(__init_spi(self, config));
 
-    if_not_try(st7735_spi_init(config->display, config->bus_config.spi.spi_slave, dc, rst, blk, 
+    if_not_try(st7735_spi_init(config->display, config->bus_config.spi.slave, dc, rst, blk, 
         config->rotation, config->resolution)) {
         __revert_component(config->display, display_allocd);
         return error(_os_code, "failed to initialize st7735 spi");
@@ -365,7 +379,7 @@ code_t display_mgr_add_st7789v2_spi(display_mgr_t *self, managed_display_config_
     config->display_config.bus_params.pins[DBUS_PINS_SPI4_RST] = rst;
 
     if_not_try(st7789v2_spi_init((st7789v2_t *)config->display_impl, config->display,
-        config->bus_config.spi.spi_slave, dc, rst, blk, &config->display_config)) {
+        config->bus_config.spi.slave, dc, rst, blk, &config->display_config)) {
         // &DISPLAY_CONFIG(
         //     .rotation = config->rotation, 
         //     .resolution = config->resolution,
@@ -423,11 +437,11 @@ code_t display_mgr_init(display_mgr_t *self) {
     
     self->default_display = NULL;
 
-    arraylist_config_t config = {
+    arraylist_config_t config = ARRAYLIST_CONFIG(
         .item_type.datatype = DATATYPE_PTR,
         .item_type.size_hint = sizeof(display_t *),
         .init_capacity = 4
-    };
+    );
     try_fail(arraylist_init(&self->displays, &config));
 
     return CODE_SUCCESS;

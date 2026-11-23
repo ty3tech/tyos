@@ -22,6 +22,7 @@ typedef enum {
 
 typedef struct {
     inst_num_t inst_num;
+    spi_bus_t *bus;
     inst_num_t sck;
     inst_num_t mosi;
     inst_num_t miso;
@@ -30,11 +31,13 @@ typedef struct {
     inst_num_t rst;
     inst_num_t blk;
     io_pin_active_mode_t cs_active_mode;
-    spi_slave_t *spi_slave;
-    spi_device_t *spi_dev;
+    spi_master_t *master;
+    spi_slave_t *slave;
+    spi_device_t *slave_device;
 } display_mgr_spi_config_t;
 #define DISPLAY_MGR_SPI_CONFIG_DEFAULT \
     .inst_num = INST_NUM_INVALID, \
+    .bus = NULL, \
     .sck = INST_NUM_INVALID, \
     .mosi = INST_NUM_INVALID, \
     .miso = INST_NUM_INVALID, \
@@ -43,8 +46,9 @@ typedef struct {
     .rst = INST_NUM_INVALID, \
     .blk = INST_NUM_INVALID, \
     .cs_active_mode = IO_PIN_ACTIVE_LOW, \
-    .spi_slave = NULL, \
-    .spi_dev = NULL
+    .master = NULL, \
+    .slave_device = NULL, \
+    .slave = NULL
 #define DISPLAY_MGR_SPI_CONFIG(...) CONFIG(display_mgr_spi_config_t, DISPLAY_MGR_SPI_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 typedef struct {

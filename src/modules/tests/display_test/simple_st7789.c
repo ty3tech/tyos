@@ -7,6 +7,7 @@ static canvas_t canvas;
 static display_t display;
 static st7789v2_t st7789v2;
 static spi_bus_t *spi = NULL;
+static spi_master_t spi_master;
 static spi_slave_t spi_slave;
 static spi_device_t spi_device;
 static component_log_t __dbus_log;
@@ -15,17 +16,16 @@ static frame_buf_t __frame_buf;
 code_t __simple_st7789_test() {
     spi = board_get_spi(sys.board, 0);
     validate_not_null(spi);
-    spi_bus_activate_master_mode(spi, 
+    spi_bus_activate_master(spi, &spi_master,
         board_get_pin(sys.board, DISPLAY_ST7789_SCK(0), PIN_NUM_SCHEME_GPIO),
         board_get_pin(sys.board, DISPLAY_ST7789_SDA(0), PIN_NUM_SCHEME_GPIO),
-        NULL);
+        NULL, SPI_MASTER_FLAG_AUTO_SET_TARGET);
 
-    spi_slave_init(&spi_slave, spi, 
+    spi_slave_init(&spi_slave, spi, &spi_device,
                     board_get_pin(sys.board, DISPLAY_ST7789_CS(0), PIN_NUM_SCHEME_GPIO),
-                    IO_PIN_ACTIVE_LOW,
-                    &spi_device, NULL, NULL);
+                    IO_PIN_ACTIVE_LOW, SPI_SLAVE_FLAG_AUTO_SELECT, NULL, NULL);
 
-    spi_bus_add_slave(spi, &spi_slave);
+    spi_master_add_slave(spi->local_device.master, &spi_slave);
 
     display_config_t config = DISPLAY_CONFIG(
         .resolution = &SIZE2(DISPLAY_ST7789_SPI0_WIDTH, DISPLAY_ST7789_SPI0_HEIGHT),
@@ -81,18 +81,18 @@ static void __write_byte(uint8_t byte) {
 }
 
 static void __write_command(uint8_t value) {
-    spi_slave_select(&spi_slave, true, true);
+    spi_slave_select(&spi_slave, true, false);
     dc_pin->value.set(dc_pin, false);
     __write_byte(value);
     dc_pin->value.set(dc_pin, true);
-    spi_slave_select(&spi_slave, false, true);
+    spi_slave_select(&spi_slave, false, false);
 }
 
 static void __write_data(uint8_t value) {
     dc_pin->value.set(dc_pin, true);
-    spi_slave_select(&spi_slave, true, true);
+    spi_slave_select(&spi_slave, true, false);
     __write_byte(value);
-    spi_slave_select(&spi_slave, false, true);
+    spi_slave_select(&spi_slave, false, false);
 }
 
 static void __write_addr(uint16_t addr1, uint16_t addr2) {
@@ -126,7 +126,7 @@ static void __write_color(color_t color, uint16_t size) {
 }
 
 static void __draw_filled_rect(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2, color_t color) {
-    spi_slave_select(&spi_slave, true, true);
+    spi_slave_select(&spi_slave, true, false);
     dc_pin->value.set(dc_pin, false);
     __write_byte(ST7789_CASET);
     dc_pin->value.set(dc_pin, true);
@@ -144,7 +144,7 @@ static void __draw_filled_rect(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y
         uint16_t size = y2 - y1 + 1;
         __write_color(color, size);
     }
-    spi_slave_select(&spi_slave, false, true);
+    spi_slave_select(&spi_slave, false, false);
 }
 
 static void __init() {
@@ -263,16 +263,17 @@ code_t simple_st7789_test() {
     if (spi == NULL) {
         spi = board_get_spi(sys.board, 0);
         validate_not_null(spi);
-        spi_bus_activate_master_mode(spi, 
+        spi_bus_activate_master(spi, &spi_master,
             board_get_pin(sys.board, DISPLAY_ST7789_SCK(0), PIN_NUM_SCHEME_GPIO),
             board_get_pin(sys.board, DISPLAY_ST7789_SDA(0), PIN_NUM_SCHEME_GPIO),
-            NULL);
+            NULL, SPI_MASTER_FLAG_AUTO_SET_TARGET);
 
-        spi_slave_init(&spi_slave, spi, 
-                        board_get_pin(sys.board, DISPLAY_ST7789_CS(0), PIN_NUM_SCHEME_GPIO),
-                        IO_PIN_ACTIVE_LOW,
-                        &spi_device, NULL, NULL);
+        spi_slave_init(&spi_slave, spi, &spi_device,
+                    board_get_pin(sys.board, DISPLAY_ST7789_CS(0), PIN_NUM_SCHEME_GPIO),
+                    IO_PIN_ACTIVE_LOW, SPI_SLAVE_FLAG_AUTO_SELECT, NULL, NULL);
 
+        try_fail(spi_master_add_slave(&spi_master, &spi_slave));
+                    
         dc_pin = board_get_pin(sys.board, DISPLAY_ST7789_DC(0), PIN_NUM_SCHEME_GPIO);
         io_pin_config_out(dc_pin, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, IO_PIN_ACTIVE_LOW, true);
 

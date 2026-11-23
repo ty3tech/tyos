@@ -44,8 +44,9 @@ time_base_t __test_elapsed = 0;
 // TODO: display should be an array to support multi-display tests
 st7789v2_t st7789v2;
 spi_bus_t *spi = NULL;
+spi_master_t spi_master;
 spi_slave_t spi_slave[2];
-spi_device_t spi_device[2];
+spi_device_t spi_slave_device[2];
 i2c_t *i2c = NULL;
 i2c_dev_t ssd1306_i2c;
 // canvas_t canvas;
@@ -88,6 +89,7 @@ static void __frame_buf_dma_finished(event_args_t *eargs);
 static void __test_frame_buf_dma();
 static void __next_frame(event_args_t *eargs);
 
+
 // static void __ssd1306_config(uint8_t disp_num, managed_display_config_t *cfg) {
 #define CONFIGURE_SSD1306(_n, _cfg) \
     _cfg->driver_type = DISPLAY_DRIVER_SSD1306; \
@@ -109,8 +111,9 @@ static void __next_frame(event_args_t *eargs);
     _cfg->resolution = &SIZE2(DISPLAY_ST7789_WIDTH(_n), DISPLAY_ST7789_HEIGHT(_n)); \
     _cfg->bus_config.bus_type = DISPLAY_MGR_BUS_TYPE_SPI; \
     _cfg->bus_config.spi.inst_num = _n; \
-    _cfg->bus_config.spi.spi_slave = &spi_slave[_n]; \
-    _cfg->bus_config.spi.spi_dev = &spi_device[_n]; \
+    _cfg->bus_config.spi.master = &spi_master; \
+    _cfg->bus_config.spi.slave = &spi_slave[_n]; \
+    _cfg->bus_config.spi.slave_device = &spi_slave_device[_n]; \
     _cfg->bus_config.spi.sck = DISPLAY_ST7789_SCK(_n); \
     _cfg->bus_config.spi.mosi = DISPLAY_ST7789_SDA(_n); \
     _cfg->bus_config.spi.cs = DISPLAY_ST7789_CS(_n); \
@@ -119,7 +122,7 @@ static void __next_frame(event_args_t *eargs);
     _cfg->bus_config.spi.blk = DISPLAY_ST7789_BLK(_n); \
     _cfg->display_config.bus_params.log = &__dbus_log; \
     _cfg->frame_buf.type = FRAME_BUF_TYPE; \
-    _cfg->frame_buf.config = FRAME_BUF_CONFIG_ARGS;
+    _cfg->frame_buf.config = FRAME_BUF_CONFIG_ARGS; \
 
 // typedef struct {
 //     inst_num_t inst_num;
@@ -144,7 +147,7 @@ static void __next_frame(event_args_t *eargs);
     else fatal(CODE_UNIMPLEMENTED, "display driver type %d config not implemented", _type);
 
 code_t display_test_init() {
-    return CODE_SUCCESS;
+    // return CODE_SUCCESS;
 
     if (DISPLAY_TEST_COUNT < 1) {
         fatal(CODE_UNINITIALIZED, "At least one display test must be enabled");
@@ -154,9 +157,9 @@ code_t display_test_init() {
     code_t result = CODE_SUCCESS;
     uint8_t disp_num = 0; 
 
-    sleep_ms(250); // to allow vregs to stabilize?
+    //sleep_ms(250); // to allow vregs to stabilize?
     
-    display_mgr_init(&__display_mgr);
+    try_fail(display_mgr_init(&__display_mgr));
 
     // initial display to driver index mapping
     uint8_t offset = 0;
@@ -279,7 +282,7 @@ static void __on_test_completed(event_args_t *eargs) {
 
 code_t display_test_start() {
     // TODO: called on first frame when the module should start functioning
-    return simple_st7789_test();
+    // return simple_st7789_test();
     
 #if OS_CAPS(CORE_PERF)
     if (__use_perf_counters) {
@@ -384,11 +387,11 @@ code_t display_test_get_streams(stream_t **send, stream_t **recv) {
 // }
 
 code_t display_test_update() {
-    sleep_ms(1000); // to allow vregs to stabilize?
+    // sleep_ms(1000); // to allow vregs to stabilize?
 
-    return simple_st7789_test();
+    // return simple_st7789_test();
 
-    return CODE_SUCCESS;
+    // return CODE_SUCCESS;
     elapsed_frame += sys.clk.elapsed;
     elapsed_total += sys.clk.elapsed;
     frame_count++;
