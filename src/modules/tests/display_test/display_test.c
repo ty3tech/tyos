@@ -203,6 +203,8 @@ code_t display_test_init() {
         state->dpf = 0;
         state->frame_count = 0;
 
+        disp->display->bus.log->config.threshold = LOG_DEBUG;
+
         // TODO: not sure exactly why we're doing this... may have had some logical reason at one point
         // but not sure now why only mono displays should have inverted colors?
         if (color_mode_bitdepth(display_get_color_mode(disp->display)) == 1) {
@@ -230,6 +232,7 @@ code_t display_test_init() {
         event_subscribe(&test->on_completed, __on_test_completed, test);
     }
 
+    
     return result;
 }
 
@@ -245,18 +248,23 @@ static code_t __start_test(uint8_t display_index, display_test_type_t test_index
     
     switch (test_type) {
         case DISPLAY_TEST_FLASH_FILL:
+            info(">>>> starting flash fill test for display %d", tester->state->display_index);
             flash_fill_test_init(tester);
             break;
         case DISPLAY_TEST_PIXEL_FLOOD:
+            info(">>>> starting pixel flood test for display %d", tester->state->display_index);
             px_flood_test_init(tester);
             break;
         case DISPLAY_TEST_SHAPES:
+            info(">>>> starting shapes test for display %d", tester->state->display_index);
             try_fail(shapes_test_init(tester));
             break;
         case DISPLAY_TEST_GUI:
+            info(">>>> starting GUI test for display %d", tester->state->display_index);
             try_fail(gui_test_init(tester));
             break;
         case DISPLAY_TEST_FONTS:
+            info(">>>> starting font test for display %d", tester->state->display_index);
             try_fail(font_test_init(tester));
             break;
         default:

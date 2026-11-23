@@ -541,6 +541,8 @@ class T3ConfigDoc(T3ConfigSection):
 @click.command(cls=GtrpalCommand, help="generates system config files from t3_config.yaml")
 @click.pass_context
 def tyos_gen_config(ctx):
+    # TODO: this doesn't actually generate the config files, it just prints the default config
+    # TODO: implement actual config file generation instead of just printing the default config
     cfg = T3ConfigDoc.default()
     print(cfg)
     return 0

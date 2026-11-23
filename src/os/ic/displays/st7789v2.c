@@ -319,25 +319,27 @@ static byte_t *__st7789v2_get_init_args(display_t *display, byte_t init_args_dat
     return init_args_data;
 }
 
-st7789v2_t *st7789v2_create(display_t *display, io_pin_t *dc, io_pin_t *rst, 
-    io_pin_t *blk, display_config_t *config) {
-    st7789v2_t *self = mem->alloc(sizeof(st7789v2_t));
-
-    if (self == NULL) {
-        error(CODE_ALLOC_FAIL, "st7789v2_create: failed to alloc st7789v2_t");
-        return NULL;
-    }
-
-    if_not_try(st7789v2_init(self, display, dc, rst, blk, config)) {
-        mem->free(self);
-        return NULL;
-    }
-
-    return self;
+static code_t __st77892v2_spi_config(serial_config_t *config) {
+    validate(config != NULL);
+    config->baudrate = ST7789v2_MAX_BAUDRATE;
+    config->byteorder = BYTE_ORDER_MSB;
+    return serial_config_set_mode(config, SERIAL_MODE_0);
 }
 
-static code_t __st7789v2_init(st7789v2_t *self, display_t *display, io_pin_t *dc, io_pin_t *rst, 
-    io_pin_t *blk, display_config_t *config, bool init_display) {
+static code_t __st77892v2_spi3_config(serial_config_t *config) {
+    try_fail(__st77892v2_spi_config(config));
+    // +1 bit for D/C before each byte
+    config->data_bits = SERIAL_DATABITS_9;
+    return CODE_SUCCESS;
+}
+
+static code_t __st77892v2_spi4_config(serial_config_t *config) {
+    try_fail(__st77892v2_spi_config(config));
+    config->data_bits = SERIAL_DATABITS_8;
+    return CODE_SUCCESS;
+}
+
+static code_t __st7789v2_init(st7789v2_t *self, display_t *display, io_pin_t *blk, display_config_t *config, bool init_display) {
     if (config == NULL) {
         config = &DISPLAY_CONFIG();
     }
@@ -386,37 +388,26 @@ static code_t __st7789v2_init(st7789v2_t *self, display_t *display, io_pin_t *dc
     display->set_rotation = __st7789v2_display_set_rotation;
 
     if (init_display) {
-        // if not, we are being called from st7789v2_spi_init or another interface entry point that will call display_init
+        // if not, we are being called from st7789v2_spi4_init or another interface entry point that will call display_init
         try_fail(display_init(display, &display_driver_st7789v2, config));
     }
     
     return CODE_SUCCESS;
 }
 
-code_t st7789v2_init(st7789v2_t *self, display_t *display, io_pin_t *dc, io_pin_t *rst, 
+code_t st7789v2_init(st7789v2_t *self, display_t *display, 
     io_pin_t *blk, display_config_t *config) {
-    return __st7789v2_init(self, display, dc, rst, blk, config, true);
+    return __st7789v2_init(self, display, blk, config, true);
+}
+
+code_t st7789v2_spi3_init(st7789v2_t *self, display_t *display, spi_slave_t *spi_slave, io_pin_t *rst,
+    io_pin_t *blk, display_config_t *config) {
+    // TODO: implement SPI3 initialization, need SPI bus to transmit a D/C bit before each data/command byte
+    return error(CODE_UNIMPLEMENTED, "st7789v2_spi3_init is not yetimplemented");
 }
 
 #if OS_CAPS(IO_SPI)
-st7789v2_t *st7789v2_spi_create(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, 
-    io_pin_t *blk, display_config_t *config) {
-    // TODO: make impl an arg so we don't alloc here?
-    st7789v2_t *self = MALLOC0(sizeof(st7789v2_t));
-    if (self == NULL) {
-        error(CODE_ALLOC_FAIL, "st7789v2_spi_create: failed to alloc st7789v2_spi_create_t");
-        return NULL;
-    }
-
-    if_not_try(st7789v2_init(self, display, dc, rst, blk, config)) {
-        FREE(self);
-        return NULL;
-    }
-
-    return self;
-}
-
-code_t st7789v2_spi_init(st7789v2_t *self, display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, 
+code_t st7789v2_spi4_init(st7789v2_t *self, display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, 
     io_pin_t *blk, display_config_t *config) {
     validate_not_null(spi_slave);
 
@@ -424,59 +415,20 @@ code_t st7789v2_spi_init(st7789v2_t *self, display_t *display, spi_slave_t *spi_
         config = &DISPLAY_CONFIG();
     }
 
-    spi_slave->config.baudrate = display_driver_st7789v2.max_speed_hz;
+    // TODO: ignore spi_slave config entirely? or honor it's requested baud rate?
+    try_fail(__st77892v2_spi4_config(&spi_slave->config));
+    config->bus_params.serial_config = &spi_slave->config;
+
     config->bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
     config->bus_params.impl = spi_slave;
     config->bus_params.pins[DBUS_PINS_SPI_CS] = spi_slave->cs;
     config->bus_params.pins[DBUS_PINS_RST] = rst;
     config->bus_params.pins[DBUS_PINS_SPI4_DC] = dc;
 
-    __st7789v2_init(self, display, dc, rst, blk, config, false);
+    try_fail(__st7789v2_init(self, display, blk, config, false));
+    try_fail(display_init_spi4(display, &display_driver_st7789v2, spi_slave, dc, rst, config));
 
-    // TODO: most of the below code is duplicated from st7789v2_init, merge these two
-    // this means we need to pass in a display_config_t to st7789v2_spi_init
-    // self->madctl = __st7789v2_madctl_from_reg(0b00000000);
-    // self->display = display;
-    // display->impl = self;
-
-
-
-    // display_config_t params = {
-    //     .display_impl = self,
-    //     .resolution = resolution,
-    //     .rotation = rot,
-    //     .set_rotation = __st7789v2_display_init_rotation,
-    //     .set_backlight = NULL,
-    //     .set_color_mode = __st7789v2_set_color_mode,
-    //     .init_args = (byte_t[1]){ __st7789v2_madctl_to_reg(self->madctl)},
-    //     .get_init_args = __st7789v2_get_init_args,
-    //     .bus_params = {
-    //         .interface = DISPLAY_BUS_INTERFACE_SPI4,
-    //         .impl = spi_slave,
-    //         .custom_interface = custom_interface
-    //     }
-    // };
-
-// #if HAL_CAPS(PWM_OUT)
-//     if (blk != NULL) {
-//         pwmout_result_t result;
-//         pwmout_t *pwm = pwmout_create(blk, 1000, 100000, false, &result);
-//         if (result == PWMOUT_OK) {
-//             self->backlight_pwm = pwm;
-
-//             st7789v2_set_backlight(self, 1.0);
-//             params.set_backlight = __st7789v2_display_set_backlight;
-//         } else {
-//             self->backlight_pwm = NULL;
-//             error(CODE_ERROR, "failed to create pwmout for backlight, pwmout_result: %i", result);
-//         }
-//     } else {
-//         self->backlight_pwm = NULL;
-//     }
-// #endif
-    
-    display_init_spi4(display, &display_driver_st7789v2, spi_slave, dc, rst, config);
-
+    // TODO: is there a reason we're setting this after initialization?
     display->set_rotation = __st7789v2_display_set_rotation;
 
 
@@ -507,9 +459,14 @@ display_driver_t display_driver_st7789v2 = (display_driver_t){
         },
         .len = 4,
     },
-    .max_speed_hz = FREQ_MHZ(40),
+    .max_speed_hz = ST7789v2_MAX_BAUDRATE,
+      // These serial_config defaults are not really used, as they will be setup depending on the specific variant used.
     .serial_config = SERIAL_CONFIG(
-        .baudrate = FREQ_MHZ(40),
+        .baudrate = ST7789v2_MAX_BAUDRATE,
+        .data_bits = SERIAL_DATABITS_8,
+        .bitorder = BIT_ORDER_MSB,
+        .phase = SERIAL_PHASE_0,
+        .polarity = SERIAL_POLARITY_0,
     ),
     .supported_color_modes = {
         .len = 4,

@@ -12,13 +12,13 @@ t3:
         # or hierarchical and relative to the section they are in (cfg.core.log.DEF_LOG_SEVERITY)
         core:
             stream:
-                ATOMIC_OPS: true
+                ATOMIC_OPS: false
         ic:
             DISPLAYS_LOG_DBUS_DATA: true
         io:
             spi:
-                ATOMIC_OPS: true
-                CS_SETTLE_TIME_TICKS: 5
+                ATOMIC_OPS: false
+                CS_SETTLE_TIME_TICKS: 0
         sys:
             SYSTICK_ENABLED: true
             SYSTICK_HZ: 1000

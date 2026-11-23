@@ -33,7 +33,7 @@ code_t __simple_st7789_test() {
             .log = &__dbus_log,
         }
     );
-    try_fail(st7789v2_spi_init(&st7789v2, &display, &spi_slave, 
+    try_fail(st7789v2_spi4_init(&st7789v2, &display, &spi_slave, 
                 board_get_pin(sys.board, DISPLAY_ST7789_DC(0), PIN_NUM_SCHEME_GPIO), 
                 board_get_pin(sys.board, DISPLAY_ST7789_RST(0), PIN_NUM_SCHEME_GPIO),
                 board_get_pin(sys.board, DISPLAY_ST7789_BLK(0), PIN_NUM_SCHEME_GPIO), 

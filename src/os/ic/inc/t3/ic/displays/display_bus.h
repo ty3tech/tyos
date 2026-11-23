@@ -102,8 +102,10 @@ typedef enum {
 #define DBUS_PIN_INACTIVE(pin) (DBUS_OP_INACTIVE), (pin)
 #define DBUS_SEQ(seq_type) (DBUS_OP_RUN_SEQ), (seq_type)
 
+// potentially common to all interfaces
 #define DBUS_PINS_RST 0
 
+// common to all SPI interfaces
 #define DBUS_PINS_SPI_CS 1
 
 #define DBUS_PINS_SPI4_RST DBUS_PINS_RST
@@ -120,12 +122,39 @@ typedef enum {
 
 #define DBUS_PINS_MAX_COUNT 3
 
+// ensure default active/inactive and command/data mode macros are defined if not user-defined
+#ifndef DBUS_PINS_SPI_CS_ACTIVE
+#ifdef DBUS_PINS_SPI_CS_INACTIVE
+#define DBUS_PINS_SPI_CS_ACTIVE (!DBUS_PINS_SPI_CS_INACTIVE)
+#else
 #define DBUS_PINS_SPI_CS_ACTIVE 0
-#define DBUS_PINS_SPI_CS_INACTIVE 1
-#define DBUS_PINS_SPI4_DC_CMD_MODE 0
-#define DBUS_PINS_SPI4_DC_DATA_MODE 1
+#endif
+#endif
+#ifndef DBUS_PINS_SPI_CS_INACTIVE
+#define DBUS_PINS_SPI_CS_INACTIVE (!DBUS_PINS_SPI_CS_ACTIVE)
+#endif
+
+#ifndef DBUS_PINS_SPI3_DC_CMD_MODE
+#ifdef DBUS_PINS_SPI3_DC_DATA_MODE
+#define DBUS_PINS_SPI3_DC_CMD_MODE (!DBUS_PINS_SPI3_DC_DATA_MODE)
+#else
+#define DBUS_PINS_SPI3_DC_CMD_MODE 0
+#endif
+#endif
+#ifndef DBUS_PINS_SPI3_DC_DATA_MODE
+#define DBUS_PINS_SPI3_DC_DATA_MODE (!DBUS_PINS_SPI3_DC_CMD_MODE)
+#endif
+
+#ifndef DBUS_PINS_RST_ACTIVE
+#ifdef DBUS_PINS_RST_INACTIVE
+#define DBUS_PINS_RST_ACTIVE (!DBUS_PINS_RST_INACTIVE)
+#else
 #define DBUS_PINS_RST_ACTIVE 0
-#define DBUS_PINS_RST_INACTIVE 1
+#endif
+#endif
+#ifndef DBUS_PINS_RST_INACTIVE
+#define DBUS_PINS_RST_INACTIVE (!DBUS_PINS_RST_ACTIVE)
+#endif
 
 
 typedef struct __display_bus_custom_interface display_bus_custom_interface_t;

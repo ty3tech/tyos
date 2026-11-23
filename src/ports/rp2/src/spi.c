@@ -101,8 +101,8 @@ serial_config_t __spi_default_config = SERIAL_CONFIG(
     .baudrate = SPI_DEF_BAUDRATE,
     .bitorder = BIT_ORDER_MSB,
     .data_bits = SERIAL_DATABITS_8,
-    .phase = SPI_PHASE_0,
-    .polarity = SPI_POLARITY_0,
+    .phase = SERIAL_PHASE_0,
+    .polarity = SERIAL_POLARITY_0,
 );
 
 
@@ -322,8 +322,8 @@ void hal_spi_default_config(serial_config_t *config) {
     // config->baudrate = SPI_DEF_BAUDRATE;
     // config->bitorder = BIT_ORDER_MSB;
     // config->data_bits = SERIAL_DATABITS_8;
-    // config->phase = SPI_PHASE_0;
-    // config->polarity = SPI_POLARITY_0;
+    // config->phase = SERIAL_PHASE_0;
+    // config->polarity = SERIAL_POLARITY_0;
 }
 
 code_t hal_spi_activate(spi_bus_t *self) {
@@ -371,8 +371,8 @@ code_t hal_spi_activate(spi_bus_t *self) {
 
         // self->config.baudrate = self->actual_baudrate;
         // self->config.data_bits = SERIAL_DATABITS_8;
-        // self->config.polarity = SPI_POLARITY_0;
-        // self->config.phase = SPI_PHASE_0;
+        // self->config.polarity = SERIAL_POLARITY_0;
+        // self->config.phase = SERIAL_PHASE_0;
         // self->config.bitorder = BIT_ORDER_MSB;
 
         code_t result = CODE_SUCCESS;

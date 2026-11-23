@@ -121,8 +121,8 @@ static code_t __init_spi(display_mgr_t *self, managed_display_config_t *config) 
 
     // try_fail(spi_device_master_init(&spi->local_device, spi, spi_config->master));
 
-    io_pin_t *sck = board_claim_pin(board, spi_config->sck, bus_config->pin_num_scheme);
-    io_pin_t *mosi = board_claim_pin(board, spi_config->mosi, bus_config->pin_num_scheme);
+    io_pin_t *sck = board_get_pin(board, spi_config->sck, bus_config->pin_num_scheme);
+    io_pin_t *mosi = board_get_pin(board, spi_config->mosi, bus_config->pin_num_scheme);
 
     validatec(mosi != NULL && sck != NULL, CODE_INVALID_INST);
 
@@ -147,10 +147,10 @@ static code_t __init_spi(display_mgr_t *self, managed_display_config_t *config) 
     // try_fail(spi_device_slave_init(slave_dev, spi, slave)); 
     
     if (spi_config->miso != INST_NUM_INVALID) {
-        miso = board_claim_pin(board, spi_config->miso, bus_config->pin_num_scheme);
+        miso = board_get_pin(board, spi_config->miso, bus_config->pin_num_scheme);
     }
     if (spi_config->cs != INST_NUM_INVALID) {
-        cs = board_claim_pin(board, spi_config->cs, bus_config->pin_num_scheme);
+        cs = board_get_pin(board, spi_config->cs, bus_config->pin_num_scheme);
     }
 
     if_not_try_seq(
@@ -159,12 +159,19 @@ static code_t __init_spi(display_mgr_t *self, managed_display_config_t *config) 
             SPI_SLAVE_FLAG_NONE, "display_spi_slave", config->display_config.bus_params.serial_config),
         spi_master_add_slave(master, slave)
     ) {
+        if (sck != NULL) {
+            board_release_pin(board, spi_config->sck, bus_config->pin_num_scheme);
+        }
+        if (mosi != NULL) {
+            board_release_pin(board, spi_config->mosi, bus_config->pin_num_scheme);
+        }
         if (miso != NULL) {
             board_release_pin(board, spi_config->miso, bus_config->pin_num_scheme);
         }
         if (cs != NULL) {
             board_release_pin(board, spi_config->cs, bus_config->pin_num_scheme);
         }
+        return error(_os_code, "failed to initialize SPI bus or slave");
     }
 
     config->display_config.bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
@@ -378,7 +385,7 @@ code_t display_mgr_add_st7789v2_spi(display_mgr_t *self, managed_display_config_
     config->display_config.bus_params.pins[DBUS_PINS_SPI4_DC] = dc;
     config->display_config.bus_params.pins[DBUS_PINS_SPI4_RST] = rst;
 
-    if_not_try(st7789v2_spi_init((st7789v2_t *)config->display_impl, config->display,
+    if_not_try(st7789v2_spi4_init((st7789v2_t *)config->display_impl, config->display,
         config->bus_config.spi.slave, dc, rst, blk, &config->display_config)) {
         // &DISPLAY_CONFIG(
         //     .rotation = config->rotation, 
@@ -422,7 +429,7 @@ static void display_mgr_add_st7789v2_pio(display_mgr_t *self, io_pin_t *dc, io_p
     else 
     {
         __init_spi(disp_num);
-        st7789v2_spi_init(&st7789v2, &display_test_mod.display, &spi_slave[disp_num], dc, rst, blk, 
+        st7789v2_spi4_init(&st7789v2, &display_test_mod.display, &spi_slave[disp_num], dc, rst, blk, 
             &DISPLAY_CONFIG(.rotation = DRAWING_SURFACE_ROTATION_90, .resolution = &(size2_t){.width = 170, .height = 320}));
     }
     

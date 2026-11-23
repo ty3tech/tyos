@@ -109,11 +109,32 @@ static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_
         display_dim_t ystart = y0 + offset.y;
         display_dim_t xend = x0 + offset.x + (w - 1);
         display_dim_t yend = y0 + offset.y + (h - 1);
-        byte_t data[8] =  { 
-            (xstart >> 8) & 0xff, xstart & 0xff, 
-            (xend >> 8) & 0xff, xend & 0xff, 
-            (ystart >> 8) & 0xff, ystart & 0xff,
-            (yend >> 8) & 0xff, yend & 0xff };
+        byte_t data[8];
+
+        if (self->driver->serial_config.byteorder == BYTE_ORDER_LSB) {
+            // byte_t data[8] =  { 
+            //     (xstart >> 8) & 0xff, xstart & 0xff, 
+            //     (xend >> 8) & 0xff, xend & 0xff, 
+            //     (ystart >> 8) & 0xff, ystart & 0xff,
+            //     (yend >> 8) & 0xff, yend & 0xff };
+            data[0] = (xstart >> 8) & 0xff;
+            data[1] = xstart & 0xff;
+            data[2] = (xend >> 8) & 0xff;
+            data[3] = xend & 0xff;
+            data[4] = (ystart >> 8) & 0xff;
+            data[5] = ystart & 0xff;
+            data[6] = (yend >> 8) & 0xff;
+            data[7] = yend & 0xff;
+        } else {
+            data[0] = xstart & 0xff;
+            data[1] = (xstart >> 8) & 0xff;
+            data[2] = xend & 0xff;
+            data[3] = (xend >> 8) & 0xff;
+            data[4] = ystart & 0xff;
+            data[5] = (ystart >> 8) & 0xff;
+            data[6] = yend & 0xff;
+            data[7] = (yend >> 8) & 0xff;
+        }
 
         return display_bus_run_seq(&self->bus, self->driver->set_addr_win_seq, data);
 

@@ -10,6 +10,8 @@
 #if OS_CAPS(IO_SPI)
 
 #define IO_SPI_NO_INSTANCE 0xff
+#define __MASTER_CS_PIN_MODE CFG_IO_SPI_CS_USE_GPIO ? IO_PIN_FUNC_GPIO : IO_PIN_FUNC_SPI
+
 
  static code_t __spi_slave_select(spi_slave_t *self, bool selected);
 
@@ -36,8 +38,8 @@ WEAK void hal_spi_default_config(serial_config_t *config) {
         .baudrate = SPI_DEF_BAUDRATE,
         .bitorder = BIT_ORDER_MSB,
         .data_bits = SERIAL_DATABITS_8,
-        .phase = SPI_PHASE_0,
-        .polarity = SPI_POLARITY_0
+        .phase = SERIAL_PHASE_0,
+        .polarity = SERIAL_POLARITY_0
     );
 }
 
@@ -49,8 +51,8 @@ void spi_validate_config(serial_config_t *config) {
     if (config->baudrate < SPI_MIN_BAUDRATE || 
         config->bitorder > BIT_ORDER_MSB || 
         config->data_bits < 5 || config->data_bits > 9 ||
-        config->polarity > SPI_POLARITY_1 || 
-        config->phase > SPI_PHASE_1) {
+        config->polarity > SERIAL_POLARITY_1 || 
+        config->phase > SERIAL_PHASE_1) {
             spi_default_config(config);
     }
 }
@@ -237,6 +239,8 @@ code_t __spi_bus_activate(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin
                 // TODO: should this fail the activation?
                 warn("spi%u failed to claim pin%u (%s)", self->inst_num, self->local_device.slave->cs->pin_nums.gpio, "CS");
             }
+            // if configured as a local slave, allow SPI hardware to control the CS pin
+            // GPIO for CS is only applicable to the SPI master
             io_pin_config_in(self->local_device.slave->cs, IO_PIN_FUNC_SPI, IO_DRIVE_DEFAULT, false);
         } 
     } else {
@@ -821,11 +825,13 @@ code_t spi_slave_init(spi_slave_t *self, spi_bus_t *spi, spi_device_t *device, i
         // the local instance in slave mode: CS is an input driven by the remote master.
         // stop driving the pin here; the HAL routes it to the SPI hardware when the bus
         // is activated. the pull keeps us deselected while nothing drives the line.
-        self->cs = io_pin_config_in(cs, IO_PIN_FUNC_GPIO,
+        // TODO: should this be IO_PIN_FUNC_GPIO or IO_PIN_FUNC_SPI? or honor the CFG_IO_SPI_CS_USE_GPIO config?
+        self->cs = io_pin_config_in(cs, IO_PIN_FUNC_SPI,
             cs_active_mode == IO_PIN_ACTIVE_LOW ? IO_PULL_UP : IO_PULL_DOWN, cs_active_mode);
     } else {
         // a remote peripheral: CS is our output, and starts at its inactive level
-        self->cs = io_pin_config_out(cs, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, cs_active_mode,
+
+        self->cs = io_pin_config_out(cs, __MASTER_CS_PIN_MODE, IO_DRIVE_DEFAULT, cs_active_mode,
             cs_active_mode == IO_PIN_ACTIVE_LOW);
     }
     validate_not_null(self->cs);

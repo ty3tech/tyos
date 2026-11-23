@@ -15,7 +15,7 @@
 #define TFT_ENABLE_ALL 1
 #define ST7789v2_DRIVER_WIDTH 240
 #define ST7789v2_DRIVER_HEIGHT 320
-
+#define ST7789v2_MAX_BAUDRATE FREQ_MHZ(40)
 
 extern display_driver_t display_driver_st7789v2;
 
@@ -232,16 +232,19 @@ typedef struct {
 
 
 #if OS_CAPS(IO_SPI)
-st7789v2_t *st7789v2_spi_create(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst,
+// initalize the display using 4-line serial interface (SPI4). D/C pin is used to distinguish between data/parameter and command bytes.
+code_t st7789v2_spi4_init(st7789v2_t *self, display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst,
                        io_pin_t *blk, display_config_t *config);
-code_t st7789v2_spi_init(st7789v2_t *self, display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst,
+// initalize the display using 3-line serial interface (SPI3). D/C pin is not used, instead it is a leading
+// bit send before each data/command byte transmission
+code_t st7789v2_spi3_init(st7789v2_t *self, display_t *display, spi_slave_t *spi_slave, io_pin_t *rst,
                        io_pin_t *blk, display_config_t *config);
 #endif
 
-st7789v2_t *st7789v2_create(display_t *display, io_pin_t *dc, io_pin_t *rst, 
-    io_pin_t *blk, display_config_t *config);
-code_t st7789v2_init(st7789v2_t *self, display_t *display, io_pin_t *dc, io_pin_t *rst, 
-    io_pin_t *blk, display_config_t *config);
+// generic initialization method that assumes the provided config is already properly set up 
+// and will produce a functional display. Normally, call an interface-specific create/init 
+// function instead to ensure proper initialization of the display.
+code_t st7789v2_init(st7789v2_t *self, display_t *display, io_pin_t *blk, display_config_t *config);
 void st7789v2_dispose(st7789v2_t *self);
 
 #endif

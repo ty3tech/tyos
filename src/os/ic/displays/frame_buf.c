@@ -674,7 +674,7 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
 
     rect2_t rect = rect2(0, 0, width, height);
 
-    drawing_surface_init(&self->surface, DRAWING_SURFACE_TYPE_FRAMEBUF, &rect, &sf_config);
+    try_fail(drawing_surface_init(&self->surface, DRAWING_SURFACE_TYPE_FRAMEBUF, &rect, &sf_config));
     // drawing_surface_init(&self->surface, rect2(0, 0, width, height),
     //     color_mode, ALPHA_COMPOSITING_NONE,
     //     __frame_buf_draw_px, 
@@ -688,7 +688,7 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
 
 #if OS_CAPS(IO_DMA)
     if (config->dma_config.use_dma) {
-        frame_buf_config_dma(self, &config->dma_config);
+        try_fail(frame_buf_config_dma(self, &config->dma_config));
     }
 #endif
 

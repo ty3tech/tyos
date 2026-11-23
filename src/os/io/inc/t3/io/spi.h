@@ -3,6 +3,7 @@
 
 #include "t3/core.h"
 #include "t3/hal/spi.h"
+#include "t3/io/serial.h"
 #include "t3/io/pins.h"
 
 

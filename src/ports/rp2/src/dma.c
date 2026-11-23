@@ -128,8 +128,8 @@ static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int6
         spi_bus_t *spi = slave->bus;
         // TODO: is changing the config here necessary?
         slave->config.data_bits = SERIAL_DATABITS_8; // (uint8_t)dma->size;
-        slave->config.phase = SPI_PHASE_0;
-        slave->config.polarity = SPI_POLARITY_0;
+        slave->config.phase = SERIAL_PHASE_0;
+        slave->config.polarity = SERIAL_POLARITY_0;
         spi_bus_configure(spi, &slave->config);
         // WARNING: IN THESE xxxx_get_dreq FUNCTIONS, IS_TX IS ACTUALLY THE RX OF THE DMA, AND VICE-VERSA
         // IF THEY SEEM BACKWARDS, IT'S BECAUSE THEY INTENTIONALLY ARE

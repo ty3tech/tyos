@@ -76,6 +76,10 @@ cfg:
                 type: int
                 default: 0
                 desc: the number of ticks to wait after changing the state of the CS pin before performing SPI operations, to allow the signal to stabilize. this can help prevent communication errors on some hardware
+            CS_USE_GPIO:
+                type: bool
+                default: true
+                desc: whether or not to use GPIO for the CS pin instead of the SPI peripheral controlling it. If controlled by SPI hardware, the SPI peripheral will manage the CS pin automatically and the bus may not be able to have multiple slaves on different CS pins.
             FALLBACK_DEFAULT_PINS:
                 type: bool
                 default: true
@@ -103,6 +107,12 @@ cfg:
                         set to 0 to disable logging dbus commands/data, 
                         set to 1 to log dbus commands and basic data (such as lengths and addresses),
                         set to 2 to log all dbus data in hex format
+                SPI_CS_BETWEEN_TRANSFERS:
+                    type: bool
+                    default: true
+                    desc: whether or not to assert the SPI CS pin between each command/parameter byte, which allows continuation on the next clock cycle after reactivation. Without this, the interface expects continuous bytes without delay in clock, which can lead to timing issues depending on processor load.
+                    reqs: [OS_IO_SPI]
+                    tags: [spi, cs, timing]
     port:
         rp2:
             PIO_ENABLED:

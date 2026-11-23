@@ -1069,7 +1069,9 @@ bin_reader_t *bin_reader_from(bin_writer_t *writer) {
     return self;
 }
 
-void bin_reader_init(bin_reader_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior) {
+code_t bin_reader_init(bin_reader_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior) {
+    validate_not_null(self);
+    
     self->bounds_behavior = bounds_behavior;
     self->direction = DATA_DIRECTION_FORWARD;
     self->follow_target = NULL;
@@ -1078,10 +1080,11 @@ void bin_reader_init(bin_reader_t *self, ibuf_t *data, len_t len, databounds_beh
     self->pos = 0;
 
     if (data == NULL) {
+        warn("bin_reader_init: data is NULL, allocating buffer of size %u", len);
         data = ibuf_alloc(len, DATATYPE_UINT8);
     }
 
-    try(bin_reader_change_buffer(self, data, len, true));
+    return try(bin_reader_change_buffer(self, data, len, true));
 }
 
 void bin_reader_reset(bin_reader_t *self, len_t len) {
@@ -1318,7 +1321,9 @@ bin_writer_t *bin_writer_from(bin_reader_t *reader) {
     return self;
 }
 
-void bin_writer_init(bin_writer_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior) {
+code_t bin_writer_init(bin_writer_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior) {
+    validate_not_null(self);
+
     self->bounds_behavior = bounds_behavior;
     self->direction = DATA_DIRECTION_FORWARD;
     self->follow_target = NULL;
@@ -1327,10 +1332,11 @@ void bin_writer_init(bin_writer_t *self, ibuf_t *data, len_t len, databounds_beh
     self->pos = 0;
 
     if (data == NULL) {
+        warn("bin_writer_init: data is NULL, allocating buffer of size %u", len);
         data = ibuf_alloc(len, DATATYPE_UINT8);
     } 
 
-    try(bin_writer_change_buffer(self, data, len, true));
+    return try(bin_writer_change_buffer(self, data, len, true));
 }
 
 void bin_writer_reset(bin_writer_t *self, len_t len) {
@@ -2098,7 +2104,7 @@ ring_buffer_t *ring_buffer_create(bin_init_t *init) {
     return self;
 }
 
-void ring_buffer_init(ring_buffer_t *self, bin_init_t *init) {
+code_t ring_buffer_init(ring_buffer_t *self, bin_init_t *init) {
     ibuf_t *buf = NULL;
     if (init != NULL && init->type != BIN_INIT_NONE) {
         if (init->type == BIN_INIT_ALLOC_SIZE) {
@@ -2115,16 +2121,18 @@ void ring_buffer_init(ring_buffer_t *self, bin_init_t *init) {
         } else if (init->type == BIN_INIT_DATA) {
             buf = ibuf_wrap(init->data.pdata, init->data.len, init->data.datatype, false);
         } else {
-            error(CODE_INVALID_ARGS, "ring_buffer_init: unknown or unimplemented init type %i.", init->type);
+            return error(CODE_INVALID_ARGS, "ring_buffer_init: unknown or unimplemented init type %i.", init->type);
         }
     }
     
     if (buf == NULL) {
-        error(CODE_INVALID_ARGS, "ring_buffer_init: invalid init type %i. ring_buffer requires an initial buffer, it does not grow automatically", init->type);
+        return error(CODE_INVALID_ARGS, "ring_buffer_init: invalid init type %i. ring_buffer requires an initial buffer, it does not grow automatically", init->type);
     }
 
-    bin_reader_init(&self->reader, buf, 0, DATABOUNDS_WRAP);
-    bin_writer_init(&self->writer, buf, 0, DATABOUNDS_WRAP);
+    try_fail(bin_reader_init(&self->reader, buf, 0, DATABOUNDS_WRAP));
+    try_fail(bin_writer_init(&self->writer, buf, 0, DATABOUNDS_WRAP));
+
+    return CODE_SUCCESS;
 }
 
 bool ring_buffer_can_read(ring_buffer_t *self) {

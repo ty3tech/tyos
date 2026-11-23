@@ -12,8 +12,8 @@
 
 // SPI mode 3 on both ends. the master holds CS low for a whole message, and an rp2 slave
 // can only receive that way when CPHA is 1 (mode 1 or 3). see the module README.
-#define TEST_SPI_POLARITY SPI_POLARITY_1
-#define TEST_SPI_PHASE SPI_PHASE_1
+#define TEST_SPI_POLARITY SERIAL_POLARITY_1
+#define TEST_SPI_PHASE SERIAL_PHASE_1
 
 spi_bus_t *spi_tx; // SPI0, the master
 spi_bus_t *spi_rx; // SPI1, the slave

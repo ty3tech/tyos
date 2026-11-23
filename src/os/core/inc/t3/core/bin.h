@@ -217,7 +217,7 @@ code_t bin_unfollow(ibin_t *self);
 
 bin_reader_t *bin_reader_create(ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior);
 bin_reader_t *bin_reader_from(bin_writer_t *writer);
-void bin_reader_init(bin_reader_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior);
+code_t bin_reader_init(bin_reader_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior);
 void bin_reader_reset(bin_reader_t *self, len_t len);
 code_t bin_reader_change_buffer(bin_reader_t *self, ibuf_t *data, len_t len, bool reset);
 code_t bin_reader_select(bin_reader_t *self, len_t row_width, uint8_t bytes_per_unit, len_t offset, databounds_t bounds);
@@ -234,7 +234,7 @@ len_t bin_read_datatype(bin_reader_t *self, datatype_t datatype, ibuf_t *dest);
 
 bin_writer_t *bin_writer_create(ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior);
 bin_writer_t *bin_writer_from(bin_reader_t *reader);
-void bin_writer_init(bin_writer_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior);
+code_t bin_writer_init(bin_writer_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior);
 void bin_writer_reset(bin_writer_t *self, len_t len);
 code_t bin_writer_change_buffer(bin_writer_t *self, ibuf_t *data, len_t len, bool reset);
 code_t bin_write(bin_writer_t *self, void *pvalue, len_t size);
@@ -255,7 +255,7 @@ code_t bin_stream_change_buffers(stream_t *stream, ibuf_t *read_or_shared_buf, i
 void bin_stream_dispose(stream_t *stream, bool keep_stream);
 
 ring_buffer_t *ring_buffer_create(bin_init_t *init);
-void ring_buffer_init(ring_buffer_t *self, bin_init_t *init);
+code_t ring_buffer_init(ring_buffer_t *self, bin_init_t *init);
 bool ring_buffer_can_read(ring_buffer_t *self);
 code_t ring_buffer_write(ring_buffer_t *self, void *pvalue, len_t len);
 code_t ring_buffer_write_byte(ring_buffer_t *self, void *value);

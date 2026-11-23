@@ -207,8 +207,8 @@
 
 
 //     spi->config.baudrate = 1000000; // 1Mhz
-//     spi->config.phase = SPI_PHASE_0;
-//     spi->config.polarity = SPI_POLARITY_0;
+//     spi->config.phase = SERIAL_PHASE_0;
+//     spi->config.polarity = SERIAL_POLARITY_0;
 //     spi_bus_configure(spi);
     
 //     // io_pin_set_function(self->cs->pin_num, IO_PIN_FUNC_GPIO);
@@ -570,6 +570,10 @@ display_driver_t display_driver_st7735 = {
         .len = 4,
     },
     .max_speed_hz = FREQ_MHZ(40),
+    .serial_config = SERIAL_CONFIG(
+        .baudrate = FREQ_MHZ(40),
+        .bitorder = BIT_ORDER_MSB
+    ),
     .supported_color_modes = {
         .len = 4,
         .modes = (color_mode_t[]){

@@ -70,7 +70,7 @@ static const byte_t __default_deselect_seq[] = {
 static const byte_t __default_cmd_mode_seq[] = {
     DBUS_BEGIN_SEQ(),
     
-    DBUS_PIN_SET(DBUS_PINS_SPI4_DC, DBUS_PINS_SPI4_DC_CMD_MODE), // dc low
+    DBUS_PIN_SET(DBUS_PINS_SPI4_DC, DBUS_PINS_SPI3_DC_CMD_MODE), // dc low
 
     DBUS_END_SEQ()
 };
@@ -78,7 +78,7 @@ static const byte_t __default_cmd_mode_seq[] = {
 static const byte_t __default_data_mode_seq[] = {
     DBUS_BEGIN_SEQ(),
 
-    DBUS_PIN_SET(DBUS_PINS_SPI4_DC, DBUS_PINS_SPI4_DC_DATA_MODE), // dc high
+    DBUS_PIN_SET(DBUS_PINS_SPI4_DC, DBUS_PINS_SPI3_DC_DATA_MODE), // dc high
 
     DBUS_END_SEQ()
 };
@@ -233,12 +233,12 @@ static code_t __display_bus_init_spi3(display_bus_t *self, display_bus_config_t 
         warn("__display_bus_init_spi3: params->pins[DBUS_PINS_RST] is NULL");
     } else {
         self->pins[DBUS_PINS_RST] = params->pins[DBUS_PINS_RST];
-        // io_pin_set_function(self->pins[DBUS_PINS_SPI4_RST], IO_PIN_FUNC_GPIO);
-        // self->pins[DBUS_PINS_RST]->active_high = self->driver->rst_mode;
-        // io_pin_set_pull(self->pins[DBUS_PINS_SPI4_RST], (params ? self->driver->rst_mode : DBUS_PINS_RST_ACTIVE) ? IO_PULL_UP : IO_PULL_DOWN);
-        // io_pin_set_active(self->pins[DBUS_PINS_SPI4_RST], true);
-        io_pin_config_out(self->pins[DBUS_PINS_SPI4_RST], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, self->driver->rst_mode, !self->driver->rst_mode);
-        self->pins[DBUS_PINS_SPI4_RST]->pull.set(self->pins[DBUS_PINS_SPI4_RST], params ? self->driver->rst_mode : (DBUS_PINS_RST_ACTIVE ? IO_PULL_UP : IO_PULL_DOWN));
+        // io_pin_set_function(self->pins[DBUS_PINS_SPI3_RST], IO_PIN_FUNC_GPIO);
+        // self->pins[DBUS_PINS_SPI3_RST]->active_high = self->driver->rst_mode;
+        // io_pin_set_pull(self->pins[DBUS_PINS_SPI3_RST], (params ? self->driver->rst_mode : DBUS_PINS_RST_ACTIVE) ? IO_PULL_UP : IO_PULL_DOWN);
+        // io_pin_set_active(self->pins[DBUS_PINS_SPI3_RST], true);
+        io_pin_config_out(self->pins[DBUS_PINS_SPI3_RST], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, self->driver->rst_mode, !self->driver->rst_mode);
+        self->pins[DBUS_PINS_SPI3_RST]->pull.set(self->pins[DBUS_PINS_SPI3_RST], params ? self->driver->rst_mode : (DBUS_PINS_RST_ACTIVE ? IO_PULL_UP : IO_PULL_DOWN));
     }
 
     if (params->pins[DBUS_PINS_SPI_CS] == NULL) {
@@ -267,8 +267,8 @@ static code_t __display_bus_init_spi3(display_bus_t *self, display_bus_config_t 
         if (params->serial_config != NULL) {
             slave->config = *params->serial_config;
         } 
-        // config.phase = SPI_PHASE_0;
-        // config.polarity = SPI_POLARITY_0;
+        // config.phase = SERIAL_PHASE_0;
+        // config.polarity = SERIAL_POLARITY_0;
         // spi_bus_activate_slave_mode(spi, self->pins[DBUS_PINS_SPI_CS], &config, NULL);
         spi_bus_configure(spi, &slave->config);
     } else if (self->custom_interface == NULL) {
@@ -403,7 +403,7 @@ static code_t __display_bus_select(display_bus_t *self, bool selected) {
         self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
         spi_slave_t *slave = (spi_slave_t *)self->impl;
 #if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
-        component_debug(self->log, "  DBUS: SPI%u %s)", slave->device != NULL ? slave->bus->inst_num : 0xFF, selected ? "SELECT" : "DESELECT");
+        component_debug(self->log, "  DBUS: SPI%u[%s]", slave->device != NULL ? slave->bus->inst_num : 0xFF, selected ? "SELECT" : "DESELECT");
 #endif
         try_fail(spi_slave_select(slave, selected, false));
 
@@ -552,6 +552,10 @@ static code_t __display_bus_data_mode(display_bus_t *self) {
         }
     }
 
+    // TODO: 3-line serial interface: D/CX needs to be a control bit in a transmission byte
+    // that is sent before each data/command/parameter byte because there is no DC pin.
+    // I don't think that is currently accounted for here, at least not without using
+    // custom interface or additional handling for 3-line SPI.
     return display_bus_set_mode(self, DBUS_MODE_DATA);
 }
 
@@ -560,15 +564,14 @@ static code_t __display_bus_write_bytes(display_bus_t *self, dbus_mode_t mode, v
         return CODE_NO_DATA;
     }
 
+    display_bus_set_mode(self, mode);
+
+#if CFG_IC_DISPLAYS_DBUS_SPI_CS_BETWEEN_TRANSFERS
     if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
         self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
-        // this was moved above the custom_interface handling because if the custom interface
-        // relies on the SPI CS behavior, it needs to be set before the custom interface is called
-        // e.g. pio_display_bus_interface_spi4
-        // spi_slave_t *slave = (spi_slave_t *)self->impl;
-        // TODO: this should be handled by spi_bus_set_target now...
-        // __display_bus_select(self, true);
+        try_fail(__display_bus_select(self, true));
     }
+#endif
 
     if (self->custom_interface != NULL && self->custom_interface->write_bytes != NULL) {
         if (self->custom_interface->write_bytes(self, data, len) == CODE_SUCCESS) {
@@ -583,13 +586,27 @@ static code_t __display_bus_write_bytes(display_bus_t *self, dbus_mode_t mode, v
         }
     }
 
-    if (self->interface == DISPLAY_BUS_INTERFACE_CUSTOM) {
-        return CODE_UNHANDLED;
-#if OS_CAPS(IO_SPI)
-    } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
-        self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
-        spi_slave_t *slave = (spi_slave_t *)self->impl;
-        try_fail(__display_bus_select(self, true));
+    if (self->driver->mode_change.mode_change_type == DBUS_MODE_CHANGE_TYPE_BYTE && 
+        self->driver->mode_change.bytes.args_mode_byte.has_value) {
+        // TODO: if this is meant to handle 3-line SPI, we need to ensure 
+        // the D/CX control bit is correctly set in the transmission byte.
+        // Also, it shouldn't be necessarty to inject it to the start of the cmd buffer
+        // if we immediately write the command byte after setting the mode, or
+        // assert CS high in-between. Not sure which display the tmp buffer was for...
+
+        if (len > 1) {
+            warn("__display_bus_write_args: len > 1 but mode_change_type is BYTE. only the first byte will be sent as the command byte.");
+        }
+
+        // TODO: this is a potentially awful use of stack memory if this is a large data buffer
+        // There needs to be a better way to handle this scenario, if it is still valid. 
+        // The buffer should already be allocated and filled with this expectation.
+        byte_t tmp[len + 1];
+        tmp[0] = self->driver->mode_change.bytes.args_mode_byte.value;
+        MEMCPY(&tmp[1], data, len);
+        data = tmp;
+        len++;
+    }
 
 #if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
     if (self->log != NULL) {
@@ -645,7 +662,7 @@ static code_t __display_bus_write_bytes(display_bus_t *self, dbus_mode_t mode, v
 
         if (len <= 8) {
             for (len_t i = 0; i < len; i++) {
-                p += snprintf(p - 1, 8, ": 0x%02X ", ((byte_t *)data)[i]);
+                p += snprintf(p, 8, ": 0x%02X ", ((byte_t *)data)[i]);
             } 
         }
 #endif
@@ -654,8 +671,16 @@ static code_t __display_bus_write_bytes(display_bus_t *self, dbus_mode_t mode, v
     }
 #endif
 
-        try_fail(slave->bus->stream.write(&slave->bus->stream, data, len));
-        try_fail(__display_bus_select(self, false));
+    code_t result;
+
+    if (self->interface == DISPLAY_BUS_INTERFACE_CUSTOM) {
+        result = error(CODE_CONFIG_ERROR, "DBUS interface set to CUSTOM, but write_bytes was not handled.");
+#if OS_CAPS(IO_SPI)
+    } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
+        self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
+        spi_slave_t *slave = (spi_slave_t *)self->impl;
+
+        result = slave->bus->stream.write(&slave->bus->stream, data, len);
 #endif
 #if OS_CAPS(IO_I2C)
     } else if (self->interface == DISPLAY_BUS_INTERFACE_I2C) {
@@ -663,10 +688,17 @@ static code_t __display_bus_write_bytes(display_bus_t *self, dbus_mode_t mode, v
         try_fail(i2c_dev->stream.write(&i2c_dev->stream, data, len));
 #endif
     } else {
-        return error(CODE_UNIMPLEMENTED, "Unsupported display_bus_interface type: %u", self->interface);
+        result = error(CODE_UNIMPLEMENTED, "Unsupported display_bus_interface type: %u", self->interface);
     }
 
-    return CODE_SUCCESS;
+#if CFG_IC_DISPLAYS_DBUS_SPI_CS_BETWEEN_TRANSFERS
+    if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
+        self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
+        try_fail(__display_bus_select(self, false));
+    }
+#endif
+
+    return result;
 }
 
 static code_t __display_bus_write_cmd(display_bus_t *self, void *cmd, len_t len) {
@@ -676,31 +708,10 @@ static code_t __display_bus_write_cmd(display_bus_t *self, void *cmd, len_t len)
         }
     }
 
-    display_bus_set_mode(self, DBUS_MODE_CMD);
-    // display_bus_set_mode(self, (self->driver->dbus_cad & 0b100) > 0);
-    if (self->driver->mode_change.mode_change_type == DBUS_MODE_CHANGE_TYPE_BYTE &&
-        self->driver->mode_change.bytes.cmd_mode_byte.has_value) {
-        if (len > 1) {
-            warn("display_bus_write_cmd: len > 1 but mode_change_type is BYTE. only the first byte will be sent as the command byte.");
-        }
-
-        byte_t tmp[len + 1];
-        tmp[0] = self->driver->mode_change.bytes.cmd_mode_byte.value;
-        MEMCPY(&tmp[1], cmd, len);
-        return __display_bus_write_bytes(self, DBUS_MODE_CMD, tmp, len + 1);
-    } else {
-        return __display_bus_write_bytes(self, DBUS_MODE_CMD, cmd, len);
-    }
+    return __display_bus_write_bytes(self, DBUS_MODE_CMD, cmd, len);
 }
 
 static code_t __display_bus_write_cmd_byte(display_bus_t *self, byte_t cmd) {
-    // if (self->custom_interface != NULL && self->custom_interface->write_cmd_byte != NULL) {
-    //     if (self->custom_interface->write_cmd_byte(self, cmd) == CODE_SUCCESS) {
-    //         return CODE_SUCCESS;
-    //     }
-    // }
-
-    // display_bus_set_mode(self, DBUS_MODE_CMD);
     return __display_bus_write_cmd(self, &cmd, 1);
 }
 
@@ -715,12 +726,6 @@ static code_t __display_bus_write_raw(display_bus_t *self, void *raw, len_t len)
 }
 
 static code_t __display_bus_write_raw_byte(display_bus_t *self, byte_t raw) {
-    // if (self->custom_interface != NULL && self->custom_interface->write_raw_byte != NULL) {
-    //     if (self->custom_interface->write_raw_byte(self, raw) == CODE_SUCCESS) {
-    //         return CODE_SUCCESS;
-    //     }
-    // }
-
     return __display_bus_write_raw(self, &raw, 1);
 }
 
@@ -738,38 +743,10 @@ code_t display_bus_write_data(display_bus_t *self, void *data, len_t len) {
         }
     }
 
-    display_bus_set_mode(self, DBUS_MODE_DATA);
-    // display_bus_set_mode(self, (self->driver->dbus_cad & 0b001) > 0);
-
-    code_t result;
-
-    if (self->driver->mode_change.mode_change_type == DBUS_MODE_CHANGE_TYPE_BYTE && 
-        self->driver->mode_change.bytes.data_mode_byte.has_value) {
-        if (len > 1) {
-            warn("__display_bus_write_args: len > 1 but mode_change_type is BYTE. only the first byte will be sent as the command byte.");
-        }
-
-        byte_t tmp[len + 1];
-        tmp[0] = self->driver->mode_change.bytes.data_mode_byte.value;
-        MEMCPY(&tmp[1], data, len);
-        result = __display_bus_write_bytes(self, DBUS_MODE_CMD, tmp, len + 1);
-    } else {
-        result = __display_bus_write_bytes(self, DBUS_MODE_DATA, data, len);
-    }
-    
-#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
-    component_info(self->log, "DBUS: END_DATA[len=%u]", len);
-#endif
-    return result;
+    return __display_bus_write_bytes(self, DBUS_MODE_DATA, data, len);
 }
 
 static code_t __display_bus_write_data_byte(display_bus_t *self, byte_t data) {
-    // if (self->custom_interface != NULL && self->custom_interface->write_data_byte != NULL) {
-    //     if (self->custom_interface->write_data_byte(self, data) == CODE_SUCCESS) {
-    //         return CODE_SUCCESS;
-    //     }
-    // }
-
     return display_bus_write_data(self, &data, 1);
 }
 
@@ -780,34 +757,12 @@ static code_t __display_bus_write_args(display_bus_t *self, void *args, len_t le
         }
     }
 
-    display_bus_set_mode(self, DBUS_MODE_ARGS);
-    // display_bus_set_mode(self, (self->driver->dbus_cad & 0b010) > 0);
-
-    if (self->driver->mode_change.mode_change_type == DBUS_MODE_CHANGE_TYPE_BYTE && 
-        self->driver->mode_change.bytes.args_mode_byte.has_value) {
-        if (len > 1) {
-            warn("__display_bus_write_args: len > 1 but mode_change_type is BYTE. only the first byte will be sent as the command byte.");
-        }
-
-        byte_t tmp[len + 1];
-        tmp[0] = self->driver->mode_change.bytes.args_mode_byte.value;
-        MEMCPY(&tmp[1], args, len);
-        return __display_bus_write_bytes(self, DBUS_MODE_CMD, tmp, len + 1);
-    } else {    
-        return __display_bus_write_bytes(self, DBUS_MODE_ARGS, args, len);
-    }
+    return __display_bus_write_bytes(self, DBUS_MODE_ARGS, args, len);
 }
 
 static code_t __display_bus_write_arg(display_bus_t *self, byte_t arg) {
-    // if (self->custom_interface != NULL && self->custom_interface->write_arg != NULL) {
-    //     if (self->custom_interface->write_arg(self, arg) == CODE_SUCCESS) {
-    //         return CODE_SUCCESS;
-    //     }
-    // }
-
     return __display_bus_write_args(self, &arg, 1);
 }
-
 
 code_t display_bus_reset(display_bus_t *self) {
     if (self->custom_interface != NULL && self->custom_interface->reset != NULL) {
@@ -828,11 +783,6 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
     if (seq == NULL) {
         return error(CODE_NULL_REF, "display_bus_seq_t is NULL");
     }
-
-#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
-    const char *seq_name = __get_seq_name(self, seq);
-    component_info(self->log, "DBUS: BEGIN_SEQ[%s]", seq_name ? seq_name : "unknown");
-#endif
     
     code_t result = CODE_SUCCESS;
     len_t i = 0;
@@ -846,21 +796,29 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
         return error(CODE_UNIMPLEMENTED, "expected DBUS_OP_BEGIN_SEQ operation: %u", seq[i]);
     }
 
-    // if (select) {
-    //     result = __display_bus_select(self, true);
-    //     validate(result == CODE_SUCCESS || result == CODE_UNIMPLEMENTED);
-    // }
+#if !CFG_IC_DISPLAYS_DBUS_SPI_CS_BETWEEN_TRANSFERS
+    try_fail(__display_bus_select(self, true));
+#endif
 
+#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
+    const char *seq_name = __get_seq_name(self, seq);
+    component_info(self->log, "DBUS: BEGIN_SEQ[%s]", seq_name ? seq_name : "unknown");
+#endif
     
     byte_t cmd = seq[++i];
 
     while (cmd != DBUS_OP_END_SEQ || vargs_len > 0) {
         if (vargs_len > 0) {
             if (vargs_src == NULL) {
-                return error(CODE_NULL_REF, "arg_src is NULL while vargs_len > 0");
+                result = error(CODE_NULL_REF, "arg_src is NULL while vargs_len > 0");
+                goto cleanup;
                 // vargs_src = (byte_t *)seq;
             }
-            __display_bus_write_arg(self, vargs_src[*vargs_index]);
+            if (IS_FAILURE(__display_bus_write_arg(self, vargs_src[*vargs_index]))) {
+                result = _os_code;
+                goto cleanup;
+            }
+
             (*vargs_index)++;
             // __display_bus_write_arg(self, seq[i]);
             vargs_len--;
@@ -873,23 +831,38 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
         } else {
             switch (cmd) {
                 case DBUS_OP_RAW:
-                    __display_bus_write_raw_byte(self, seq[++i]);
+                    if (IS_FAILURE(__display_bus_write_raw_byte(self, seq[++i]))) {
+                        result = _os_code;
+                        goto cleanup;
+                    }
                     break;
                 case DBUS_OP_CMD:
-                    __display_bus_write_cmd_byte(self, seq[++i]);
+                    if (IS_FAILURE(__display_bus_write_cmd_byte(self, seq[++i]))) {
+                        result = _os_code;
+                        goto cleanup;
+                    }
                     break;
                 case DBUS_OP_DATA:
-                    __display_bus_write_data_byte(self, seq[++i]);
+                    if (IS_FAILURE(__display_bus_write_data_byte(self, seq[++i]))) {
+                        result = _os_code;
+                        goto cleanup;
+                    }
                     break;
                 case DBUS_OP_VDATA:
                     __display_bus_data_mode(self);
                     vargs_len = seq[++i];
-                    display_bus_write_data(self, (byte_t *)(seq + ++i), vargs_len);
+                    if (IS_FAILURE(display_bus_write_data(self, (byte_t *)(seq + ++i), vargs_len))) {
+                        result = _os_code;
+                        goto cleanup;
+                    }
                     i += vargs_len;
                     vargs_len = 0;
                     break;
                 case DBUS_OP_ARG:
-                    __display_bus_write_arg(self, seq[++i]);
+                    if (IS_FAILURE(__display_bus_write_arg(self, seq[++i]))) {
+                        result = _os_code;
+                        goto cleanup;
+                    }
                     break;
                 case DBUS_OP_VARGS:
                     vargs_len = seq[++i];
@@ -898,7 +871,10 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
                     break;
                 case DBUS_OP_IN_ARG:
                     in = seq[++i];
-                    __display_bus_write_arg(self, data_args[in]);
+                    if (IS_FAILURE(__display_bus_write_arg(self, data_args[in]))) {
+                        result = _os_code;
+                        goto cleanup;
+                    }
                     break;
                 case DBUS_OP_IN_VARGS:
                     // TODO: this assumes we always start from 0, which means there can only
@@ -907,7 +883,10 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
                     vargs_len = seq[++i];
                     cmd = seq[++i];
 
-                    __display_bus_write_cmd_byte(self, cmd); 
+                    if (IS_FAILURE(__display_bus_write_cmd_byte(self, cmd))) {
+                        result = _os_code;
+                        goto cleanup;
+                    }
 
                     in = 0;
                     vargs_index = &in;
@@ -960,22 +939,24 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
                     validate(result == CODE_SUCCESS);
                     break;
                 default:
-                    return error(CODE_UNIMPLEMENTED, "Unsupported display_bus_seq_t operation: %u", cmd);
+                    result = error(CODE_UNIMPLEMENTED, "Unsupported display_bus_seq_t operation: %u", cmd);
+                    goto cleanup;
             }
             cmd = seq[++i];
         }
     }
 
-    // if (deselect) {
-    //     result = __display_bus_select(self, false);
-    //     validate(result == CODE_SUCCESS || result == CODE_UNIMPLEMENTED);
-    // }
+cleanup:
 
-#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
-    component_info(self->log, "DBUS: END_SEQ[%s]", seq_name ? seq_name : "unknown");
+#if !CFG_IC_DISPLAYS_DBUS_SPI_CS_BETWEEN_TRANSFERS
+    try_fail(__display_bus_select(self, false));
 #endif
 
-    return CODE_SUCCESS;
+#if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
+    component_info(self->log, "DBUS: END_SEQ[%s], RESULT[%d]", seq_name ? seq_name : "unknown", result);
+#endif
+
+    return result;
 }
 
 code_t display_bus_run_seq(display_bus_t *self, display_bus_seq_t seq, byte_t *data_args) {
