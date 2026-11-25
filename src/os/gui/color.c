@@ -558,10 +558,10 @@ color_channels_t color_channels_random(bool rand_alpha) {
     return color;
 }
 
-color_t color_random(color_mode_t color_mode) {
+color_t color_random() {
     color_channels_t color = color_channels_random(false);
     color_t result;
-    if (color_channels_convert(&color, color_mode, &result) < CODE_SUCCESS) {
+    if (color_channels_convert(&color, __COLOR_MODE_NATIVE, &result) < CODE_SUCCESS) {
         return COLOR_EMPTY;
     }
     return result;

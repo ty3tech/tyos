@@ -321,7 +321,7 @@ static byte_t *__st7789v2_get_init_args(display_t *display, byte_t init_args_dat
 
 static code_t __st77892v2_spi_config(serial_config_t *config) {
     validate(config != NULL);
-    config->baudrate = ST7789v2_MAX_BAUDRATE;
+    config->baudrate = FREQ_KHZ(100);
     config->byteorder = BYTE_ORDER_MSB;
     return serial_config_set_mode(config, SERIAL_MODE_0);
 }
@@ -385,8 +385,6 @@ static code_t __st7789v2_init(st7789v2_t *self, display_t *display, io_pin_t *bl
     }
 #endif
 
-    display->set_rotation = __st7789v2_display_set_rotation;
-
     if (init_display) {
         // if not, we are being called from st7789v2_spi4_init or another interface entry point that will call display_init
         try_fail(display_init(display, &display_driver_st7789v2, config));
@@ -415,22 +413,19 @@ code_t st7789v2_spi4_init(st7789v2_t *self, display_t *display, spi_slave_t *spi
         config = &DISPLAY_CONFIG();
     }
 
-    // TODO: ignore spi_slave config entirely? or honor it's requested baud rate?
+    // We start here by configuring the spi_slave with the appropriate serial configuration for the driver.
+    // display_bus_config_t also has a serial_config field, which will end up overriding the spi_slave's config if set,
+    // but this happens in the display_bus layer so for now we just configure the spi_slave with the driver's serial config.
     try_fail(__st77892v2_spi4_config(&spi_slave->config));
-    config->bus_params.serial_config = &spi_slave->config;
 
     config->bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
     config->bus_params.impl = spi_slave;
-    config->bus_params.pins[DBUS_PINS_SPI_CS] = spi_slave->cs;
-    config->bus_params.pins[DBUS_PINS_RST] = rst;
-    config->bus_params.pins[DBUS_PINS_SPI4_DC] = dc;
+    SET_IF_NULL(config->bus_params.pins[DBUS_PINS_SPI_CS], spi_slave->cs);
+    SET_IF_NULL(config->bus_params.pins[DBUS_PINS_RST], rst);
+    SET_IF_NULL(config->bus_params.pins[DBUS_PINS_SPI4_DC], dc);
 
     try_fail(__st7789v2_init(self, display, blk, config, false));
     try_fail(display_init_spi4(display, &display_driver_st7789v2, spi_slave, dc, rst, config));
-
-    // TODO: is there a reason we're setting this after initialization?
-    display->set_rotation = __st7789v2_display_set_rotation;
-
 
     return CODE_SUCCESS;
 }

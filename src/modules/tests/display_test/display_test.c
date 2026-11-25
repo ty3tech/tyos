@@ -109,6 +109,7 @@ static void __next_frame(event_args_t *eargs);
 #define CONFIGURE_ST7789V2(_n, _cfg) \
     _cfg->driver_type = DISPLAY_DRIVER_ST7789v2; \
     _cfg->resolution = &SIZE2(DISPLAY_ST7789_WIDTH(_n), DISPLAY_ST7789_HEIGHT(_n)); \
+    _cfg->display_config.rotation = DRAWING_SURFACE_ROTATION_90; \
     _cfg->bus_config.bus_type = DISPLAY_MGR_BUS_TYPE_SPI; \
     _cfg->bus_config.spi.inst_num = _n; \
     _cfg->bus_config.spi.master = &spi_master; \
@@ -203,7 +204,7 @@ code_t display_test_init() {
         state->dpf = 0;
         state->frame_count = 0;
 
-        disp->display->bus.log->config.threshold = LOG_DEBUG;
+        disp->display->bus.log->config.threshold = LOG_WARN;
 
         // TODO: not sure exactly why we're doing this... may have had some logical reason at one point
         // but not sure now why only mono displays should have inverted colors?

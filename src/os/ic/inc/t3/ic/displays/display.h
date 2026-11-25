@@ -44,6 +44,8 @@ extern const display_caps_t display_caps_false;
 // } display_madctl_t;
 
 
+// TODO: do we need to store the column and row start separately from the x and y start?
+// then don't appear to be used anywhere in the current implementation
 typedef struct {
     pt1_t colstart;
     pt1_t rowstart;
@@ -93,6 +95,7 @@ typedef struct {
     impl_t display_impl;
     drawing_surface_rotation_t rotation;
     size2_t *resolution;
+    display_window_t *win;
     color_mode_t color_mode;
     display_addressing_mode_t addressing_mode;
     code_t (*set_rotation)(display_t *display, drawing_surface_rotation_t rot);
@@ -125,6 +128,7 @@ typedef struct {
     .rotation = DRAWING_SURFACE_ROTATION_0, \
     .addressing_mode = DISPLAY_ADDRESSING_MODE_DEFAULT, \
     .resolution = NULL, \
+    .win = NULL, \
     .color_mode = COLOR_MODE_DEFAULT, \
     .set_rotation = NULL, \
     .set_backlight = NULL, \

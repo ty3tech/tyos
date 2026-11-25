@@ -259,17 +259,12 @@ static code_t __display_bus_init_spi3(display_bus_t *self, display_bus_config_t 
         
         spi_bus_t *spi = slave->bus;
 
-        // serial_config_t config;
-        // spi_default_config(&config);
-        
-        slave->config.baudrate = self->driver->max_speed_hz;
 
+        // TODO: should serial_config always win here over slave->config?
         if (params->serial_config != NULL) {
             slave->config = *params->serial_config;
         } 
-        // config.phase = SERIAL_PHASE_0;
-        // config.polarity = SERIAL_POLARITY_0;
-        // spi_bus_activate_slave_mode(spi, self->pins[DBUS_PINS_SPI_CS], &config, NULL);
+        
         spi_bus_configure(spi, &slave->config);
     } else if (self->custom_interface == NULL) {
         return error(CODE_INVALID_ARGS, "display_bus_init_spi: spi_slave was not provided and no custom_interface is set.");
@@ -814,10 +809,7 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
                 goto cleanup;
                 // vargs_src = (byte_t *)seq;
             }
-            if (IS_FAILURE(__display_bus_write_arg(self, vargs_src[*vargs_index]))) {
-                result = _os_code;
-                goto cleanup;
-            }
+            try_cleanup(__display_bus_write_arg(self, vargs_src[*vargs_index]));
 
             (*vargs_index)++;
             // __display_bus_write_arg(self, seq[i]);
@@ -831,38 +823,23 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
         } else {
             switch (cmd) {
                 case DBUS_OP_RAW:
-                    if (IS_FAILURE(__display_bus_write_raw_byte(self, seq[++i]))) {
-                        result = _os_code;
-                        goto cleanup;
-                    }
+                    try_cleanup(__display_bus_write_raw_byte(self, seq[++i]));
                     break;
                 case DBUS_OP_CMD:
-                    if (IS_FAILURE(__display_bus_write_cmd_byte(self, seq[++i]))) {
-                        result = _os_code;
-                        goto cleanup;
-                    }
+                    try_cleanup(__display_bus_write_cmd_byte(self, seq[++i]));
                     break;
                 case DBUS_OP_DATA:
-                    if (IS_FAILURE(__display_bus_write_data_byte(self, seq[++i]))) {
-                        result = _os_code;
-                        goto cleanup;
-                    }
+                    try_cleanup(__display_bus_write_data_byte(self, seq[++i]));
                     break;
                 case DBUS_OP_VDATA:
                     __display_bus_data_mode(self);
                     vargs_len = seq[++i];
-                    if (IS_FAILURE(display_bus_write_data(self, (byte_t *)(seq + ++i), vargs_len))) {
-                        result = _os_code;
-                        goto cleanup;
-                    }
+                    try_cleanup(display_bus_write_data(self, (byte_t *)(seq + ++i), vargs_len));
                     i += vargs_len;
                     vargs_len = 0;
                     break;
                 case DBUS_OP_ARG:
-                    if (IS_FAILURE(__display_bus_write_arg(self, seq[++i]))) {
-                        result = _os_code;
-                        goto cleanup;
-                    }
+                    try_cleanup(__display_bus_write_arg(self, seq[++i]));
                     break;
                 case DBUS_OP_VARGS:
                     vargs_len = seq[++i];
@@ -871,10 +848,7 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
                     break;
                 case DBUS_OP_IN_ARG:
                     in = seq[++i];
-                    if (IS_FAILURE(__display_bus_write_arg(self, data_args[in]))) {
-                        result = _os_code;
-                        goto cleanup;
-                    }
+                    try_cleanup(__display_bus_write_arg(self, data_args[in]));
                     break;
                 case DBUS_OP_IN_VARGS:
                     // TODO: this assumes we always start from 0, which means there can only
@@ -883,10 +857,7 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
                     vargs_len = seq[++i];
                     cmd = seq[++i];
 
-                    if (IS_FAILURE(__display_bus_write_cmd_byte(self, cmd))) {
-                        result = _os_code;
-                        goto cleanup;
-                    }
+                    try_cleanup(__display_bus_write_cmd_byte(self, cmd));
 
                     in = 0;
                     vargs_index = &in;

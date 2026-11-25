@@ -443,7 +443,9 @@ code_t color_convert_from(color_t *src_color, color_mode_t src_color_mode, color
 vlen_t color_to_string(color_t color, char *buf, len_t buf_len, color_mode_t color_mode);
 #if OS_CAPS(CORE_RAND)
 color_channels_t color_channels_random(bool rand_alpha);
-color_t color_random(color_mode_t color_mode);
+// Returns a random color in the native color mode. if alpha is supported, it will be set to MAX(255).
+// If random alpha is also desired, use color_channels_random(true) and convert to the desired color mode.
+color_t color_random();
 #endif
 
 len_t color_get_bytes(color_t *color, color_mode_t color_mode, len_t *out_px_cnt, slen_t *out_bits_per_px, uint8_t *buf);

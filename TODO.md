@@ -332,11 +332,10 @@ Still open:
       do" would fit better.
 - [ ] `spi_slave_init` takes the slave index from the master's list but never adds the
       slave to it. Its NULL-device branch can't be reached.
-- [ ] **Callers on the old SPI API.** `src/os/ic/displays/display_mgr.c`,
-      `tests/display_test/simple_st7789.c` and the gtrpal app still call
+- [ ] **Callers on the old SPI API.** The gtrpal app still calls
       `spi_bus_activate_master_mode`, `spi_bus_add_slave` and `spi_slave_init` with the
-      old argument order. They aren't compiled in the `spi_loopback` build. Port them
-      before the display work.
+      old argument order. (`display_mgr.c` and `tests/display_test/simple_st7789.c` were
+      ported in `27d40ad6` and `667edd55`, and the `display_test` build compiles.)
 
 ### 9b. IRQ
 
@@ -375,3 +374,86 @@ Still open:
       `io_pin_toggle` calls a NULL function pointer.
 - [ ] `io_pin_config_in` takes a pull (`io_pull_t`) as its third argument. Some callers
       pass `IO_DRIVE_DEFAULT`, which only works because both are 0.
+
+---
+
+## 10. Displays
+
+Found on 2026-11-23 by reading the path `tests/display_test` takes for an ST7789V2 on
+SPI0 (76x284 panel, 4-line serial, pins in the module's `module.h`). **None of this has
+been confirmed on hardware yet.** The build at `667edd55` compiles and links with
+`display_test`, so the image being flashed matches the source.
+
+The path, for reference: `display_test_init` → `display_mgr_add_display` →
+`display_mgr_add_st7789v2_spi` → `__init_spi` (SPI master and slave) →
+`st7789v2_spi4_init` → `display_init` (bus init, reset sequence, init sequence) → frame
+buffer. Then each frame: `canvas_fill` → `frame_buf_write_to_display` →
+`__display_set_addr_win` → `display_bus_write_data` → the SPI bus stream. With
+`CFG_IC_DISPLAYS_DBUS_SPI_CS_BETWEEN_TRANSFERS` on (the default) the display bus sets
+D/C, selects the slave, writes, and deselects, once per write. That part reads as
+correct for the ST7789.
+
+### 10a. Stops the ST7789V2 76x284 panel from showing anything
+
+- [ ] **The window offsets are always 0.** `display_init` (`src/os/ic/displays/display.c`)
+      works out `win.xstart` and `win.ystart` (centre the panel in the controller's
+      240x320 RAM) before it applies `params->resolution`, so both are `(240 - 240) / 2`.
+      The ST7789 driver set them itself until `7a27f6c4` (2025-09-11), which commented
+      that code out. A 76x284 panel should sit at columns 82 to 157 and rows 18 to 301
+      (to confirm for this module), and the frame is written to columns 0 to 75, which
+      the panel doesn't show. A 170x320 panel would be 35 columns off. `simple_st7789.c`
+      writes to 0,0 as well. Fix: work the offsets out after the resolution is applied.
+      Also decide where an offset that isn't centred comes from (a 240x240 panel needs 0
+      or 80 depending on rotation): a field in `display_config_t` is the likely answer.
+- [ ] **CASET and RASET arguments go out low byte first.** In `__display_set_addr_win`
+      the two branches added in `667edd55` are swapped: the high-byte-first code runs
+      when `byteorder == BYTE_ORDER_LSB`, and the driver's value is the default,
+      `BYTE_ORDER_MSB`. The ST7789 and ST7735 need the high byte first, so an end column
+      of 75 arrives as `4B 00` (19200). The check also reads the driver's static
+      `serial_config`, not the slave's config that `__st77892v2_spi_config` sets. The
+      order of these bytes is fixed by the controller, so it may not belong in the
+      serial config at all.
+
+### 10b. Common display code (will matter for the other displays)
+
+- [ ] **The D/C level is worked out wrongly.** `display_bus_set_mode` uses
+      `pins_cad & mode`, but `mode` is 0, 1, 2 or 3 (`dbus_mode_t`), not a bit mask. It
+      only gives the right levels for `DBUS_CAD_011` (ST7789, SSD1351). The SSD1309
+      (`DBUS_CAD_001`) gets arguments high and data low, both wrong. The level should be
+      `(pins_cad >> (2 - mode)) & 1` for CMD, ARGS and DATA. `__display_bus_init_spi4`
+      has the same mistake (`pins_cad & DBUS_MODE_CMD` is always 0), and `DBUS_MODE_RAW`
+      changes the pin although it is meant to leave the mode alone.
+- [ ] **The ST7735 driver has no `.mode_change`**, so `pins_cad` is 0 and D/C never goes
+      high.
+- [ ] `display_mgr`'s `__init_spi` creates the slave with `SPI_SLAVE_FLAG_NONE` and so
+      depends on the display bus selecting it. With
+      `CFG_IC_DISPLAYS_DBUS_SPI_CS_BETWEEN_TRANSFERS` off, `display_bus_write_data` is
+      called outside a sequence (every pixel write) with nothing selecting the slave,
+      and the transfer fails.
+- [ ] The SPI clock is fixed at `ST7789v2_MAX_BAUDRATE` (40 MHz, 37.5 MHz on an RP2350).
+      `st7789v2_spi4_init` overwrites the slave's baud rate, so there is no way to slow
+      it down for bring-up on jumper wires.
+- [ ] `display_init` keeps a pointer to `init_args_data` after the block that declares
+      it has ended.
+- [ ] `__st7789v2_set_color_mode` has no `return` on its last path.
+- [ ] `__st7789v2_init`: `if_try(pwmout_configure(...) && result == PWMOUT_OK)` is 0
+      (success) whether or not the configure worked, so a failed backlight setup is
+      never reported.
+- [ ] Display bus logging (`CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL`): at level 1 every
+      byte written produces about four log lines, which sets the frame rate. The
+      `data_str` buffer in `__display_bus_write_bytes` is too small for writes of 6 to 8
+      bytes, and the level 2 code writes at `p - 1` while advancing `p` by the full
+      length.
+
+### 10c. `tests/display_test`
+
+- [ ] `__start_test` compares the test type with the number of entries in
+      `__test_types`, so `DISPLAY_TEST_FONTS` (5) is rejected. `__on_test_completed`
+      increments `test_index` without a limit and reads past the end of the array. The
+      `default:` case frees `tester`, which is not heap memory.
+- [ ] `CONFIGURE_ST7789V2` stores `&SIZE2(...)`, a compound literal declared inside an
+      `if` block, in a config that is used after the block ends.
+- [ ] `CONFIGURE_SSD1306` uses `disp_num` (always 0) and not its `_n` argument, and
+      `DISPLAY_I2C_ADDR(n)` has displays 0 and 1 swapped.
+- [ ] On a 16-bit display the flash fill test only makes 32 shades of blue, starting
+      with black (the colour index never reaches the red or green bits).

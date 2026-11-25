@@ -73,6 +73,9 @@ code_t flash_fill_test_init(display_tester_t *tester) {
     bitdepth_t bd = color_mode_bitdepth(color_mode);
     int max_colors = 1 << bd;
     for (int i = 0; i < max_colors && i < 32; i++) {
+        ctx->colors[i] = color_random();
+        continue;
+
         switch (bd) {
             case BITDEPTH_1:
                 ctx->colors[i] = (i % 2) ? GRAYSCALE(255) : GRAYSCALE(0);

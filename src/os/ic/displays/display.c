@@ -82,28 +82,9 @@ static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_
         }
     }
 
-    // TODO: if the display has a different resolution than the driver, we need to adjust the
-    // address window to match the display's resolution. it should generally be centered, but
-    // this is not always the case. we need to determine the offset from the driver's resolution
-    // to the display's resolution and adjust the address window accordingly.
-    // if (self->width < self->driver->width || self->height < self->driver->height) {
-    //     // display is smaller than driver, need to center the address window
-        
-    //     if (self->rotation % 2 == 0) {
-    //         // display scan direction is normal, x = x, y = y
-    //         x0 = (self->driver->width - self->width) / 2;
-    //         y0 = (self->driver->height - self->height) / 2;
-    //     } else {
-    //         // display scan direction is flipped, x = y, y = x
-    //         x0 = (self->driver->height - self->height) / 2;
-    //         y0 = (self->driver->width - self->width) / 2;
-    //     }
-    // }
-
     pt2_t offset = display_get_win_offset(self);
 
-    // TODO: this is a lot of extra work for edge cases... should we just do this when 
-    // addr_win_bitdepth > 8?
+    // TODO: this check assumes 16-bit addressing if not 8... should we generalize it for other bitdepths?
     if (self->driver->addr_win_bitdepth > 8) {
         display_dim_t xstart = x0 + offset.x;
         display_dim_t ystart = y0 + offset.y;
@@ -112,20 +93,6 @@ static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_
         byte_t data[8];
 
         if (self->driver->serial_config.byteorder == BYTE_ORDER_LSB) {
-            // byte_t data[8] =  { 
-            //     (xstart >> 8) & 0xff, xstart & 0xff, 
-            //     (xend >> 8) & 0xff, xend & 0xff, 
-            //     (ystart >> 8) & 0xff, ystart & 0xff,
-            //     (yend >> 8) & 0xff, yend & 0xff };
-            data[0] = (xstart >> 8) & 0xff;
-            data[1] = xstart & 0xff;
-            data[2] = (xend >> 8) & 0xff;
-            data[3] = xend & 0xff;
-            data[4] = (ystart >> 8) & 0xff;
-            data[5] = ystart & 0xff;
-            data[6] = (yend >> 8) & 0xff;
-            data[7] = yend & 0xff;
-        } else {
             data[0] = xstart & 0xff;
             data[1] = (xstart >> 8) & 0xff;
             data[2] = xend & 0xff;
@@ -134,13 +101,18 @@ static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_
             data[5] = (ystart >> 8) & 0xff;
             data[6] = yend & 0xff;
             data[7] = (yend >> 8) & 0xff;
+        } else {
+            data[0] = (xstart >> 8) & 0xff;
+            data[1] = xstart & 0xff;
+            data[2] = (xend >> 8) & 0xff;
+            data[3] = xend & 0xff;
+            data[4] = (ystart >> 8) & 0xff;
+            data[5] = ystart & 0xff;
+            data[6] = (yend >> 8) & 0xff;
+            data[7] = yend & 0xff;
         }
 
         return display_bus_run_seq(&self->bus, self->driver->set_addr_win_seq, data);
-
-        // return display_bus_run_seq(&self->bus, self->driver->set_addr_win_seq, 
-        //     (byte_t[8]) { 0, x0 + self->win.xstart, 0, x0 + self->win.xstart + (w - 1), 
-        //     0, y0 + self->win.ystart, 0, y0 + self->win.ystart + (h - 1) });
     } else {
         return display_bus_run_seq(&self->bus, self->driver->set_addr_win_seq, 
             (byte_t[4]) { x0 + offset.x, (byte_t)col_end + offset.x, \
@@ -337,8 +309,8 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     self->can_rotate = __display_caps_false;
     self->can_scroll = __display_caps_false;
     self->can_set_backlight = __display_caps_false;
-    self->set_backlight = NULL;
-    self->set_rotation = NULL;
+    self->set_backlight = _OR_(params->set_backlight, NULL);;
+    self->set_rotation = _OR_(params->set_rotation, NULL);
     self->get_serial_config = _OR_(params->get_serial_config, __display_get_serial_config_default);
     self->set_color_mode = _OR_(params->set_color_mode, NULL);
     self->addressing_mode = _OR_(params->addressing_mode, driver->default_addressing_mode);
@@ -356,25 +328,19 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     self->reset = __display_reset;
 
     self->impl = params->display_impl;
-    // self->rotation = params->rotation;
 
-    self->width = driver->width;
-    self->height = driver->height;
+    if (params->resolution != NULL) {
+        self->width = params->resolution->width;
+        self->height = params->resolution->height;
+    } else {
+        self->width = driver->width;
+        self->height = driver->height;
+    }
 
     if (driver->addr_win_bitdepth == 0) {
         // if this is not set default to 8-bit, this is the case for most displays 
         driver->addr_win_bitdepth = 8; 
     }
-
-    self->win.colstart = 0;
-    self->win.rowstart = 0;
-    // xstart/ystart indicate the offset of the actual display according to the 
-    // native display driver resolution. e.g. if the driver has a native
-    // resolution of 320x240 and the display is 160x120, the offsets would be
-    // xstart = (320 - 160) / 2 = 80, ystart = (240 - 120) / 2 = 60
-    // to center it within the driver display buffer
-    self->win.xstart = (driver->width - self->width) / 2;
-    self->win.ystart = (driver->height - self->height) / 2;
 
 #if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
     self->create_frame_buf = _OR_(params->create_frame_buf, __display_create_frame_buf);
@@ -383,17 +349,27 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     self->alloc_frame_buf_bytes = _OR_(params->alloc_frame_buf_bytes, __display_alloc_frame_buf_bytes);
 #endif
 
-    if (params->set_rotation != NULL) {
+    if (self->set_rotation != NULL) {
         self->can_rotate = __display_caps_true;
-        self->set_rotation = params->set_rotation;
     }
-    if (params->set_backlight != NULL) {
+    if (self->set_backlight != NULL) {
         self->can_set_backlight = __display_caps_true;
-        self->set_backlight = params->set_backlight;
     }
-    if (params->resolution != NULL) {
-        self->width = params->resolution->width;
-        self->height = params->resolution->height;
+    
+    // xstart/ystart indicate the offset of the actual display according to the 
+    // native display driver resolution. e.g. if the driver has a native
+    // resolution of 320x240 and the display is 160x120, the offsets would be
+    // xstart = (320 - 160) / 2 = 80, ystart = (240 - 120) / 2 = 60
+    // to center it within the driver display buffer 
+    if (params->win != NULL) {
+        // user can specify a custom display window if needed
+        self->win = *params->win;
+    } else {
+        self->win.colstart = 0;
+        self->win.rowstart = 0;
+        // by default, center the display within the driver buffer
+        self->win.xstart = (driver->width - self->width) / 2;
+        self->win.ystart = (driver->height - self->height) / 2;
     }
 
     // TODO: set tl instead of using self->win.xstart/ystart?
@@ -409,9 +385,10 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
         }
     }
 
+    // TODO: there are many display properties that are doubled in drawing surface, 
+    // such as size, rotation, color mode, etc... should these live only in drawing surface?
     drawing_surface_config_t sf_cfg = DRAWING_SURFACE_CONFIG(
         .color_mode = color_mode,
-        // .rotation = params->rotation,
         .alpha_compositing_op = ALPHA_COMPOSITING_NONE,
         .draw_px = display_draw_px,
         .draw_px_alpha = display_draw_px_alpha,
@@ -420,6 +397,7 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
         .impl = self
     );
 
+    // TODO: should drawing surface take display window offset into account? Or should it always be relative to the display window?
     rect2_t rect = {
         .tl = { .x = 0, .y = 0 },
         .br = { .x = self->width, .y = self->height }
@@ -430,6 +408,8 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     try_fail(display_bus_init(&self->bus, driver, &params->bus_params));
     self->reset(self);
 
+    //! any failures after this point need to use try_cleanup to ensure proper resource management
+    code_t result = CODE_SUCCESS;
     byte_t *init_args = NULL;
     bool free_init_args = false;
 
@@ -449,14 +429,14 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     
     if (driver->init_seq != NULL) {
         // info("running init sequence for display: %s", debug_name_get(driver));
-        display_bus_run_seq(&self->bus, driver->init_seq, init_args);
+        try_cleanup(display_bus_run_seq(&self->bus, driver->init_seq, init_args));
     } else {
-        warn("no init sequence for display: %s", debug_name_get(driver));
+        warn("no init sequence for display: %s!", debug_name_get(driver));
     }
 
     // run these after the init sequence so that the display is in a known state
     if (self->set_color_mode != NULL) {
-        self->set_color_mode(self, color_mode);
+        try_cleanup(self->set_color_mode(self, color_mode));
     }
     if (params->rotation != DRAWING_SURFACE_ROTATION_0) {
         if (self->set_rotation != NULL) {
@@ -464,19 +444,27 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
         }
 
         if (self->surface.rotation != params->rotation) {
-            drawing_surface_rotate(&self->surface, params->rotation);
+            try_cleanup(drawing_surface_rotate(&self->surface, params->rotation));
         }
     }
 
+cleanup:
     if (init_args != NULL && free_init_args) {
         mem->try_free(init_args);
         init_args = NULL;
     }
 
-    return CODE_SUCCESS;
+    return result;
 }
 
 pt2_t display_get_win_offset(display_t *self) {
+    //if the display has a different resolution than the driver, we need to adjust the
+    // address window to match the display's resolution. it should generally be centered, but
+    // this is not always the case. we need to determine the offset from the driver's resolution
+    // to the display's resolution and adjust the address window accordingly.
+
+    // TODO: this is assuming any window offset is symmetric for all rotations. Not all displays
+    // may be offset to center, so rotations should recalculate this based off of native orientation.
     switch (self->surface.rotation) {
         case DRAWING_SURFACE_ROTATION_0:
         case DRAWING_SURFACE_ROTATION_180:
@@ -883,6 +871,8 @@ size2_t display_get_native_resolution(display_t *self) {
 }
 
 bounds2_t display_get_bounds(display_t *self) {
+    // TODO: should this pos be offset by the display win?
+    // TODO: should the anchor be adjusted based on rotation or addressing mode?
     return (bounds2_t) {
         .pos = { .x = 0, .y = 0 },
         .size = display_get_resolution(self),

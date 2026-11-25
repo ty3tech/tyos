@@ -152,6 +152,13 @@ extern int _native_code;
     hal_if_not_try(_expr) return _os_code
 #define hal_try(_expr) \
     _try_hal(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr)
+// try_cleanup evaluates the expression and if it fails, sets the result to the current _os_code and jumps to the cleanup label.
+// expects a variable named 'result' to be defined in the current scope and a 'cleanup' label to jump to on failure.
+#define try_cleanup(_expr) \
+    if_not_try(_expr) { \
+        result = _os_code; \
+        goto cleanup; \
+    }
 #define try_catch(_expr, _catch) \
     _os_code = _expr;  \
     _native_code = hal_sys_translate_os_code(_os_code);  \
@@ -425,6 +432,7 @@ typedef char *debug_name_ref_t;
 
 // returns the first value if it's not null, otherwise returns the second value as a default.
 #define _OR_(_value, _default) ((_value) ? (_value) : (_default))
+#define SET_IF_NULL(_value, _default) do { if ((_value) == NULL) { (_value) = (_default); } } while(0)
 // returns the first value if it's not null, otherwise returns the second value as a default.
 #define VAL_OR_DEF(_value, _default) ((_value) ? (_value) : (_default))
 // returns A if it's not null, otherwise returns B.
