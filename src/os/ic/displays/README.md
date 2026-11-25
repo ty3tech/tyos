@@ -26,7 +26,8 @@ glass or the module's board is set per display in `display_config_t`, not in the
 | Colour mode | `color_mode` | the driver's default | |
 | Inversion | `inversion` | `DISPLAY_INVERSION_DEFAULT` | See below. |
 | Backlight | `backlight` | no pin | See below. |
-| SPI clock and mode | `bus_params.serial_config` | what the driver sets on the SPI slave | |
+| SPI clock | `bus_params.baudrate` | 0: the driver's rate, normally the controller's maximum | Lower it for long or noisy wiring. Capped at the driver's `max_speed_hz`. The port rounds down to a rate it can make (40 MHz becomes 37.5 MHz on the rp2). |
+| Whole serial config | `bus_params.serial_config` | what the driver sets on the SPI slave | Replaces the driver's mode, bit order and rate. Rarely needed. |
 
 ### Inversion
 

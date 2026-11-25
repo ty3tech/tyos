@@ -207,6 +207,10 @@ typedef struct {
     display_bus_interface_t interface;
     display_bus_custom_interface_t *custom_interface;
     serial_config_t *serial_config;
+    // serial clock in Hz for this display's wiring. 0 keeps what the driver (or
+    // serial_config) set, which is normally the controller's maximum. never raised above
+    // the driver's max_speed_hz. lower it for long or noisy wiring.
+    uint32_t baudrate;
     void *impl;
     log_config_t *log_config;
     component_log_t *log;
@@ -219,6 +223,7 @@ typedef struct {
     .interface = DISPLAY_BUS_INTERFACE_UNKNOWN, \
     .custom_interface = NULL, \
     .serial_config = NULL, \
+    .baudrate = 0, \
     .impl = NULL, \
     .log_config = NULL, \
     .log = NULL

@@ -337,7 +337,9 @@ static byte_t *__st7789v2_get_init_args(display_t *display, byte_t init_args_dat
 
 static code_t __st77892v2_spi_config(serial_config_t *config) {
     validate(config != NULL);
-    config->baudrate = FREQ_MHZ(1);
+    // the controller's maximum. a display on wiring that can't take it sets a lower
+    // rate in display_config_t.bus_params.baudrate.
+    config->baudrate = ST7789v2_MAX_BAUDRATE;
     config->byteorder = BYTE_ORDER_MSB;
     return serial_config_set_mode(config, SERIAL_MODE_0);
 }

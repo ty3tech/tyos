@@ -182,9 +182,11 @@ static code_t __dma_periph_pre_start(dma_periph_t *periph) {
 #endif
 #if OS_CAPS(IO_SPI)
     } else if (periph->type == DMA_PERIPH_SPI_SLAVE) {
+        // through the SPI layer, not the pin: it configures the bus for this slave
+        // if it isn't the master's target, and refuses on a bus we are not master of
         spi_slave_t *slave = (spi_slave_t *)periph->impl;
         if (slave->cs != NULL) {
-            slave->cs->is_active.set(slave->cs, true);
+            try_fail(spi_slave_select(slave, true, false));
         }
     } else if (periph->type == DMA_PERIPH_SPI_MASTER) {
         spi_bus_t *spi = (spi_bus_t *)periph->impl;
@@ -394,8 +396,10 @@ code_t hal_dma_ch_start(dma_channel_t *dma) {
     rp2_dma_channel_t *rp2_dma = dma->impl;
     code_t result;
 
-    result = __dma_periph_pre_start(&dma->dst);
-    result = __dma_periph_pre_start(&dma->src);
+    // a peripheral that can't be made ready (an SPI slave that can't be selected, say)
+    // stops the transfer before any data moves
+    try_fail(__dma_periph_pre_start(&dma->dst));
+    try_fail(__dma_periph_pre_start(&dma->src));
 
     // configure here instead of init to reset read/write addresses each time start is called
     dma_channel_configure(dma->channel, &rp2_dma->hw_cfg, dma->dst.write_addr, dma->src.read_addr, dma->len, true);
@@ -478,13 +482,25 @@ code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout) {
 
 static void __dma_periph_finished(dma_periph_t *self) {
 #if HAL_CAPS(SPI)
-    if (self->type == DMA_PERIPH_SPI_SLAVE_INST_NUM) {
+    // the type is DMA_PERIPH_SPI_SLAVE by the time a transfer runs (io/dma.c resolves
+    // SPI_DEVICE and SPI_SLAVE_INST_NUM to it), and that is what __dma_periph_pre_start
+    // selects on. this used to test for SPI_SLAVE_INST_NUM, so CS was never released.
+    if (self->type == DMA_PERIPH_SPI_SLAVE) {
         if (self->impl == NULL) {
             error(CODE_NULL_REF, "__dma_periph_finished: DMA SPI slave peripheral is not initialized");
         } else {
             spi_slave_t *slave = (spi_slave_t*)self->impl;
             if (slave->cs != NULL) {
-                slave->cs->is_active.set(slave->cs, false);
+                // the DMA is done when the last byte is in the SPI's FIFO, not when it is
+                // on the wire: up to 8 bytes are still to be shifted out. releasing CS
+                // now would cut them off, so wait for the bus to go idle (8 bytes is
+                // about 2 us at 37.5 MHz and 70 us at 1 MHz).
+                if (self->dir == DMA_DIR_RX && slave->bus != NULL && slave->bus->impl != NULL) {
+                    while (spi_is_busy((spi_inst_t*)slave->bus->impl)) {
+                        tight_loop_contents();
+                    }
+                }
+                try(spi_slave_select(slave, false, false));
             }
         }
     }

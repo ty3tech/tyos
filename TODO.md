@@ -431,13 +431,35 @@ Fixed:
   overwritten, and the bus ran at 37.5 MHz the whole time (seen on the analyzer). The
   default is removed: the slave's config is used unless the caller sets
   `bus_params.serial_config`.
+- The SPI clock is a per-display setting, `display_config_t.bus_params.baudrate` (0 = the
+  driver's rate, capped at the driver's `max_speed_hz`). The ST7789 driver is back at
+  its controller maximum (40 MHz asked, 37.5 MHz actual on the rp2 with a 150 MHz
+  peripheral clock; the next step up is 75 MHz, which is over the controller's limit).
+  The 76x284 panel shows a clean picture at 37.5 MHz on the bench wiring (by eye;
+  there is no MISO to read back).
 
 Open:
 
-- [ ] Find the highest SPI clock that is reliable on the current wiring, then make the
-      rate a normal setting (the driver hardcodes 1 MHz in `__st77892v2_spi_config` for
-      now; a caller can already override it through `bus_params.serial_config`). There is
-      no MISO on this module, so a failing clock can't be detected by reading back.
+- [ ] The blocking SPI write path is slow: at 37.5 MHz a 43168-byte frame should clock
+      out in about 10 ms and takes 38.9 ms (0.9 us per byte, measured on CS). Look at
+      the rp2 `hal_spi_transfer` write loop. With the frame buffer on DMA
+      (`CFG_MOD_USE_DMA 1` in the test) the same frame takes 11.1 ms and the frame
+      period is 13 ms, so DMA is the way to run a display until then.
+- [ ] Frame buffer DMA runs on the 76x284 ST7789 (2026-11-25): a frame holds CS for
+      11.1 ms, every frame, with D/C high and no clock outside CS. Fixed on the way:
+      the rp2 DMA code selected the slave at the start of a transfer and never released
+      it (`__dma_periph_finished` tested for a peripheral type that is never current),
+      so CS stayed low until the next frame's first command. It now waits for the SPI
+      to go idle and releases CS, and both ends go through `spi_slave_select`. Still
+      open:
+      - The I2C DMA path and `auto_update_dma` are untested.
+      - A DMA frame doesn't take the bus (`__spi_bus_begin_op`), so with
+        `CFG_IO_SPI_ATOMIC_OPS` a second device on the same bus isn't kept out while a
+        frame is going. `spi_slave_begin_transfer`/`end_transfer` can't be used as they
+        are: the end would run in the DMA interrupt.
+      - The select, the idle wait and the release are generic and belong in
+        `src/os/io/dma.c`, not in the rp2 port. That needs a HAL call for "SPI bus
+        idle", which doesn't exist yet.
 - [ ] The other SPI drivers (SSD1309, SSD1351, ST7735) relied on the removed default.
       They now run at the SPI default (115200) until each sets its slave's config the
       way `st7789v2_spi4_init` does.

@@ -124,6 +124,7 @@ static void __next_frame(event_args_t *eargs);
     _cfg->display_config.backlight.active_mode = DISPLAY_ST7789_BLK_ACTIVE(_n); \
     _cfg->display_config.backlight.level = DISPLAY_ST7789_BLK_LEVEL(_n); \
     _cfg->display_config.inversion = DISPLAY_ST7789_INVERSION(_n); \
+    _cfg->display_config.bus_params.baudrate = DISPLAY_ST7789_BAUDRATE(_n); \
     _cfg->display_config.bus_params.log = &__dbus_log; \
     _cfg->frame_buf.type = FRAME_BUF_TYPE; \
     _cfg->frame_buf.config = FRAME_BUF_CONFIG_ARGS; \

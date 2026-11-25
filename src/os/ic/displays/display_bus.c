@@ -264,6 +264,16 @@ static code_t __display_bus_init_spi3(display_bus_t *self, display_bus_config_t 
         if (params->serial_config != NULL) {
             slave->config = *params->serial_config;
         } 
+
+        // the per-display clock setting wins over both, up to what the controller allows
+        if (params->baudrate != 0) {
+            slave->config.baudrate = params->baudrate;
+        }
+        if (self->driver->max_speed_hz != 0 && slave->config.baudrate > self->driver->max_speed_hz) {
+            warn("display bus: %u Hz is above the %s limit, using %u Hz", (unsigned)slave->config.baudrate,
+                debug_name_get(self->driver), (unsigned)self->driver->max_speed_hz);
+            slave->config.baudrate = self->driver->max_speed_hz;
+        }
         
         spi_bus_configure(spi, &slave->config);
     } else if (self->custom_interface == NULL) {
