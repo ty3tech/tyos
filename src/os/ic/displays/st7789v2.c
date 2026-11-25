@@ -110,13 +110,13 @@ static byte_t __st7789v2_init_seq_esp[] = {
 };
 
 
-static byte_t __st7789v2_init_seq[] = {
+static byte_t __st7789v2_init_seq_old[] = {
     DBUS_BEGIN_SEQ(),
 
     DBUS_CIA(0x36, 0), // MADCTL - memory data access control
     DBUS_CA(0x3A, 0x55), // COLMOD - interface pixel format
-    DBUS_CAAAA(0x2A, 0x00, 0x00, 0x00, 0xF0), // CASET - column address set
-    DBUS_CAAAA(0x2B, 0x00, 0x00, 0x00, 0xF0), // RASET - row address set
+    // DBUS_CAAAA(0x2A, 0x00, 0x00, 0x00, 0xF0), // CASET - column address set
+    // DBUS_CAAAA(0x2B, 0x00, 0x00, 0x00, 0xF0), // RASET - row address set
 
     // DBUS_CVA(0xB2, 5, 0x0C, 0x0C, 0x00, 0x33, 0x33), // PORCTRL - porch control
     // DBUS_CA(0xB7, 0x35), // GCTRL - gate control
@@ -131,13 +131,44 @@ static byte_t __st7789v2_init_seq[] = {
     // DBUS_CVA(0xE0, 14, 0x00, 0x03, 0x07, 0x08, 0x07, 0x15, 0x2A, 0x44, 0x42, 0x0A, 0x17, 0x18, 0x25, 0x27), // PVGAMCTRL - positive voltage gamma control
     // DBUS_CVA(0xE1, 14, 0x00, 0x03, 0x08, 0x07, 0x07, 0x23, 0x2A, 0x43, 0x42, 0x09, 0x18, 0x17, 0x25, 0x27), // NVGAMCTRL - negative voltage gamma control
 
-    DBUS_C(0x21), // display inversion on
+    // DBUS_C(0x21), // display inversion on
     DBUS_C(0x11), // Sleep exit
     DBUS_DLY(120),
     DBUS_C(0x29), // display on
 
     DBUS_END_SEQ()
 };
+
+static byte_t __st7789v2_init_seq[] = {
+    DBUS_BEGIN_SEQ(),
+    
+    DBUS_CAAAAA(0xB2, 0x0C, 0x0C, 0x00, 0x33, 0x33),
+    DBUS_CAA(0xB0, 0x00, 0xE0),
+
+    DBUS_CA(0x36, 0x00), // MADCTL - memory data access control
+    DBUS_CA(0x3A, 0x05), // COLMOD - interface pixel format
+    DBUS_CA(0xB7, 0x45), // GCTRL - gate control
+
+    DBUS_CA(0xBB, 0x1D), // VCOMS - VCOM setting
+    DBUS_CA(0xC0, 0x2C), // LCMCTRL - LCM control
+    DBUS_CA(0xC2, 0x01), // VDVVRHEN - VDV and VRH command enable
+    DBUS_CA(0xC3, 0x19), // VRHS - VRH set 0x12
+    DBUS_CA(0xC4, 0x20), // VDVS - VDV set
+    DBUS_CA(0xC6, 0x0F), // FRCTRL2 - frame rate control in normal mode
+
+    DBUS_CAA(0xD0, 0xA4, 0xA1), // PWCTRL1 - power control 1
+    DBUS_CA(0xD6, 0xA1),       // PWCTRL2 - power control 2
+
+    DBUS_CVA(0xE0, 14, 0xD0, 0x10, 0x21, 0x14, 0x15, 0x2D, 0x41, 0x44, 0x4F, 0x28, 0x0E, 0x0C, 0x1D, 0x1F), // PVGAMCTRL - positive voltage gamma control
+    DBUS_CVA(0xE1, 14, 0xD0, 0x0F, 0x1B, 0x0D, 0x0D, 0x26, 0x42, 0x54, 0x50, 0x3E, 0x1A, 0x18, 0x22, 0x25), // NVGAMCTRL - negative voltage gamma control
+
+    DBUS_C(0x11), // Sleep exit
+    DBUS_DLY(120),
+    DBUS_C(0x29), // display on
+    
+    DBUS_END_SEQ()
+};
+
 
 static byte_t __st7789v2_set_addr_win_seq[] = {
     DBUS_BEGIN_SEQ(),
@@ -156,6 +187,18 @@ static byte_t __st7789v2_set_addr_win_seq[] = {
     // DBUS_OP_DATA_ARG, // st7735 address is 16-bit
     DBUS_C(0x2C), // write to RAM
 
+    DBUS_END_SEQ()
+};
+
+static byte_t __st7789v2_invert_on_seq[] = {
+    DBUS_BEGIN_SEQ(),
+    DBUS_C(ST7789_INVON),
+    DBUS_END_SEQ()
+};
+
+static byte_t __st7789v2_invert_off_seq[] = {
+    DBUS_BEGIN_SEQ(),
+    DBUS_C(ST7789_INVOFF),
     DBUS_END_SEQ()
 };
 
@@ -189,33 +232,6 @@ static code_t __st7789v2_update_madctl(st7789v2_t *self) {
     }, NULL);
 }
 
-
-// /*******************************************************************************
-// function:
-// 	Setting backlight
-// parameter	:
-// 	  value : Range 0~1000   Duty cycle is value/1000	
-// *******************************************************************************/
-code_t st7789v2_set_backlight(st7789v2_t *self, float value) {
-#if HAL_CAPS(PWM_OUT)
-    // TODO: pwm controlled
-	// DEV_Set_PWM(Value);
-    if (self->backlight_pwm != NULL) {
-        value = clampf(value, 0.0f, 1.0f);
-
-        return pwmout_set_duty_cycle(self->backlight_pwm,  value);
-    }
-
-    return error(CODE_RESOURCE_UNAVAILABLE, "backlight_pwm was never set for st7789v2_t");
-#else
-    return CODE_HAL_CAPS_UNSUPPORTED;
-#endif
-}
-
-static code_t __st7789v2_display_set_backlight(display_t *display, float value) {
-    st7789v2_t *self = display->impl;
-    return st7789v2_set_backlight(self, value);
-}
 
 static code_t __st7789v2_set_rotation(st7789v2_t *self, drawing_surface_rotation_t r, bool send_cmd) {
     if (self->display->surface.rotation != r) {
@@ -321,7 +337,7 @@ static byte_t *__st7789v2_get_init_args(display_t *display, byte_t init_args_dat
 
 static code_t __st77892v2_spi_config(serial_config_t *config) {
     validate(config != NULL);
-    config->baudrate = FREQ_KHZ(100);
+    config->baudrate = FREQ_MHZ(1);
     config->byteorder = BYTE_ORDER_MSB;
     return serial_config_set_mode(config, SERIAL_MODE_0);
 }
@@ -353,37 +369,9 @@ static code_t __st7789v2_init(st7789v2_t *self, display_t *display, io_pin_t *bl
     config->init_args = (byte_t[1]){ __st7789v2_madctl_to_reg(self->madctl)};
     config->get_init_args = __st7789v2_get_init_args;
 
-#if HAL_CAPS(PWM_OUT)
-    if (blk != NULL) {
-        pwmout_result_t result;
-        // pwmout_t *pwm = pwmout_create(blk, 1000, 100000, false, &result);
-        pwmout_t *pwm = NULL;
-        if_try(board_claim_available_pwmout(&BOARD_LOCAL, &pwm)) {
-            pwmout_config_t pwm_cfg = PWMOUT_CONFIG(
-                .duty = 1.0f,
-                .frequency = 100000,
-                .pin = blk,
-                .variable_frequency = false,
-                .is_enabled = true,
-            );
-
-            if_try(pwmout_configure(pwm, &pwm_cfg, &result) && result == PWMOUT_OK) {
-                self->backlight_pwm = pwm;
-
-                st7789v2_set_backlight(self, 1.0);
-                config->set_backlight = __st7789v2_display_set_backlight;
-            } else {
-                self->backlight_pwm = NULL;
-                error(CODE_ERROR, "failed to create pwmout for backlight, pwmout_result: %i", result);
-            }
-        } else {
-            self->backlight_pwm = NULL;
-            error(CODE_ERROR, "failed to claim pwmout for backlight, board_claim_available_pwmout failed");
-        }
-    } else {
-        self->backlight_pwm = NULL;
-    }
-#endif
+    // the backlight pin, its polarity and its level are handled by display_init from
+    // config->backlight. blk is only the pin, for callers that pass it as an argument.
+    SET_IF_NULL(config->backlight.pin, blk);
 
     if (init_display) {
         // if not, we are being called from st7789v2_spi4_init or another interface entry point that will call display_init
@@ -431,13 +419,7 @@ code_t st7789v2_spi4_init(st7789v2_t *self, display_t *display, spi_slave_t *spi
 }
 
 void st7789v2_dispose(st7789v2_t *self) {
-#if HAL_CAPS(PWM_OUT)
-    if (self->backlight_pwm != NULL) {
-        pwmout_dispose(self->backlight_pwm);
-        mem->free(self->backlight_pwm);
-        self->backlight_pwm = NULL;
-    }
-#endif
+    // nothing of its own to release. the backlight belongs to display_t.
 }
 #endif
 
@@ -481,6 +463,8 @@ display_driver_t display_driver_st7789v2 = (display_driver_t){
     .init_seq = __st7789v2_init_seq,
     .reset_seq = __st7789v2_hw_reset_seq,
     .set_addr_win_seq = __st7789v2_set_addr_win_seq,
+    .invert_on_seq = __st7789v2_invert_on_seq,
+    .invert_off_seq = __st7789v2_invert_off_seq,
     .addr_win_bitdepth = 16,
     .cs_mode = IO_PIN_ACTIVE_LOW,
     .rst_mode = IO_PIN_ACTIVE_LOW,

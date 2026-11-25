@@ -1,6 +1,7 @@
 #include "t3/ic/displays/display.h"
 #include "t3/ic/displays/frame_buf.h"
 #include "t3/gui/drawing.h"
+#include "t3/io/board.h"
 
 
 #if OS_CAPS(IC_DISPLAYS)
@@ -248,8 +249,116 @@ code_t __display_get_serial_config_default(display_t *display, serial_config_t *
     // return CODE_UNHANDLED;
 }
 
+//**** BACKLIGHT ****//
+// The backlight pin belongs to the module, not the controller, so it is handled here for
+// every driver. See display_backlight_config_t.
+
+static bool __display_backlight_active_high(display_backlight_t *bl) {
+    return bl->active_mode == IO_PIN_ACTIVE_HIGH;
+}
+
+// claims the pin as a plain output with the light off, then moves it to a PWM output if
+// one was asked for and is free. a PWM that can't be set up is not an error: the light
+// still works, as on/off only.
+static code_t __display_backlight_init(display_t *self, display_backlight_config_t *config) {
+    display_backlight_t *bl = &self->backlight;
+    *bl = (display_backlight_t){
+        .pin = config->pin,
+        .active_mode = config->active_mode,
+        .level = 0.0f,
+    };
+
+    if (bl->pin == NULL) {
+        return CODE_SUCCESS;
+    }
+
+    bool active_high = __display_backlight_active_high(bl);
+    if (io_pin_config_out(bl->pin, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, active_high, !active_high) == NULL) {
+        bl->pin = NULL;
+        return error(CODE_INVALID_STATE, "backlight pin can't be used as an output");
+    }
+
+#if DISPLAY_BACKLIGHT_PWM
+    if (config->use_pwm) {
+        board_t *board = board_get_local();
+        pwmout_t *pwm = NULL;
+        if_try(board_claim_available_pwmout(board, &pwm)) {
+            pwmout_config_t pwm_cfg = PWMOUT_CONFIG(
+                .pin = bl->pin,
+                // off, whichever way round the pin is
+                .duty = active_high ? 0.0f : 1.0f,
+                .frequency = _OR_(config->pwm_frequency, CFG_IC_DISPLAYS_BACKLIGHT_PWM_HZ),
+                .variable_frequency = false,
+            );
+            pwmout_result_t pwm_result = PWMOUT_OK;
+            if_try(pwmout_configure(pwm, &pwm_cfg, &pwm_result)) {
+                bl->pwm = pwm;
+            } else {
+                warn("backlight: PWM setup failed (pwmout_result %i), using the pin as on/off", pwm_result);
+                try(hw_claims_release(&board->pwm.claims, pwm->inst_num));
+                io_pin_config_out(bl->pin, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, active_high, !active_high);
+            }
+        } else {
+            warn("backlight: no PWM output available, using the pin as on/off");
+        }
+    }
+#endif
+
+    return CODE_SUCCESS;
+}
+
+// the set_backlight used when the driver doesn't supply its own
+static code_t __display_set_backlight(display_t *self, float level) {
+    display_backlight_t *bl = &self->backlight;
+    if (bl->pin == NULL) {
+        return error(CODE_RESOURCE_UNAVAILABLE, "display %s has no backlight pin", debug_name_get(self->driver));
+    }
+
+    level = clampf(level, 0.0f, 1.0f);
+
+#if DISPLAY_BACKLIGHT_PWM
+    if (bl->pwm != NULL) {
+        try_fail(pwmout_set_duty_cycle(bl->pwm, __display_backlight_active_high(bl) ? level : 1.0f - level));
+        bl->level = level;
+        return CODE_SUCCESS;
+    }
+#endif
+
+    // plain GPIO: on or off only. the pin was configured with its active level, so
+    // io_pin_set_active takes care of the polarity.
+    io_pin_set_active(bl->pin, level > 0.0f);
+    bl->level = level > 0.0f ? 1.0f : 0.0f;
+    return CODE_SUCCESS;
+}
+
+code_t display_set_backlight(display_t *self, float brightness) {
+    validate_not_null(self);
+    if (self->set_backlight == NULL) {
+        return error(CODE_UNSUPPORTED, "display %s has no backlight control", debug_name_get(self->driver));
+    }
+    return self->set_backlight(self, brightness);
+}
+
+//**** INVERSION ****//
+
+code_t display_set_inversion(display_t *self, display_inversion_t inversion) {
+    validate_not_null(self);
+
+    if (inversion != DISPLAY_INVERSION_DEFAULT) {
+        display_bus_seq_t seq = inversion == DISPLAY_INVERSION_ON ?
+            self->driver->invert_on_seq : self->driver->invert_off_seq;
+        if (seq == NULL) {
+            return error(CODE_UNSUPPORTED, "display driver %s has no inversion sequences", debug_name_get(self->driver));
+        }
+        try_fail(display_bus_run_seq(&self->bus, seq, NULL));
+    }
+
+    self->inversion = inversion;
+    return CODE_SUCCESS;
+}
+
 #if OS_CAPS(IO_SPI)
-code_t display_init_spi4(display_t *self, display_driver_t *driver, 
+code_t display_init_spi4(display_t *self, display_driver_t *driver,
     spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, display_config_t *params) {
     validate_not_null(self, driver, spi_slave, spi_slave->bus, dc, rst);
 
@@ -310,6 +419,7 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     self->can_scroll = __display_caps_false;
     self->can_set_backlight = __display_caps_false;
     self->set_backlight = _OR_(params->set_backlight, NULL);;
+    self->inversion = params->inversion;
     self->set_rotation = _OR_(params->set_rotation, NULL);
     self->get_serial_config = _OR_(params->get_serial_config, __display_get_serial_config_default);
     self->set_color_mode = _OR_(params->set_color_mode, NULL);
@@ -348,6 +458,13 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     self->calc_frame_buf_size = _OR_(params->calc_frame_buf_size, __display_calc_frame_buf_size);
     self->alloc_frame_buf_bytes = _OR_(params->alloc_frame_buf_bytes, __display_alloc_frame_buf_bytes);
 #endif
+
+    // the light is off from here until the display has been set up, so that whatever is
+    // in the controller's RAM at power-up isn't shown
+    try_fail(__display_backlight_init(self, &params->backlight));
+    if (self->set_backlight == NULL && self->backlight.pin != NULL) {
+        self->set_backlight = __display_set_backlight;
+    }
 
     if (self->set_rotation != NULL) {
         self->can_rotate = __display_caps_true;
@@ -404,9 +521,7 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     };
 
     try_fail(drawing_surface_init(&self->surface, DRAWING_SURFACE_TYPE_DISPLAY, &rect, &sf_cfg));
-
     try_fail(display_bus_init(&self->bus, driver, &params->bus_params));
-    self->reset(self);
 
     //! any failures after this point need to use try_cleanup to ensure proper resource management
     code_t result = CODE_SUCCESS;
@@ -422,18 +537,13 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
             free_init_args = true;
         }
     }
-
+    
     if (init_args == NULL) {
         init_args = params->init_args;
     }
-    
-    if (driver->init_seq != NULL) {
-        // info("running init sequence for display: %s", debug_name_get(driver));
-        try_cleanup(display_bus_run_seq(&self->bus, driver->init_seq, init_args));
-    } else {
-        warn("no init sequence for display: %s!", debug_name_get(driver));
-    }
 
+    try_cleanup(display_reinit(self, init_args));
+    
     // run these after the init sequence so that the display is in a known state
     if (self->set_color_mode != NULL) {
         try_cleanup(self->set_color_mode(self, color_mode));
@@ -446,6 +556,12 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
         if (self->surface.rotation != params->rotation) {
             try_cleanup(drawing_surface_rotate(&self->surface, params->rotation));
         }
+    }
+
+    // last, so the light comes on over a display that is fully set up. a driver that
+    // supplies its own set_backlight is left to pick its own starting level.
+    if (self->set_backlight == __display_set_backlight) {
+        try_cleanup(__display_set_backlight(self, params->backlight.level));
     }
 
 cleanup:
@@ -482,12 +598,22 @@ void display_set_resolution() {
     // TODO: support this at runtime?
 }
 
+code_t display_set_addr_win(display_t *self, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h) {
+    validate_not_null(self);
+    if (self->set_addr_win != NULL) {
+        return self->set_addr_win(self, x0, y0, w, h);
+    } else {
+        return __display_set_addr_win(self, x0, y0, w, h);
+    }
+}
+
 static byte_t __px_buf[4] = {0,0,0,0};
 static len_t __buf_len;
 static len_t __px_cnt;
 static slen_t __bits_per_px;
 static dim_t __total_px;
 // static pt1_t __px_offset;
+
 
 static code_t __display_alloc_px_data(display_t *self, dim_t w, dim_t h, byte_t **px_data, byte_t **px_data_start) {
     if (self->driver->calc_px_buf_size != NULL) {
@@ -893,7 +1019,21 @@ code_t display_reset(display_t *display, bool hard_reset) {
 }
 
 code_t display_reinit(display_t *self, byte_t *init_args) {
-    return display_bus_run_seq(&self->bus, self->driver->init_seq, init_args);
+    try_fail_seq(display_reset(self, false));
+    if (self->driver->init_seq != NULL) {
+        // info("running init sequence for display: %s", debug_name_get(driver));
+        try_fail(display_bus_run_seq(&self->bus, self->driver->init_seq, init_args));
+    } else {
+        warn("no init sequence for display: %s!", debug_name_get(self->driver));
+        return CODE_PARTIAL_SUCCESS;
+    }
+
+    // the reset above put the controller's inversion back to its default
+    if (self->inversion != DISPLAY_INVERSION_DEFAULT) {
+        try_fail(display_set_inversion(self, self->inversion));
+    }
+
+    return CODE_SUCCESS;
 }
 
 void display_dispose(display_t *self) {

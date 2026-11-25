@@ -14,7 +14,9 @@ t3:
             stream:
                 ATOMIC_OPS: false
         ic:
-            DISPLAYS_LOG_DBUS_DATA: true
+            displays:
+                dbus:
+                    SEQUENCE_LOG_LEVEL: 0
         io:
             spi:
                 ATOMIC_OPS: false

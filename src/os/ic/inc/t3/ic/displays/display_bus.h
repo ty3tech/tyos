@@ -100,6 +100,7 @@ typedef enum {
 #define DBUS_PIN_SET(pin, value) (value ? DBUS_OP_PIN_HIGH : DBUS_OP_PIN_LOW), (pin)
 #define DBUS_PIN_ACTIVE(pin) (DBUS_OP_ACTIVE), (pin)
 #define DBUS_PIN_INACTIVE(pin) (DBUS_OP_INACTIVE), (pin)
+// run a predefined sequence of bus operations. must be of type: dbus_seq_type_t
 #define DBUS_SEQ(seq_type) (DBUS_OP_RUN_SEQ), (seq_type)
 
 // potentially common to all interfaces

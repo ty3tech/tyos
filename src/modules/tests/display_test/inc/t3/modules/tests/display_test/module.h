@@ -48,6 +48,11 @@ typedef enum {
 #define DISPLAY_ST7789_SPI0_BLK 7
 #define DISPLAY_ST7789_SPI0_WIDTH 76
 #define DISPLAY_ST7789_SPI0_HEIGHT 284
+// this module's BLK pin lights the backlight when low, the reverse of its datasheet
+#define DISPLAY_ST7789_SPI0_BLK_ACTIVE IO_PIN_ACTIVE_LOW
+#define DISPLAY_ST7789_SPI0_BLK_LEVEL 1.0f
+// not an IPS panel: true colours with inversion off
+#define DISPLAY_ST7789_SPI0_INVERSION DISPLAY_INVERSION_OFF
 
 #define DISPLAY_ST7789_SPI1_SCK 10
 #define DISPLAY_ST7789_SPI1_SDA 11
@@ -55,8 +60,12 @@ typedef enum {
 #define DISPLAY_ST7789_SPI1_CS 13
 #define DISPLAY_ST7789_SPI1_DC 14
 #define DISPLAY_ST7789_SPI1_BLK 15
-#define DISPLAY_ST7789_SPI1_WIDTH 170
-#define DISPLAY_ST7789_SPI1_HEIGHT 320
+#define DISPLAY_ST7789_SPI1_WIDTH 135
+#define DISPLAY_ST7789_SPI1_HEIGHT 240
+#define DISPLAY_ST7789_SPI1_BLK_ACTIVE IO_PIN_ACTIVE_HIGH
+#define DISPLAY_ST7789_SPI1_BLK_LEVEL 1.0f
+// IPS panel: true colours with inversion on
+#define DISPLAY_ST7789_SPI1_INVERSION DISPLAY_INVERSION_ON
 
 #define DISPLAY_ST7789_SCK(n) (n ? DISPLAY_ST7789_SPI1_SCK : DISPLAY_ST7789_SPI0_SCK)
 #define DISPLAY_ST7789_SDA(n) (n ? DISPLAY_ST7789_SPI1_SDA : DISPLAY_ST7789_SPI0_SDA)
@@ -66,6 +75,9 @@ typedef enum {
 #define DISPLAY_ST7789_BLK(n) (n ? DISPLAY_ST7789_SPI1_BLK : DISPLAY_ST7789_SPI0_BLK)
 #define DISPLAY_ST7789_WIDTH(n) (n ? DISPLAY_ST7789_SPI1_WIDTH : DISPLAY_ST7789_SPI0_WIDTH)
 #define DISPLAY_ST7789_HEIGHT(n) (n ? DISPLAY_ST7789_SPI1_HEIGHT : DISPLAY_ST7789_SPI0_HEIGHT)
+#define DISPLAY_ST7789_BLK_ACTIVE(n) (n ? DISPLAY_ST7789_SPI1_BLK_ACTIVE : DISPLAY_ST7789_SPI0_BLK_ACTIVE)
+#define DISPLAY_ST7789_BLK_LEVEL(n) (n ? DISPLAY_ST7789_SPI1_BLK_LEVEL : DISPLAY_ST7789_SPI0_BLK_LEVEL)
+#define DISPLAY_ST7789_INVERSION(n) (n ? DISPLAY_ST7789_SPI1_INVERSION : DISPLAY_ST7789_SPI0_INVERSION)
 
 
 // BACKLIGHT
@@ -122,6 +134,9 @@ typedef enum {
 
 #define CFG_MOD_USE_FRAME_BUF 1
 #define CFG_MOD_USE_DMA 0
+// set to 1 to run the ST7789 bring-up check in st7789_diag.c instead of the tests.
+// it bypasses the display stack and uses the DISPLAY_ST7789_SPI0_* pins above.
+#define CFG_MOD_ST7789_DIAG 0
 // if multiple cores are available, enable this to run each display on it's own core,
 // using round-robin assignment if there are more displays than cores
 // requires multicore support in the HAL
@@ -230,6 +245,10 @@ code_t gui_test_init(display_tester_t *tester);
 code_t font_test_init(display_tester_t *tester);
 
 code_t simple_st7789_test();
+#if CFG_MOD_ST7789_DIAG
+code_t st7789_diag_init();
+code_t st7789_diag_cycle();
+#endif
 
 // void shape_test_init();
 // void shape_test_update();

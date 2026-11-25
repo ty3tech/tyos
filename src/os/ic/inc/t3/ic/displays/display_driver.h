@@ -61,6 +61,10 @@ typedef struct {
     display_bus_seq_t select_seq;
     dbus_mode_change_t mode_change;
     display_bus_seq_t deselect_seq;
+    // optional: the controller's display inversion on/off commands. used by
+    // display_set_inversion(), see display_inversion_t in display.h.
+    display_bus_seq_t invert_on_seq;
+    display_bus_seq_t invert_off_seq;
     io_pin_active_mode_t cs_mode;
     io_pin_active_mode_t rst_mode;
     color_modes_t supported_color_modes;
@@ -92,6 +96,8 @@ typedef struct {
     .init_seq = NULL, \
     .reset_seq = NULL, \
     .set_addr_win_seq = NULL, \
+    .invert_on_seq = NULL, \
+    .invert_off_seq = NULL, \
     .addr_win_bitdepth = 16, \
     .dbus_cad = DBUS_CAD_011, \
     .use_seq_for_pin_ops = false, \

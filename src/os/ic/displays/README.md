@@ -1,0 +1,80 @@
+# Displays (`t3/ic/displays`)
+
+Stub. It covers how a display is put together and the per-panel settings. Open work and
+known bugs are in [TODO.md](../../../../TODO.md) §10.
+
+## The parts
+
+| Part | File | What it is |
+| --- | --- | --- |
+| Driver | `st7789v2.c`, `ssd1306.c`, … | One per **controller chip**. A `display_driver_t` table: RAM size, init/reset/address-window sequences, colour modes, how D/C is signalled. |
+| Display | `display.c` | One per **panel**. A `display_t`, made by `display_init` from a driver and a `display_config_t`. Owns the drawing surface, the window into the controller's RAM, inversion and the backlight. |
+| Display bus | `display_bus.c` | Runs the drivers' byte-code sequences (`DBUS_*`) over SPI, I2C or a custom interface, and handles the D/C, CS and RST pins. |
+| Display manager | `display_mgr.c` | Optional. Builds the bus objects and the display from pin numbers, and keeps a list of displays. |
+| Frame buffer | `frame_buf.c` | Optional. Draw to memory, then send the frame. |
+
+## Controller settings and panel settings
+
+The same controller is sold on many different modules. Anything that depends on the
+glass or the module's board is set per display in `display_config_t`, not in the driver:
+
+| Setting | Field | Default | Notes |
+| --- | --- | --- | --- |
+| Resolution | `resolution` | the controller's RAM size | The panel's own size, before rotation. |
+| Window offset | `win` | centred in the controller's RAM | Set it when the panel isn't centred. |
+| Rotation | `rotation` | 0 | |
+| Colour mode | `color_mode` | the driver's default | |
+| Inversion | `inversion` | `DISPLAY_INVERSION_DEFAULT` | See below. |
+| Backlight | `backlight` | no pin | See below. |
+| SPI clock and mode | `bus_params.serial_config` | what the driver sets on the SPI slave | |
+
+### Inversion
+
+`inversion` is `DISPLAY_INVERSION_DEFAULT`, `_OFF` or `_ON`. On an ST77xx controller an
+IPS panel needs it on and a TN panel needs it off; with the wrong one every colour is
+inverted (black shows as white).
+
+- `_DEFAULT` sends nothing, so the panel keeps what the driver's init sequence leaves
+  (off for the ST7789).
+- `_OFF` and `_ON` run the driver's `invert_off_seq` / `invert_on_seq` after the init
+  sequence, and again after every `display_reinit`.
+- `display_set_inversion()` changes it at run time.
+- A driver without those two sequences can't do either, and `display_init` fails if one
+  is asked for. Only the ST7789 driver has them so far.
+
+### Backlight
+
+`backlight` is a `display_backlight_config_t`:
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `pin` | `NULL` | The MCU pin wired to the module's backlight input. `NULL`: no backlight control. |
+| `active_mode` | `IO_PIN_ACTIVE_HIGH` | The pin level that turns the light on. |
+| `level` | `1.0` | Brightness once the display is set up, 0.0 to 1.0. |
+| `use_pwm` | `true` | Use a PWM output so that levels between off and full work. |
+| `pwm_frequency` | 0 | 0 uses `CFG_IC_DISPLAYS_BACKLIGHT_PWM_HZ` (100 kHz). |
+
+`display_init` handles it the same way for every driver:
+
+1. Takes the pin as an output with the light **off**.
+2. Claims a free PWM output for it if `use_pwm` is set. If none is free the pin stays a
+   plain output and any level above 0 is full on. That is logged as a warning, not an
+   error.
+3. Resets and initialises the panel, applies inversion, colour mode and rotation.
+4. Sets the light to `level`.
+
+`display_set_backlight()` changes the level afterwards. A driver that sets brightness
+some other way (a contrast command, say) can supply its own `set_backlight` in the
+config, and then the pin handling above is skipped for the starting level.
+
+Check `active_mode` on the actual module. The Eastrising ER-TFTM2.25-1 (ST7789, 76x284)
+documents BLK as active high and is active low. The symptom of the wrong polarity is a
+panel that is almost black but still shows a faint picture.
+
+## Bringing up a panel that shows nothing
+
+`src/modules/tests/display_test/st7789_diag.c` (`CFG_MOD_ST7789_DIAG` in that module's
+`module.h`) drives an ST7789 with only the SPI bus and GPIO, no display code, and steps
+through backlight levels, inversion, full-RAM colour fills and the assumed window. Each
+stage is announced on the serial log. It tells a wiring or panel problem apart from a
+problem in the display code, and it is how the two settings above were found.

@@ -13,8 +13,8 @@ static code_t __display_bus_write_raw_byte(display_bus_t *self, byte_t raw);
 #define DBUS_PIN_CS (self->pins[DBUS_PINS_SPI_CS])
 #define DBUS_PIN_DC (self->pins[DBUS_PINS_SPI4_DC])
 #define DBUS_PIN_RST (self->pins[DBUS_PINS_RST])
-#define DBUS_PIN_DELAY() 
-// #define DBUS_PIN_DELAY() hal_wait_ticks(1)
+// #define DBUS_PIN_DELAY() 
+#define DBUS_PIN_DELAY() hal_wait_ticks(1)
 
 static const char *__get_pin_name(display_bus_t *self, uint8_t pin_idx) {
     if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
@@ -339,9 +339,10 @@ code_t display_bus_init(display_bus_t *self, display_driver_t *driver, display_b
         }
     }
 
-    if (params->serial_config == NULL) {
-        params->serial_config = &driver->serial_config;
-    }
+    // params->serial_config is left NULL when the caller didn't set one. the interface
+    // init below then keeps the config the device already has (for SPI, the slave's
+    // config, which the display driver sets up). defaulting it to driver->serial_config
+    // here overwrote that config with the driver's maximum speed.
 
     for (uint8_t i = 0; i < DBUS_PINS_MAX_COUNT; i++) {
         self->pins[i] = NULL;

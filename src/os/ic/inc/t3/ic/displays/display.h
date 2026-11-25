@@ -12,9 +12,18 @@
 #include "t3/core/time.h"
 #include "t3/ic/displays/display_bus.h"
 #include "t3/ic/displays/frame_buf.h"
+#include "t3/io/pins.h"
+#include "t3/io/pwm.h"
 
 
 #if OS_CAPS(IC_DISPLAYS)
+
+// the backlight can be dimmed with a PWM output when the port and build have one
+#define DISPLAY_BACKLIGHT_PWM (HAL_CAPS(PWM_OUT) && OS_CAPS(IO_PWM_OUT))
+// PWM frequency for the backlight when display_backlight_config_t doesn't set one
+#ifndef CFG_IC_DISPLAYS_BACKLIGHT_PWM_HZ
+#define CFG_IC_DISPLAYS_BACKLIGHT_PWM_HZ 100000
+#endif
 
 #define DISPLAY_INIT_ARGS_LEN 16
 #define CFG_IC_DISPLAYS_PX_BUF_MAX_STACK_SIZE 1024
@@ -53,6 +62,53 @@ typedef struct {
     pt1_t ystart;
 } display_window_t;
 
+// Display inversion: the controller command that inverts every pixel (INVON/INVOFF on the
+// ST77xx family, A7h/A6h on the SSD13xx family). Whether a panel needs it is a property
+// of the glass, not of the controller: IPS panels on an ST7789 want it on to show true
+// colours, TN panels on the same controller want it off. So it is set per display.
+typedef enum {
+    // send nothing: the panel keeps whatever the driver's init sequence leaves
+    DISPLAY_INVERSION_DEFAULT = 0,
+    DISPLAY_INVERSION_OFF,
+    DISPLAY_INVERSION_ON,
+} display_inversion_t;
+
+// How a panel's backlight is wired. Like inversion this belongs to the module and not to
+// the controller, so it is part of display_config_t and handled in display.c for every
+// driver.
+typedef struct {
+    // NULL when the module has no backlight pin, or it isn't connected to the MCU
+    io_pin_t *pin;
+    // the pin level that turns the light on. most modules are active high, some are not
+    // (and not always as their datasheet says).
+    io_pin_active_mode_t active_mode;
+    // brightness to set once the display has been initialised: 0.0 (off) to 1.0 (full).
+    // the light is held off until then.
+    float level;
+    // drive the pin from a PWM output, so that levels between off and full work. without
+    // it, or when no PWM output is free, any level above 0 is full on.
+    bool use_pwm;
+    // 0 uses CFG_IC_DISPLAYS_BACKLIGHT_PWM_HZ
+    uint32_t pwm_frequency;
+} display_backlight_config_t;
+#define DISPLAY_BACKLIGHT_CONFIG_DEFAULTS \
+    .pin = NULL, \
+    .active_mode = IO_PIN_ACTIVE_HIGH, \
+    .level = 1.0f, \
+    .use_pwm = true, \
+    .pwm_frequency = 0
+
+typedef struct {
+    io_pin_t *pin;
+    io_pin_active_mode_t active_mode;
+    // the level last set with display_set_backlight
+    float level;
+#if DISPLAY_BACKLIGHT_PWM
+    // NULL when the pin is driven as a plain GPIO
+    pwmout_t *pwm;
+#endif
+} display_backlight_t;
+
 typedef struct __display_state display_state_t;
 
 typedef struct __display {
@@ -66,6 +122,8 @@ typedef struct __display {
     // drawing_surface_rotation_t rotation;
     display_window_t win;
     display_addressing_mode_t addressing_mode;
+    display_inversion_t inversion;
+    display_backlight_t backlight;
     code_t (*set_addr_win)(display_t *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h);
 #if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
     size_t (*calc_frame_buf_size)(display_t *display);
@@ -98,7 +156,14 @@ typedef struct {
     display_window_t *win;
     color_mode_t color_mode;
     display_addressing_mode_t addressing_mode;
+    // applied after the init sequence, and again after every display_reinit
+    display_inversion_t inversion;
+    // backlight pin, polarity and starting level. see display_backlight_config_t
+    display_backlight_config_t backlight;
     code_t (*set_rotation)(display_t *display, drawing_surface_rotation_t rot);
+    // only for displays that set brightness some other way than a backlight pin (for
+    // example a contrast command). when NULL and backlight.pin is set, display.c
+    // handles it.
     code_t (*set_backlight)(display_t *display, float brightness);
     code_t (*set_color_mode)(display_t *display, color_mode_t color_mode);
 #if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
@@ -130,6 +195,8 @@ typedef struct {
     .resolution = NULL, \
     .win = NULL, \
     .color_mode = COLOR_MODE_DEFAULT, \
+    .inversion = DISPLAY_INVERSION_DEFAULT, \
+    .backlight = { DISPLAY_BACKLIGHT_CONFIG_DEFAULTS }, \
     .set_rotation = NULL, \
     .set_backlight = NULL, \
     .init_frame_buf = NULL, \
@@ -164,6 +231,13 @@ code_t display_init_spi4(display_t *self, display_driver_t *driver,
 code_t display_init(display_t *self, display_driver_t *driver, display_config_t *params);
 color_mode_t display_get_color_mode(display_t *self);
 code_t display_set_color_mode(display_t *self, color_mode_t color_mode);
+// brightness is 0.0 (off) to 1.0 (full). fails when the display has no backlight control.
+code_t display_set_backlight(display_t *self, float brightness);
+// turns the controller's inversion on or off. DISPLAY_INVERSION_DEFAULT sends nothing and
+// stops the setting being re-applied on a reinit. fails when the driver has no
+// invert_on_seq/invert_off_seq.
+code_t display_set_inversion(display_t *self, display_inversion_t inversion);
+code_t display_set_addr_win(display_t *self, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h);
 code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color);
 code_t display_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color, uint8_t alpha);
 code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
@@ -178,5 +252,6 @@ drawing_surface_rotation_t display_get_rotation(display_t *display);
 display_addressing_mode_t display_get_addressing_mode(display_t *self);
 code_t display_reset(display_t *display, bool hard_reset);
 code_t display_reinit(display_t *self, byte_t *init_args);
+void display_dispose(display_t *self);
 
 #endif

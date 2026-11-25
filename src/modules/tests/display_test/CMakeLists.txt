@@ -68,6 +68,7 @@ set(impl_sources
     font_test.c
     shapes_test.c
     simple_st7789.c
+    st7789_diag.c
 )
 
 t3_create_module()

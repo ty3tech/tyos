@@ -56,7 +56,7 @@ i2c_dev_t ssd1306_i2c;
 
 static display_mgr_t __display_mgr;
 static display_t __display;
-static i2c_dev_t __i2c_dev;
+static i2c_dev_t __i2c_dev[2];
 static managed_display_t *__disp = NULL;
 static component_log_t __dbus_log;
 static display_driver_type_t __disp_driver_types[] = DISPLAY_DRIVERS_AVAILABLE;
@@ -94,11 +94,11 @@ static void __next_frame(event_args_t *eargs);
 #define CONFIGURE_SSD1306(_n, _cfg) \
     _cfg->driver_type = DISPLAY_DRIVER_SSD1306; \
     _cfg->bus_config.bus_type = DISPLAY_MGR_BUS_TYPE_I2C; \
-    _cfg->bus_config.i2c.i2c_dev = &__i2c_dev; \
-    _cfg->bus_config.i2c.inst_num = DISPLAY_I2C_INST(disp_num); \
-    _cfg->bus_config.i2c.addr = DISPLAY_I2C_ADDR(disp_num); \
-    _cfg->bus_config.i2c.scl = DISPLAY_PIN_SCL(disp_num); \
-    _cfg->bus_config.i2c.sda = DISPLAY_PIN_SDA(disp_num); \
+    _cfg->bus_config.i2c.i2c_dev = &__i2c_dev[_n]; \
+    _cfg->bus_config.i2c.inst_num = DISPLAY_I2C_INST(_n); \
+    _cfg->bus_config.i2c.addr = DISPLAY_I2C_ADDR(_n); \
+    _cfg->bus_config.i2c.scl = DISPLAY_PIN_SCL(_n); \
+    _cfg->bus_config.i2c.sda = DISPLAY_PIN_SDA(_n); \
     _cfg->display_config.bus_params.log = &__dbus_log; \
     _cfg->frame_buf.type = FRAME_BUF_TYPE; \
     _cfg->frame_buf.config = FRAME_BUF_CONFIG_ARGS;
@@ -121,6 +121,9 @@ static void __next_frame(event_args_t *eargs);
     _cfg->bus_config.spi.dc = DISPLAY_ST7789_DC(_n); \
     _cfg->bus_config.spi.rst = DISPLAY_ST7789_RST(_n); \
     _cfg->bus_config.spi.blk = DISPLAY_ST7789_BLK(_n); \
+    _cfg->display_config.backlight.active_mode = DISPLAY_ST7789_BLK_ACTIVE(_n); \
+    _cfg->display_config.backlight.level = DISPLAY_ST7789_BLK_LEVEL(_n); \
+    _cfg->display_config.inversion = DISPLAY_ST7789_INVERSION(_n); \
     _cfg->display_config.bus_params.log = &__dbus_log; \
     _cfg->frame_buf.type = FRAME_BUF_TYPE; \
     _cfg->frame_buf.config = FRAME_BUF_CONFIG_ARGS; \
@@ -148,6 +151,9 @@ static void __next_frame(event_args_t *eargs);
     else fatal(CODE_UNIMPLEMENTED, "display driver type %d config not implemented", _type);
 
 code_t display_test_init() {
+#if CFG_MOD_ST7789_DIAG
+    return st7789_diag_init();
+#endif
     // return CODE_SUCCESS;
 
     if (DISPLAY_TEST_COUNT < 1) {
@@ -156,9 +162,8 @@ code_t display_test_init() {
 
     // TODO: initialize any components, allocate any memory etc. that the module will need to run
     code_t result = CODE_SUCCESS;
-    uint8_t disp_num = 0; 
 
-    //sleep_ms(250); // to allow vregs to stabilize?
+    sleep_ms(250); // to allow vregs to stabilize?
     
     try_fail(display_mgr_init(&__display_mgr));
 
@@ -290,6 +295,9 @@ static void __on_test_completed(event_args_t *eargs) {
 }
 
 code_t display_test_start() {
+#if CFG_MOD_ST7789_DIAG
+    return CODE_SUCCESS;
+#endif
     // TODO: called on first frame when the module should start functioning
     // return simple_st7789_test();
     
@@ -396,6 +404,9 @@ code_t display_test_get_streams(stream_t **send, stream_t **recv) {
 // }
 
 code_t display_test_update() {
+#if CFG_MOD_ST7789_DIAG
+    return st7789_diag_cycle();
+#endif
     // sleep_ms(1000); // to allow vregs to stabilize?
 
     // return simple_st7789_test();

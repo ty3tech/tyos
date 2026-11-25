@@ -51,9 +51,6 @@ typedef struct {
 
 typedef struct {
     display_t *display;
-#if HAL_CAPS(PWM_OUT)
-    pwmout_t *backlight_pwm;
-#endif
     st7789v2_madctl_t madctl;
 } st7789v2_t;
 
@@ -230,6 +227,21 @@ typedef struct {
 
 #define ST7789_MADCTL_COLOR_ORDER ST7789_MADCTL_RGB
 
+#define ST7789_COLMOD_65K   0b01010000
+#define ST7789_COLMOD_262K  0b01100000
+#define ST7789_COLMOD_24BIT 0b00000111
+#define ST7789_COLMOD_18BIT 0b00000110
+#define ST7789_COLMOD_16BIT 0b00000101
+#define ST7789_COLMOD_12BIT 0b00000100
+
+inline byte_t st7789_colmod(color_mode_t color_mode) {
+    switch (color_mode_bitdepth(color_mode)) {
+        case 16: return ST7789_COLMOD_16BIT;
+        case 18: return ST7789_COLMOD_18BIT;
+        case 12: return ST7789_COLMOD_12BIT;
+        default: return ST7789_COLMOD_16BIT; // default to 16-bit if unknown
+    }
+}
 
 #if OS_CAPS(IO_SPI)
 // initalize the display using 4-line serial interface (SPI4). D/C pin is used to distinguish between data/parameter and command bytes.

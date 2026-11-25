@@ -380,8 +380,7 @@ Still open:
 ## 10. Displays
 
 Found on 2026-11-23 by reading the path `tests/display_test` takes for an ST7789V2 on
-SPI0 (76x284 panel, 4-line serial, pins in the module's `module.h`). **None of this has
-been confirmed on hardware yet.** The build at `667edd55` compiles and links with
+SPI0 (76x284 panel, 4-line serial, pins in the module's `module.h`). Section 10a has since been checked on hardware; 10b and 10c have not. The build at `667edd55` compiles and links with
 `display_test`, so the image being flashed matches the source.
 
 The path, for reference: `display_test_init` → `display_mgr_add_display` →
@@ -393,26 +392,70 @@ buffer. Then each frame: `canvas_fill` → `frame_buf_write_to_display` →
 D/C, selects the slave, writes, and deselects, once per write. That part reads as
 correct for the ST7789.
 
-### 10a. Stops the ST7789V2 76x284 panel from showing anything
+### 10a. ST7789V2 76x284 panel (Eastrising ER-TFTM2.25-1): state on 2026-11-25
 
-- [ ] **The window offsets are always 0.** `display_init` (`src/os/ic/displays/display.c`)
-      works out `win.xstart` and `win.ystart` (centre the panel in the controller's
-      240x320 RAM) before it applies `params->resolution`, so both are `(240 - 240) / 2`.
-      The ST7789 driver set them itself until `7a27f6c4` (2025-09-11), which commented
-      that code out. A 76x284 panel should sit at columns 82 to 157 and rows 18 to 301
-      (to confirm for this module), and the frame is written to columns 0 to 75, which
-      the panel doesn't show. A 170x320 panel would be 35 columns off. `simple_st7789.c`
-      writes to 0,0 as well. Fix: work the offsets out after the resolution is applied.
-      Also decide where an offset that isn't centred comes from (a 240x240 panel needs 0
-      or 80 depending on rotation): a field in `display_config_t` is the likely answer.
-- [ ] **CASET and RASET arguments go out low byte first.** In `__display_set_addr_win`
-      the two branches added in `667edd55` are swapped: the high-byte-first code runs
-      when `byteorder == BYTE_ORDER_LSB`, and the driver's value is the default,
-      `BYTE_ORDER_MSB`. The ST7789 and ST7735 need the high byte first, so an end column
-      of 75 arrives as `4B 00` (19200). The check also reads the driver's static
-      `serial_config`, not the slave's config that `__st77892v2_spi_config` sets. The
-      order of these bytes is fixed by the controller, so it may not belong in the
-      serial config at all.
+Checked with a logic analyzer on SCK, CS, MOSI, RST and D/C during a boot of
+`display_test` (Pico 2, frame buffer off, SPI at 1 MHz). What is on the wire is correct:
+reset pulse (100 ms high, 100 ms low, 150 ms high), the init sequence byte for byte with
+D/C low on commands and high on arguments, `SLPOUT`, 120 ms, `DISPON`, then per frame
+`CASET 82..157`, `RASET 18..301`, `RAMWR` and 43168 data bytes. The backlight pin (GPIO7)
+was driven high at that point, which on this module turns the light off (see below).
+
+What the bring-up check (`tests/display_test/st7789_diag.c`) then showed, with a second
+ST7789 module for comparison:
+
+- **The module's BLK pin is active low**, the reverse of its datasheet ("High: backlight
+  on"). Driven high the panel is almost black, driven low it is at full brightness (and
+  looks washed out), left floating BLK sits at 2 to 2.5 V and the panel is in between.
+- **The panel is not IPS**, so it shows true colours with inversion off. The second
+  module is IPS and needs inversion on.
+
+Both are now per-display settings (`display_config_t.backlight` and `.inversion`, see
+[src/os/ic/displays/README.md](src/os/ic/displays/README.md)), and `display_test` sets
+them for this module. Checked on the board through the debugger: inversion off,
+backlight on PWM slice 3 B at 100 kHz with the pin held low, window at 82,18.
+On the wire after a reset: the init sequence, `SLPOUT`, 120 ms, `DISPON`, then `INVOFF`
+(0x20) as a command, then full frames of 43168 bytes to the same window.
+Confirmed by eye on 2026-11-25: the colour fill test cycles through fully lit colours
+on the normal `display_test` path.
+
+Fixed:
+
+- Window offsets were always 0 (`display_init` centred the panel before applying the
+  resolution). Now worked out after the resolution, and `display_config_t` has an
+  optional `win` for panels that aren't centred.
+- CASET and RASET arguments went out low byte first (swapped branches from `667edd55`).
+- **The SPI clock could not be lowered.** `display_bus_init` set a missing
+  `params->serial_config` to the driver's own config (40 MHz), and the SPI init then
+  copied that over the slave's config. Every "slower" setting tried in the driver was
+  overwritten, and the bus ran at 37.5 MHz the whole time (seen on the analyzer). The
+  default is removed: the slave's config is used unless the caller sets
+  `bus_params.serial_config`.
+
+Open:
+
+- [ ] Find the highest SPI clock that is reliable on the current wiring, then make the
+      rate a normal setting (the driver hardcodes 1 MHz in `__st77892v2_spi_config` for
+      now; a caller can already override it through `bus_params.serial_config`). There is
+      no MISO on this module, so a failing clock can't be detected by reading back.
+- [ ] The other SPI drivers (SSD1309, SSD1351, ST7735) relied on the removed default.
+      They now run at the SPI default (115200) until each sets its slave's config the
+      way `st7789v2_spi4_init` does.
+- [ ] The `serial_config.byteorder` check in `__display_set_addr_win` still reads the
+      driver's static config. The order is fixed by the controller, so it may not belong
+      in the serial config at all.
+- [ ] `simple_st7789.c` still writes to 0,0 with no offset.
+- [ ] Pick a backlight level for this module. Full on looks washed out; the PWM is in
+      place (`DISPLAY_ST7789_SPI0_BLK_LEVEL` in the test's `module.h`), so try values
+      below 1.0. Also worth measuring what GPIO7 sinks when it holds BLK low: if BLK
+      goes straight to the LED, that current is going through the pin.
+- [ ] The panel flashes white for about a second at power-up. Cause: BLK is active low
+      and board init drives every unclaimed GPIO low (§9c), so the light is on from
+      board init until `display_init` takes the pin and turns it off. The display code
+      can't fix that. It needs a pull-up on BLK, or a way for a board or module to
+      say which level an unclaimed pin should rest at.
+- [ ] `st7789_diag.c` hardcodes the BLK level and the inversion it ends on. It should
+      take them from the `DISPLAY_ST7789_SPI0_BLK_ACTIVE` and `_INVERSION` settings.
 
 ### 10b. Common display code (will matter for the other displays)
 
@@ -430,15 +473,20 @@ correct for the ST7789.
       `CFG_IC_DISPLAYS_DBUS_SPI_CS_BETWEEN_TRANSFERS` off, `display_bus_write_data` is
       called outside a sequence (every pixel write) with nothing selecting the slave,
       and the transfer fails.
-- [ ] The SPI clock is fixed at `ST7789v2_MAX_BAUDRATE` (40 MHz, 37.5 MHz on an RP2350).
-      `st7789v2_spi4_init` overwrites the slave's baud rate, so there is no way to slow
-      it down for bring-up on jumper wires.
 - [ ] `display_init` keeps a pointer to `init_args_data` after the block that declares
       it has ended.
 - [ ] `__st7789v2_set_color_mode` has no `return` on its last path.
-- [ ] `__st7789v2_init`: `if_try(pwmout_configure(...) && result == PWMOUT_OK)` is 0
-      (success) whether or not the configure worked, so a failed backlight setup is
-      never reported.
+- [ ] The ST7735 driver still has its own backlight PWM code (always active high). Move
+      it to the common backlight in `display.c` (`display_config_t.backlight`), as was
+      done for the ST7789, and delete `backlight_pwm` from `st7735_t`.
+- [ ] Only the ST7789 driver has `invert_on_seq`/`invert_off_seq`. Add them to the
+      ST7735 (`INVON`/`INVOFF`) and the SSD13xx drivers (A7h/A6h) when each is brought
+      up. Until then `display_config_t.inversion` fails `display_init` on those.
+- [ ] `display_dispose` is an empty stub, so a display's backlight PWM output is never
+      released.
+- [ ] `io_pin_config_in(pin, ..., IO_PULL_NONE, ...)` leaves the pad's pull-down on (seen
+      on GPIO7: PADS register still had PDE set). `IO_PULL_NONE` isn't one of the values
+      the function passes on to `pull.set`.
 - [ ] Display bus logging (`CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL`): at level 1 every
       byte written produces about four log lines, which sets the frame rate. The
       `data_str` buffer in `__display_bus_write_bytes` is too small for writes of 6 to 8
@@ -453,7 +501,10 @@ correct for the ST7789.
       `default:` case frees `tester`, which is not heap memory.
 - [ ] `CONFIGURE_ST7789V2` stores `&SIZE2(...)`, a compound literal declared inside an
       `if` block, in a config that is used after the block ends.
-- [ ] `CONFIGURE_SSD1306` uses `disp_num` (always 0) and not its `_n` argument, and
-      `DISPLAY_I2C_ADDR(n)` has displays 0 and 1 swapped.
+- [ ] `CONFIGURE_ST7789V2` sets `display_config.rotation` to 90, but
+      `display_mgr_add_st7789v2_spi` overwrites it with the manager config's `rotation`
+      (0). The display runs unrotated (seen in the debugger). Decide which of the two
+      fields is the setting and drop the other.
+- [ ] `DISPLAY_I2C_ADDR(n)` has displays 0 and 1 swapped.
 - [ ] On a 16-bit display the flash fill test only makes 32 shades of blue, starting
       with black (the colour index never reaches the red or green bits).

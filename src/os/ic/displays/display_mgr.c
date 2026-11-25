@@ -365,41 +365,33 @@ code_t display_mgr_add_st7789v2_spi(display_mgr_t *self, managed_display_config_
     validatec(self != NULL && config != NULL, CODE_NULL_REF);
 
     board_t *board = board_get_local();
-    io_pin_t *dc = board_claim_pin(board, config->bus_config.spi.dc, config->bus_config.pin_num_scheme);
+    SET_IF_NULL(config->display_config.bus_params.pins[DBUS_PINS_SPI4_DC], 
+        board_get_pin(board, config->bus_config.spi.dc, config->bus_config.pin_num_scheme));
 
-    validatec(dc != NULL, CODE_NULL_REF);
-
-    io_pin_t *rst = board_claim_pin(board, config->bus_config.spi.rst, config->bus_config.pin_num_scheme);
-    io_pin_t *blk = board_claim_pin(board, config->bus_config.spi.blk, config->bus_config.pin_num_scheme);
+    SET_IF_NULL(config->display_config.bus_params.pins[DBUS_PINS_RST], 
+        board_get_pin(board, config->bus_config.spi.rst, config->bus_config.pin_num_scheme));
 
     __ensure_component(display_t, config->display, display_allocd);
     __ensure_component(st7789v2_t, config->display_impl, display_impl_allocd);
 
     try_fail(__init_spi(self, config));
 
+    validate_not_null(config->display_config.bus_params.pins[DBUS_PINS_SPI4_DC]);
+    io_pin_t *blk = board_get_pin(board, config->bus_config.spi.blk, config->bus_config.pin_num_scheme);
+
     config->display_config.rotation = config->rotation;
     config->display_config.resolution = config->resolution;
     config->display_config.color_mode = config->color_mode;
     
-    config->display_config.bus_params.pins[DBUS_PINS_RST] = rst;
-    config->display_config.bus_params.pins[DBUS_PINS_SPI4_DC] = dc;
-    config->display_config.bus_params.pins[DBUS_PINS_SPI4_RST] = rst;
-
     if_not_try(st7789v2_spi4_init((st7789v2_t *)config->display_impl, config->display,
-        config->bus_config.spi.slave, dc, rst, blk, &config->display_config)) {
-        // &DISPLAY_CONFIG(
-        //     .rotation = config->rotation, 
-        //     .resolution = config->resolution,
-        //     .color_mode = config->color_mode
-        // ))) {
+        config->bus_config.spi.slave, config->display_config.bus_params.pins[DBUS_PINS_SPI4_DC], 
+        config->display_config.bus_params.pins[DBUS_PINS_RST], blk, &config->display_config)) {
         __revert_component(config->display, display_allocd);
         __revert_component(config->display_impl, display_impl_allocd);
         return error(_os_code, "Failed to initialize ST7789V2 spi display");
     }
 
-    if (config->display->set_backlight != NULL) {
-        config->display->set_backlight(config->display, 1.0);
-    }
+    // display_init has already turned the backlight on, at display_config.backlight.level
 
     return __display_mgr_add_display(self, config->display, config);
 }
