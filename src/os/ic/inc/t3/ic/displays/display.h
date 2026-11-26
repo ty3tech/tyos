@@ -25,7 +25,6 @@
 #define CFG_IC_DISPLAYS_BACKLIGHT_PWM_HZ 100000
 #endif
 
-#define DISPLAY_INIT_ARGS_LEN 16
 #define CFG_IC_DISPLAYS_PX_BUF_MAX_STACK_SIZE 1024
 #define CFG_IC_DISPLAYS_PX_BUF_ALWAYS_ALLOC 0 // if set to 1, will always use heap allocation for pixel buffers instead of stack allocation
 
@@ -173,8 +172,7 @@ typedef struct {
     code_t (*init_frame_buf)(display_t *display, frame_buf_t *frame_buf, frame_buf_config_t *config);
 #endif
     code_t (*dispose)(display_t *display);
-    byte_t *init_args;
-    byte_t *(*get_init_args)(display_t *display, byte_t init_args_data[DISPLAY_INIT_ARGS_LEN]);
+    code_t (*get_init_args)(display_t *display, byte_t init_args_data[DISPLAY_INIT_ARGS_LEN]);
     code_t (*get_serial_config)(display_t *display, serial_config_t *out_config);
     display_bus_config_t bus_params;
 } display_config_t;
@@ -203,7 +201,6 @@ typedef struct {
     .set_color_mode = NULL, \
     DISPLAY_FRAME_BUF_CONFIG_DEFAULTS, \
     .dispose = NULL, \
-    .init_args = NULL, \
     .get_init_args = NULL, \
     .get_serial_config = NULL, \
     .bus_params = { \
@@ -211,11 +208,7 @@ typedef struct {
         .impl = NULL, \
         .pins = NULL, \
     }
-
-#define DISPLAY_CONFIG(...) ((display_config_t){ \
-    DISPLAY_CONFIG_DEFAULTS, \
-    __VA_ARGS__ \
-})
+#define DISPLAY_CONFIG(...) CONFIG(display_config_t, DISPLAY_CONFIG_DEFAULTS OPT_VARGS(__VA_ARGS__))
 
 
 #if OS_CAPS(IO_I2C)
@@ -249,6 +242,7 @@ size2_t display_get_resolution(display_t *display);
 pt2_t display_get_win_offset(display_t *self);
 bounds2_t display_get_bounds(display_t *display);
 drawing_surface_rotation_t display_get_rotation(display_t *display);
+code_t display_set_rotation(display_t *display, drawing_surface_rotation_t rotation);
 display_addressing_mode_t display_get_addressing_mode(display_t *self);
 code_t display_reset(display_t *display, bool hard_reset);
 code_t display_reinit(display_t *self, byte_t *init_args);

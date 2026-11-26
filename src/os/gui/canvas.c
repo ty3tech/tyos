@@ -134,6 +134,19 @@ void canvas_draw_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t col
     }
 }
 
+#if OS_CAPS(GUI_MATH2DF)
+void canvas_draw_circlef(canvas_t *self, pt1f_t x0, pt1f_t y0, dimf_t r, color_t color, dim_t thickness) {
+    if (self->fmode == CANVASF_REL) {
+        float fx0 = (float)self->surface->rect.tl.x * x0;
+        float fy0 = (float)self->surface->rect.tl.y * y0;
+        float fr = (float)rect2_width(&self->surface->rect) * r;
+        canvas_draw_circle(self, (pt1_t)roundf(fx0), (pt1_t)roundf(fy0), (dim_t)roundf(fr), color, thickness);
+    } else {
+        canvas_draw_circle(self, (pt1_t)roundf(x0), (pt1_t)roundf(y0), (dim_t)roundf(r), color, thickness);
+    }
+}
+#endif
+
 void canvas_draw_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
     else if (thickness == 0) return;
@@ -230,7 +243,7 @@ void canvas_draw_round_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, 
     __canvas_draw_corner(self, x+r    , y+h-r-1, r, 8, color, thickness);
 }
 
-void canvas_draw_rect_corners(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, rect2_corners_t r, color_t color, dim_t thickness) {
+void __canvas_draw_rect_corners(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, rect2_corners_t r, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
     else if (thickness == 0) return;
 
@@ -379,7 +392,7 @@ void canvas_fill_round_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, 
     __canvas_fill_corner(self, x+r    , y+r, r, 2, h-2*r-1, color);
 }
 
-void canvas_fill_rect_corners(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, rect2_corners_t r, color_t color) {
+void __canvas_fill_rect_corners(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, rect2_corners_t r, color_t color) {
     if (self->surface == NULL) return;
 
     canvas_fill_rect(self, x+r.tl, y, w-(r.tl + r.tr), h, color);
@@ -519,7 +532,7 @@ void canvas_draw_square_shape(canvas_t *self, square2_t *square, color_t color, 
 }
 
 void canvas_draw_round_rect_shape(canvas_t *self, round_rect2_t *rrect, color_t color, dim_t thickness) {
-    canvas_draw_rect_corners(self, rrect->rect.tl.x, rrect->rect.tl.y, rect2_width(&rrect->rect), 
+    __canvas_draw_rect_corners(self, rrect->rect.tl.x, rrect->rect.tl.y, rect2_width(&rrect->rect), 
         rect2_height(&rrect->rect), rrect->r, color, thickness);
 }
 
@@ -652,7 +665,7 @@ void canvas_fill_shape(canvas_t *self, shape_type_t type, void *shape, color_t c
 }
 
 void canvas_fill_round_rect_shape(canvas_t *self, round_rect2_t *rrect, color_t color) {
-    canvas_fill_rect_corners(self, rrect->rect.tl.x, rrect->rect.tl.y, rect2_width(&rrect->rect), 
+    __canvas_fill_rect_corners(self, rrect->rect.tl.x, rrect->rect.tl.y, rect2_width(&rrect->rect), 
         rect2_height(&rrect->rect), rrect->r, color);
 }
 

@@ -346,8 +346,11 @@ code_t display_mgr_add_st7735_spi(display_mgr_t *self, managed_display_config_t 
 
     try_fail(__init_spi(self, config));
 
-    if_not_try(st7735_spi_init(config->display, config->bus_config.spi.slave, dc, rst, blk, 
-        config->rotation, config->resolution)) {
+    config->display_config.rotation = config->rotation;
+    config->display_config.resolution = config->resolution;
+    config->display_config.color_mode = config->color_mode;
+
+    if_not_try(st7735_spi4_init(config->display, config->bus_config.spi.slave, dc, rst, blk, &config->display_config)) {
         __revert_component(config->display, display_allocd);
         return error(_os_code, "failed to initialize st7735 spi");
     }

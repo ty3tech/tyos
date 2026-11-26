@@ -145,7 +145,8 @@ static byte_t __st7789v2_init_seq[] = {
     DBUS_CAAAAA(0xB2, 0x0C, 0x0C, 0x00, 0x33, 0x33),
     DBUS_CAA(0xB0, 0x00, 0xE0),
 
-    DBUS_CA(0x36, 0x00), // MADCTL - memory data access control
+    DBUS_CIVA(0x36, 0, 1), // MADCTL - memory data access control
+    // DBUS_CA(0x36, 0x00), // MADCTL - memory data access control
     DBUS_CA(0x3A, 0x05), // COLMOD - interface pixel format
     DBUS_CA(0xB7, 0x45), // GCTRL - gate control
 
@@ -234,62 +235,38 @@ static code_t __st7789v2_update_madctl(st7789v2_t *self) {
 
 
 static code_t __st7789v2_set_rotation(st7789v2_t *self, drawing_surface_rotation_t r, bool send_cmd) {
+    validate_not_null(self, self->display);
+
     if (self->display->surface.rotation != r) {
         try_fail(drawing_surface_rotate(&self->display->surface, r));
     }
 
+    // MADCTL for each rotation, counted from 0x00 at rotation 0, which is what the init
+    // sequence sets. each step is a quarter turn in the same direction: 00, 60, C0, A0.
+    // MV swaps the controller's row and column addressing, so at 90 and 270 CASET
+    // addresses the panel's long side. display_get_win_offset swaps the offsets to match.
     switch (self->display->surface.rotation) {
         case DRAWING_SURFACE_ROTATION_0:
-            self->madctl.mx = true;
-            self->madctl.my = true;
+            self->madctl.mx = false;
+            self->madctl.my = false;
             self->madctl.mv = false;
-            // madctl = ST7735_MADCTL_MX | ST7735_MADCTL_MY | ST7735_MADCTL_RGB;
-            // self->display->surface.rect.br = (pt2_t){ .x = self->display->width, .y = self->display->height };
-            // self->display->win.xstart = self->display->win.colstart;
-            // self->display->win.ystart = self->display->win.rowstart;
             break;
         case DRAWING_SURFACE_ROTATION_90:
-            self->madctl.mx = false;
-            self->madctl.my = true;
-            self->madctl.mv = true;
-            // self->display->surface.rect.br = (pt2_t){ .x = self->display->height, .y = self->display->width };
-            // madctl = ST7735_MADCTL_MY | ST7735_MADCTL_MV | ST7735_MADCTL_RGB;
-            // self->display->win.ystart = self->display->win.colstart;
-            // self->display->win.xstart = self->display->win.rowstart;
-            break;
-        case DRAWING_SURFACE_ROTATION_180:
-            self->madctl.mx = false;
-            self->madctl.my = false;
-            self->madctl.mv = false;
-            // madctl = ST7735_MADCTL_RGB;
-            // self->display->surface.rect.br = (pt2_t){ .x = self->display->width, .y = self->display->height };
-            // self->display->win.xstart = self->display->win.colstart;
-            // self->display->win.ystart = self->display->win.rowstart;
-            break;
-        case DRAWING_SURFACE_ROTATION_270:
             self->madctl.mx = true;
             self->madctl.my = false;
             self->madctl.mv = true;
-            // madctl = ST7735_MADCTL_MX | ST7735_MADCTL_MV | ST7735_MADCTL_RGB;
-            // self->display->surface.rect.br = (pt2_t){ .x = self->display->height, .y = self->display->width };
-            // self->display->win.ystart = self->display->win.colstart;
-            // self->display->win.xstart = self->display->win.rowstart;
+            break;
+        case DRAWING_SURFACE_ROTATION_180:
+            self->madctl.mx = true;
+            self->madctl.my = true;
+            self->madctl.mv = false;
+            break;
+        case DRAWING_SURFACE_ROTATION_270:
+            self->madctl.mx = false;
+            self->madctl.my = true;
+            self->madctl.mv = true;
             break;
     }
-
-    // self->display->win.xstart = (ST7735_DRIVER_WIDTH - rect2_width(&self->display->surface.rect)) / 2;
-    // self->display->win.ystart = (ST7735_DRIVER_HEIGHT - rect2_height(&self->display->surface.rect)) / 2;
-
-    // TODO: display implementation should not be reaching through the display to change these...
-    // instead the display will calculate these based on rotation when it needs them
-    // if (self->madctl.mv) {
-    //     // flip horizontal/vertical orientation
-    //     self->display->win.xstart = (ST7789v2_DRIVER_HEIGHT - self->display->height) / 2;
-    //     self->display->win.ystart = (ST7789v2_DRIVER_WIDTH - self->display->width) / 2;
-    // } else {
-    //     self->display->win.xstart = (ST7789v2_DRIVER_WIDTH - self->display->width) / 2;
-    //     self->display->win.ystart = (ST7789v2_DRIVER_HEIGHT - self->display->height) / 2;
-    // }
 
     if (send_cmd) {
         return __st7789v2_update_madctl(self);
@@ -317,7 +294,7 @@ static code_t __st7789v2_set_color_mode(display_t *display, color_mode_t color_m
         // should already be false, but just in case
         self->madctl.bgr = false;
     }
-    __st7789v2_update_madctl(self);
+    return __st7789v2_update_madctl(self);
 }
 
 static code_t __st7789v2_display_set_rotation(display_t *self, drawing_surface_rotation_t r) {
@@ -328,32 +305,11 @@ static code_t __st7789v2_display_init_rotation(display_t *self, drawing_surface_
     return __st7789v2_set_rotation((st7789v2_t*)self->impl, r, false);
 }
 
-static byte_t *__st7789v2_get_init_args(display_t *display, byte_t init_args_data[DISPLAY_INIT_ARGS_LEN]) {
+static code_t __st7789v2_get_init_args(display_t *display, byte_t init_args_data[DISPLAY_INIT_ARGS_LEN]) {
+    validate_not_null(display, init_args_data);
     st7789v2_t *self = display->impl;
-    __st7789v2_set_rotation(self, display->surface.rotation, false);
+    validate_not_null(self);
     init_args_data[0] = __st7789v2_madctl_to_reg(self->madctl);
-    return init_args_data;
-}
-
-static code_t __st77892v2_spi_config(serial_config_t *config) {
-    validate(config != NULL);
-    // the controller's maximum. a display on wiring that can't take it sets a lower
-    // rate in display_config_t.bus_params.baudrate.
-    config->baudrate = ST7789v2_MAX_BAUDRATE;
-    config->byteorder = BYTE_ORDER_MSB;
-    return serial_config_set_mode(config, SERIAL_MODE_0);
-}
-
-static code_t __st77892v2_spi3_config(serial_config_t *config) {
-    try_fail(__st77892v2_spi_config(config));
-    // +1 bit for D/C before each byte
-    config->data_bits = SERIAL_DATABITS_9;
-    return CODE_SUCCESS;
-}
-
-static code_t __st77892v2_spi4_config(serial_config_t *config) {
-    try_fail(__st77892v2_spi_config(config));
-    config->data_bits = SERIAL_DATABITS_8;
     return CODE_SUCCESS;
 }
 
@@ -363,17 +319,21 @@ static code_t __st7789v2_init(st7789v2_t *self, display_t *display, io_pin_t *bl
     }
         
     self->display = display;
-    self->madctl = __st7789v2_madctl_from_reg(0b00000000);
+    self->madctl = __st7789v2_madctl_from_reg(ST7789v2_MADCTL_DEF);
 
     config->display_impl = self;
-    config->set_rotation = __st7789v2_display_init_rotation;
+    // the version that sends MADCTL. display_init calls it after the init sequence, which
+    // sets MADCTL to 0x00 itself. the non-sending one was used here, so a rotation was
+    // applied to the address window but never reached the controller.
+    config->set_rotation = __st7789v2_display_set_rotation;
     config->set_color_mode = __st7789v2_set_color_mode;
-    config->init_args = (byte_t[1]){ __st7789v2_madctl_to_reg(self->madctl)};
-    config->get_init_args = __st7789v2_get_init_args;
 
     // the backlight pin, its polarity and its level are handled by display_init from
     // config->backlight. blk is only the pin, for callers that pass it as an argument.
     SET_IF_NULL(config->backlight.pin, blk);
+
+    // setup initial rotation without sending it to the controller yet
+    try_fail(__st7789v2_set_rotation(self, config->rotation, false));
 
     if (init_display) {
         // if not, we are being called from st7789v2_spi4_init or another interface entry point that will call display_init
@@ -406,7 +366,7 @@ code_t st7789v2_spi4_init(st7789v2_t *self, display_t *display, spi_slave_t *spi
     // We start here by configuring the spi_slave with the appropriate serial configuration for the driver.
     // display_bus_config_t also has a serial_config field, which will end up overriding the spi_slave's config if set,
     // but this happens in the display_bus layer so for now we just configure the spi_slave with the driver's serial config.
-    try_fail(__st77892v2_spi4_config(&spi_slave->config));
+    try_fail(st77x_spi4_config(&display_driver_st7789v2, &spi_slave->config));
 
     config->bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
     config->bus_params.impl = spi_slave;
@@ -471,6 +431,7 @@ display_driver_t display_driver_st7789v2 = (display_driver_t){
     .cs_mode = IO_PIN_ACTIVE_LOW,
     .rst_mode = IO_PIN_ACTIVE_LOW,
     .use_seq_for_pin_ops = false,
+    .get_init_args = __st7789v2_get_init_args,
 };
 
 #endif

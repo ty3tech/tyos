@@ -22,7 +22,7 @@ glass or the module's board is set per display in `display_config_t`, not in the
 | --- | --- | --- | --- |
 | Resolution | `resolution` | the controller's RAM size | The panel's own size, before rotation. |
 | Window offset | `win` | centred in the controller's RAM | Set it when the panel isn't centred. |
-| Rotation | `rotation` | 0 | |
+| Rotation | `rotation` | 0 | Draw calls use the rotated space: a 76x284 panel at 90 is drawn to as 284x76. `surface->rect` is kept in that space by `drawing_surface_rotate`; the unrotated one is `surface->native_rect`. |
 | Colour mode | `color_mode` | the driver's default | |
 | Inversion | `inversion` | `DISPLAY_INVERSION_DEFAULT` | See below. |
 | Backlight | `backlight` | no pin | See below. |

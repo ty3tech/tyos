@@ -7,6 +7,7 @@
 #include "t3/gui/canvas.h"
 #include "t3/io/spi.h"
 #include "t3/io/pwm.h"
+#include "t3/ic/displays/st77x.h"
 
 
 #if OS_CAPS(IC_DISPLAYS_ST7789v2)
@@ -48,6 +49,16 @@ typedef struct {
     // col/y-axis scan order. 0=left to right | 1=right to left
     bool mh;
 } st7789v2_madctl_t;
+
+// The default initialization value for the MADCTL register
+// This corresponds to no mirroring, no axis exchange, RGB order, and normal scan directions.
+// It is used during the initial display setup.
+// 0bMYMXMVMLBGRMH
+// M: Mirror, B: BGR order, H: Horizontal scan order
+// Example: 0b00000000 means all features are in their default state.
+// This macro can be used to reset the MADCTL register to its default state.
+// The default initialization value is used to set the MADCTL register to its default state during display initialization.
+#define ST7789v2_MADCTL_DEF 0b00000000
 
 typedef struct {
     display_t *display;

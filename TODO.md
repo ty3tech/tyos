@@ -481,23 +481,41 @@ Open:
 
 ### 10b. Common display code (will matter for the other displays)
 
-- [ ] **The D/C level is worked out wrongly.** `display_bus_set_mode` uses
-      `pins_cad & mode`, but `mode` is 0, 1, 2 or 3 (`dbus_mode_t`), not a bit mask. It
-      only gives the right levels for `DBUS_CAD_011` (ST7789, SSD1351). The SSD1309
-      (`DBUS_CAD_001`) gets arguments high and data low, both wrong. The level should be
-      `(pins_cad >> (2 - mode)) & 1` for CMD, ARGS and DATA. `__display_bus_init_spi4`
-      has the same mistake (`pins_cad & DBUS_MODE_CMD` is always 0), and `DBUS_MODE_RAW`
-      changes the pin although it is meant to leave the mode alone.
-- [ ] **The ST7735 driver has no `.mode_change`**, so `pins_cad` is 0 and D/C never goes
-      high.
+Fixed on 2026-11-25 (the ST7789 path re-checked on the wire afterwards; the SSD1309 and
+ST7735 parts are untested, there is no such display on the bench yet):
+
+- The D/C level came from `pins_cad & mode`, which is only right for `DBUS_CAD_011`. It
+  now reads the C, A or D bit of `pins_cad` (`__display_bus_dc_level`), so the SSD1309's
+  `DBUS_CAD_001` gives low for arguments. `DBUS_MODE_RAW` no longer moves the pin.
+- The ST7735 driver had no `.mode_change`, so D/C never went high. It has
+  `DBUS_CAD_011` now.
+- `display_init` used `init_args_data` after its block had ended.
+- `__st7789v2_set_color_mode` had no `return` on its last path.
+
+- [ ] Rotation: check the picture at each of 90, 180 and 270 by eye, with and without
+      a frame buffer. Fixed on 2026-11-26: at rotation 90 a frame-buffer fill wrote out
+      of bounds, because `canvas_fill` used the surface's unrotated rectangle while the
+      frame buffer laid rows out with the rotated width. `drawing_surface_rotate` now
+      keeps `surface->rect` up to date (the surface as it is drawn to), with the
+      rotation-0 rectangle in `native_rect`, so the 71 places that read `surface->rect`
+      are right without change. Checked on the 76x284 ST7789 at 90 through the
+      debugger (display, frame buffer and canvas all 284x76, MADCTL MV and MY set) and
+      by the tests running without errors. Then, by eye, the picture came out
+      perpendicular to the panel: the ST7789 driver gave `display_init` the
+      `set_rotation` that updates MADCTL in memory but doesn't send it, so the address
+      window was rotated and the controller's scan was not. It now gets the sending
+      one, and the MADCTL table counts from 0x00 at rotation 0 (what the init sequence
+      sets): 00, 60, C0, A0. **Built on 2026-11-26, not flashed or seen yet.** A
+      `display_reinit` puts MADCTL back to 0x00 and nothing re-sends the rotation.
+      Not checked: the bytes on the wire, 180 and
+      270, a rotation change at run time (the frame buffer and LVGL listen for
+      `on_rotation_changed`, nothing else does), and a panel that isn't centred in the
+      controller's RAM (`display_get_win_offset` assumes it is).
 - [ ] `display_mgr`'s `__init_spi` creates the slave with `SPI_SLAVE_FLAG_NONE` and so
       depends on the display bus selecting it. With
       `CFG_IC_DISPLAYS_DBUS_SPI_CS_BETWEEN_TRANSFERS` off, `display_bus_write_data` is
       called outside a sequence (every pixel write) with nothing selecting the slave,
       and the transfer fails.
-- [ ] `display_init` keeps a pointer to `init_args_data` after the block that declares
-      it has ended.
-- [ ] `__st7789v2_set_color_mode` has no `return` on its last path.
 - [ ] The ST7735 driver still has its own backlight PWM code (always active high). Move
       it to the common backlight in `display.c` (`display_config_t.backlight`), as was
       done for the ST7789, and delete `backlight_pwm` from `st7735_t`.
@@ -517,16 +535,31 @@ Open:
 
 ### 10c. `tests/display_test`
 
-- [ ] `__start_test` compares the test type with the number of entries in
-      `__test_types`, so `DISPLAY_TEST_FONTS` (5) is rejected. `__on_test_completed`
-      increments `test_index` without a limit and reads past the end of the array. The
-      `default:` case frees `tester`, which is not heap memory.
-- [ ] `CONFIGURE_ST7789V2` stores `&SIZE2(...)`, a compound literal declared inside an
-      `if` block, in a config that is used after the block ends.
-- [ ] `CONFIGURE_ST7789V2` sets `display_config.rotation` to 90, but
-      `display_mgr_add_st7789v2_spi` overwrites it with the manager config's `rotation`
-      (0). The display runs unrotated (seen in the debugger). Decide which of the two
-      fields is the setting and drop the other.
-- [ ] `DISPLAY_I2C_ADDR(n)` has displays 0 and 1 swapped.
-- [ ] On a 16-bit display the flash fill test only makes 32 shades of blue, starting
-      with black (the colour index never reaches the red or green bits).
+Fixed on 2026-11-25, checked on the 76x284 ST7789 with the frame buffer on DMA: flash
+fill runs its 100 iterations, then pixel flood runs all 284 rows, then the shapes test
+starts and runs at about 80 frames per second, with no errors in the log.
+
+- The test index is bounds-checked against the test list (it was compared with the
+  test type), wraps to the first test after the last, and a test that fails to start
+  is reported. The `default:` case no longer frees the tester, which isn't heap memory.
+- Each display has its own `display_t`, manager config and resolution (static arrays).
+  All displays used to share one of each, and the resolution was a compound literal
+  that had gone out of scope by the time it was read.
+- `shapes_test_init` re-initialised `on_completed`, dropping the subscription that moves
+  on to the next test.
+- `DISPLAY_I2C_ADDR(n)` had displays 0 and 1 swapped.
+- Flash fill cycled through 32 colours even on a 1-bit display, where only 2 are set.
+- Pixel flood logged a line per pixel; it logs one per row.
+- Rotation is a setting (`DISPLAY_ST7789_SPIn_ROTATION`) that goes to the manager's
+  `rotation` field. SPI0 is at 90.
+
+Open:
+
+- [ ] The shapes test never emits `on_completed`, so the GUI and font tests after it in
+      `DISPLAY_TESTS_AVAILABLE` are never reached. They also still use
+      `display_test_mod.display`, which nothing initialises any more, and don't set
+      `tester->update`. Untested since the tester structure was introduced.
+- [ ] Not tried with `DISPLAY_COUNT 2`.
+- [ ] `managed_display_config_t` has `rotation`, `resolution` and `color_mode`, and so
+      does the `display_config` inside it. The manager copies the outer ones over the
+      inner ones. One set should go.

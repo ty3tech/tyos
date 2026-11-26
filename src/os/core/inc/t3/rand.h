@@ -25,6 +25,7 @@ int32_t rand_range32(int32_t min_inc, int32_t max_inc);
 uint32_t rand_rangeu32(uint32_t min_inc, uint32_t max_inc);
 int64_t rand_range64(int64_t min_inc, int64_t max_inc);
 uint64_t rand_rangeu64(uint64_t min_inc, uint64_t max_inc);
+float rand_rangef(float min_inc, float max_inc);
 char rand_char(char min_inc, char max_inc);
 byte_t rand_byte(byte_t min_inc, byte_t max_inc);
 len_t rand_len(len_t min_inc, len_t max_exc);

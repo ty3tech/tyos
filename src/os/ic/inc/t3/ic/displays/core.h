@@ -14,6 +14,7 @@ typedef uint16_t display_dim_t;
 
 typedef const byte_t *display_bus_seq_t;
 
+#define DISPLAY_INIT_ARGS_LEN 16
 
 
 /*

@@ -3,12 +3,14 @@
 
 
 #define MAX_COLORS 32
-#define MAX_ITERATIONS 100
+#define MAX_ITERATIONS 10
 
 
 typedef struct {
     int icolor;
     int iteration;
+    // how many entries of colors are filled in: 2 on a 1-bit display, MAX_COLORS otherwise
+    int color_count;
     color_t colors[MAX_COLORS];
     drawing_surface_t *revert_surface;
 } flash_fill_test_context_t;
@@ -31,7 +33,7 @@ static void __update(display_tester_t *tester) {
     }
     
     ctx->icolor++;
-    if (ctx->icolor >= MAX_COLORS) {
+    if (ctx->icolor >= ctx->color_count) {
         ctx->icolor = 0;
         ctx->iteration++;
         if (ctx->iteration >= MAX_ITERATIONS) {
@@ -72,7 +74,8 @@ code_t flash_fill_test_init(display_tester_t *tester) {
     color_mode_t color_mode = display_get_color_mode(tester->state->mgd_display->display);
     bitdepth_t bd = color_mode_bitdepth(color_mode);
     int max_colors = 1 << bd;
-    for (int i = 0; i < max_colors && i < 32; i++) {
+    ctx->color_count = bd < 5 ? max_colors : MAX_COLORS;
+    for (int i = 0; i < ctx->color_count; i++) {
         ctx->colors[i] = color_random();
         continue;
 

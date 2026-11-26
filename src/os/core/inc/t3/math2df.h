@@ -9,7 +9,26 @@
 #if OS_CAPS(CORE_MATH2DF)
 
 // TODO: configurable shape precision? 32 or 64 bit?
+
+
+// TODO: decide between ptf and vector paradigm for representing points and vectors as floating-point types
 typedef float vector1_t;
+// a relative coordinate, between 0.0 and 1.0, typically used for normalized positions or sizes
+typedef float pt1f_t;
+// a relative coordinate, between 0.0 and 1.0, typically used for normalized positions or sizes
+typedef float dimf_t;
+
+typedef struct {
+    pt1f_t x;
+    pt1f_t y;
+} pt2f_t;
+#define PT2F(_x, _y) ((pt2f_t){.x = _x, .y = _y})
+
+typedef struct {
+    dimf_t x;
+    dimf_t y;
+} dim2f_t;
+#define SIZEF(_x, _y) ((dim2f_t){.x = _x, .y = _y})
 
 typedef struct {
     vector1_t x;
@@ -61,7 +80,7 @@ typedef struct {
 
 typedef struct {
     vector2_t center;
-    vector1_t radius;
+    vector2_t radius;
 } ellipse2f_t;
 
 typedef struct {

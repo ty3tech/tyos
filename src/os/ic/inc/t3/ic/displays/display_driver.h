@@ -81,6 +81,7 @@ typedef struct {
     len_t (*calc_px_buf_size)(display_t *display, size2_t area);
     byte_t *(*init_px_buf)(display_t *display, byte_t *buf, len_t buf_size);
     byte_t (*get_i2c_ctrl_byte)(display_t *display, bool is_data);
+    code_t (*get_init_args)(display_t *display, byte_t init_args_data[DISPLAY_INIT_ARGS_LEN]);
 } display_driver_t;
 
 #define DISPLAY_DRIVER_DEFAULTS \
@@ -103,6 +104,7 @@ typedef struct {
     .use_seq_for_pin_ops = false, \
     .rst_interval_ms = 100, \
     .serial_config = NULL, \
+    .get_init_args = NULL, \
     .mode_change = { \
         .mode_change_type = DBUS_MODE_CHANGE_TYPE_PIN, \
         .pins = { \
@@ -111,10 +113,6 @@ typedef struct {
             .rst_mode = IO_PIN_ACTIVE_LOW \
         } \
     }
-
-#define DISPLAY_DRIVER(...) ((display_driver_t){ \
-    DISPLAY_DRIVER_DEFAULTS, \
-    __VA_ARGS__ \
-})
+#define DISPLAY_DRIVER_CONFIG(...) CONFIG(display_driver_t, DISPLAY_DRIVER_DEFAULTS OPT_VARGS(__VA_ARGS__))
 
 #endif

@@ -168,6 +168,13 @@ uint64_t rand_rangeu64(uint64_t min_inc, uint64_t max_inc) {
     return min_inc + n;
 }
 
+float rand_rangef(float min_inc, float max_inc) {
+    validates(max_inc >= min_inc, "rand_rangef: max_inc must be greater than or equal to min_inc");
+
+    float n = (float)((max_inc - min_inc) * randf());
+    return min_inc + n;
+}
+
 char rand_char(char min_inc, char max_inc) {
     return (char)rand_range32(min_inc, max_inc);
 }

@@ -16,6 +16,7 @@ code_t drawing_surface_init(drawing_surface_t *self, drawing_surface_type_t surf
     self->surface_type = surface_type;
     self->rotation = DRAWING_SURFACE_ROTATION_0;
     self->rect = *rect;
+    self->native_rect = *rect;
     self->color_mode = config->color_mode;
     self->alpha_compositing_op = config->alpha_compositing_op;
     self->draw_px = config->draw_px;
@@ -68,9 +69,23 @@ void drawing_surface_set_wrap(drawing_surface_t *self, text_wrap_t wrap_text) {
 }
 
 code_t drawing_surface_rotate(drawing_surface_t *self, drawing_surface_rotation_t rotation) {
-    self->rotation = rotation % 360; // % 360 to clamp rotation between 0-359
-    // Update the texture rotation in the drawing surface implementation
-    // Example: self->texture_rotation = rotation;
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(rotation == DRAWING_SURFACE_ROTATION_0 || rotation == DRAWING_SURFACE_ROTATION_90 ||
+        rotation == DRAWING_SURFACE_ROTATION_180 || rotation == DRAWING_SURFACE_ROTATION_270, CODE_INVALID_PARAM);
+
+    self->rotation = rotation;
+
+    // always worked out from the native rect, so the swap happens once however many
+    // times and in whatever order rotations are set
+    if (rotation == DRAWING_SURFACE_ROTATION_90 || rotation == DRAWING_SURFACE_ROTATION_270) {
+        // rect2 takes two corners: same origin with x and y swapped, width and height swapped
+        self->rect = rect2(self->native_rect.tl.y, self->native_rect.tl.x,
+            self->native_rect.tl.y + rect2_height(&self->native_rect),
+            self->native_rect.tl.x + rect2_width(&self->native_rect));
+    } else {
+        self->rect = self->native_rect;
+    }
+
 #if OS_CAPS(CORE_EVENTS)
     event_emit(&self->on_rotation_changed, self, &rotation);
 #endif
@@ -84,43 +99,12 @@ bounds2_t drawing_surface_get_bounds(drawing_surface_t *self, anchor_t anchor, b
 }
 
 rect2_t drawing_surface_get_rect(drawing_surface_t *self, bool rotate) {
-    if (rotate) {
-        switch (self->rotation) {
-            case DRAWING_SURFACE_ROTATION_90:
-            case DRAWING_SURFACE_ROTATION_270:
-                return rect2(self->rect.tl.y, self->rect.tl.x, rect2_height(&self->rect), rect2_width(&self->rect));
-            case DRAWING_SURFACE_ROTATION_180:
-            case DRAWING_SURFACE_ROTATION_0:
-            default:
-                return rect2(self->rect.tl.x, self->rect.tl.y, rect2_width(&self->rect), rect2_height(&self->rect));
-        }
-    }
-    return self->rect;
+    return rotate ? self->rect : self->native_rect;
 }
 
 size2_t drawing_surface_get_dimensions(drawing_surface_t *self, bool rotate) {
-    size2_t dim;
-
-    if (rotate) {
-        switch (self->rotation) {
-            case DRAWING_SURFACE_ROTATION_90:
-            case DRAWING_SURFACE_ROTATION_270:
-                dim.width = rect2_height(&self->rect);
-                dim.height = rect2_width(&self->rect);
-                break;
-            case DRAWING_SURFACE_ROTATION_180:
-            case DRAWING_SURFACE_ROTATION_0:
-            default:
-                dim.width = rect2_width(&self->rect);
-                dim.height = rect2_height(&self->rect);
-                break;
-        }
-    } else {
-        dim.width = rect2_width(&self->rect);
-        dim.height = rect2_height(&self->rect);
-    }
-
-    return dim;
+    rect2_t *rect = rotate ? &self->rect : &self->native_rect;
+    return (size2_t){ .width = rect2_width(rect), .height = rect2_height(rect) };
 }
 
 code_t drawing_surface_async_draw_completed(drawing_surface_t *self) {

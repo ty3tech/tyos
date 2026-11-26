@@ -523,54 +523,34 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     try_fail(drawing_surface_init(&self->surface, DRAWING_SURFACE_TYPE_DISPLAY, &rect, &sf_cfg));
     try_fail(display_bus_init(&self->bus, driver, &params->bus_params));
 
-    //! any failures after this point need to use try_cleanup to ensure proper resource management
     code_t result = CODE_SUCCESS;
     byte_t *init_args = NULL;
-    bool free_init_args = false;
 
     // get init args as close to the init call as possible in case
     // something affects the outcome of them earlier in the function
-    if (params->get_init_args != NULL) {
-        byte_t init_args_data[DISPLAY_INIT_ARGS_LEN];
-        init_args = params->get_init_args(self, init_args_data);
-        if (init_args != init_args_data) {
-            free_init_args = true;
-        }
-    }
-    
-    if (init_args == NULL) {
-        init_args = params->init_args;
+    if_validate_one(params->get_init_args != NULL, driver->get_init_args != NULL) {
+        byte_t _[DISPLAY_INIT_ARGS_LEN] = {0};
+        init_args = _;
+        try_fail(_OR_(params->get_init_args, driver->get_init_args)(self, init_args));
     }
 
-    try_cleanup(display_reinit(self, init_args));
+    try_fail(display_reinit(self, init_args));
     
     // run these after the init sequence so that the display is in a known state
     if (self->set_color_mode != NULL) {
-        try_cleanup(self->set_color_mode(self, color_mode));
+        try_fail(self->set_color_mode(self, color_mode));
     }
     if (params->rotation != DRAWING_SURFACE_ROTATION_0) {
-        if (self->set_rotation != NULL) {
-            try(self->set_rotation(self, params->rotation));
-        }
-
-        if (self->surface.rotation != params->rotation) {
-            try_cleanup(drawing_surface_rotate(&self->surface, params->rotation));
-        }
+        try_fail(display_set_rotation(self, params->rotation));
     }
 
     // last, so the light comes on over a display that is fully set up. a driver that
     // supplies its own set_backlight is left to pick its own starting level.
     if (self->set_backlight == __display_set_backlight) {
-        try_cleanup(__display_set_backlight(self, params->backlight.level));
+        try_fail(__display_set_backlight(self, params->backlight.level));
     }
 
-cleanup:
-    if (init_args != NULL && free_init_args) {
-        mem->try_free(init_args);
-        init_args = NULL;
-    }
-
-    return result;
+    return CODE_SUCCESS;
 }
 
 pt2_t display_get_win_offset(display_t *self) {
@@ -989,6 +969,21 @@ drawing_surface_rotation_t display_get_rotation(display_t *display) {
     return display->surface.rotation;
 }
 
+code_t display_set_rotation(display_t *display, drawing_surface_rotation_t rotation) {
+    if (display->set_rotation != NULL) {
+        // if this fails should we continue and rotate the drawing surface manually?
+        // seems risky as it may leave the two out of sync...
+        try_fail(display->set_rotation(display, rotation));
+    }
+
+    if (display->surface.rotation != rotation) {
+        // display didn't rotate the drawing surface on its own, so we need to manually rotate it to match the requested rotation.
+        try_fail(drawing_surface_rotate(&display->surface, rotation));
+    }
+
+    return CODE_SUCCESS;
+}
+
 size2_t display_get_native_resolution(display_t *self) {
     return (size2_t) {
         .width = self->driver->width,
@@ -1020,6 +1015,13 @@ code_t display_reset(display_t *display, bool hard_reset) {
 
 code_t display_reinit(display_t *self, byte_t *init_args) {
     try_fail_seq(display_reset(self, false));
+
+    if (init_args == NULL && self->driver->get_init_args != NULL) {
+        byte_t _[DISPLAY_INIT_ARGS_LEN] = {0};
+        try_fail(self->driver->get_init_args(self, _));
+        init_args = _;
+    }
+
     if (self->driver->init_seq != NULL) {
         // info("running init sequence for display: %s", debug_name_get(driver));
         try_fail(display_bus_run_seq(&self->bus, self->driver->init_seq, init_args));

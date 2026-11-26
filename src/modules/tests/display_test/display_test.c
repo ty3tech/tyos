@@ -55,7 +55,11 @@ i2c_dev_t ssd1306_i2c;
 
 
 static display_mgr_t __display_mgr;
-static display_t __display;
+// one of each per display. the manager config is kept after init: the display stack holds
+// pointers into it (the resolution, for one).
+static display_t __displays[MAX_DISPLAY_COUNT];
+static size2_t __resolutions[MAX_DISPLAY_COUNT];
+static managed_display_config_t __display_cfgs[MAX_DISPLAY_COUNT];
 static i2c_dev_t __i2c_dev[2];
 static managed_display_t *__disp = NULL;
 static component_log_t __dbus_log;
@@ -72,7 +76,7 @@ static index_t __display_driver_indices[MAX_DISPLAY_COUNT] = {0};
 
 #define FRAME_BUF_CONFIG_ARGS FRAME_BUF_CONFIG(.dma_config = { .use_dma = CFG_MOD_USE_DMA })
 
-static bool __use_perf_counters = true;
+static bool __use_perf_counters = false;
 
 #if HAL_CAPS(PIO) && __RP2__
 static bool __test_pio = CFG_MOD_TEST_PIO;
@@ -83,7 +87,6 @@ static bool __test_pio = false;
 #endif
 
 static bool __frame_buf_ready = true;
-static managed_display_config_t __display_cfg = MANAGED_DISPLAY_CONFIG(.display = &__display);
 
 static void __frame_buf_dma_finished(event_args_t *eargs);
 static void __test_frame_buf_dma();
@@ -108,8 +111,10 @@ static void __next_frame(event_args_t *eargs);
 #define CONFIGURE_ST7735(_n, _cfg) 
 #define CONFIGURE_ST7789V2(_n, _cfg) \
     _cfg->driver_type = DISPLAY_DRIVER_ST7789v2; \
-    _cfg->resolution = &SIZE2(DISPLAY_ST7789_WIDTH(_n), DISPLAY_ST7789_HEIGHT(_n)); \
-    _cfg->display_config.rotation = DRAWING_SURFACE_ROTATION_90; \
+    __resolutions[_n] = SIZE2(DISPLAY_ST7789_WIDTH(_n), DISPLAY_ST7789_HEIGHT(_n)); \
+    _cfg->resolution = &__resolutions[_n]; \
+    /* the manager's own rotation field: it copies it over display_config.rotation */ \
+    _cfg->rotation = DISPLAY_ST7789_ROTATION(_n); \
     _cfg->bus_config.bus_type = DISPLAY_MGR_BUS_TYPE_SPI; \
     _cfg->bus_config.spi.inst_num = _n; \
     _cfg->bus_config.spi.master = &spi_master; \
@@ -169,14 +174,10 @@ code_t display_test_init() {
     try_fail(display_mgr_init(&__display_mgr));
 
     // initial display to driver index mapping
-    uint8_t offset = 0;
-    for (int i = 0; i < DISPLAY_DRIVER_COUNT; i++) {
-        __display_driver_indices[i] = offset;
-        offset += DISPLAY_DRIVER_OFFSET;
-        if (offset >= DISPLAY_DRIVER_COUNT) {
-            offset = 0;
-        }
-    }   
+    // display i uses driver (i * DISPLAY_DRIVER_OFFSET), wrapping round the driver list
+    for (int i = 0; i < DISPLAY_COUNT; i++) {
+        __display_driver_indices[i] = (i * DISPLAY_DRIVER_OFFSET) % DISPLAY_DRIVER_COUNT;
+    }
     
     for (int i = 0; i < DISPLAY_COUNT; i++) {
         if (__display_driver_indices[i] == -1) {
@@ -185,16 +186,19 @@ code_t display_test_init() {
         }
 
         display_driver_type_t driver_type = __disp_driver_types[__display_driver_indices[i]];
-        CONFIGURE_DISPLAY_DRIVER_FOR(driver_type, i, (&__display_cfg));
+        // start each display from the defaults, so nothing carries over from the last one
+        managed_display_config_t *cfg = &__display_cfgs[i];
+        *cfg = MANAGED_DISPLAY_CONFIG(.display = &__displays[i]);
+        CONFIGURE_DISPLAY_DRIVER_FOR(driver_type, i, cfg);
 
-        if (__display_cfg.driver_type == DISPLAY_DRIVER_NONE) {
+        if (cfg->driver_type == DISPLAY_DRIVER_NONE) {
             error(CODE_INVALID_TYPE, "display %d driver type %d config not implemented", i, driver_type);
             continue;
         }
 
         debug("adding display %d with driver type %d...", i, driver_type);
 
-        try_fail(display_mgr_add_display(&__display_mgr, &__display_cfg));
+        try_fail(display_mgr_add_display(&__display_mgr, cfg));
         managed_display_t *disp = NULL;
         try_fail(display_mgr_get_display(&__display_mgr, i, &disp));
 
@@ -243,24 +247,25 @@ code_t display_test_init() {
     return result;
 }
 
-static code_t __start_test(uint8_t display_index, display_test_type_t test_index) {
+// starts the test at test_index in __test_types (DISPLAY_TESTS_AVAILABLE) on a display
+static code_t __start_test(uint8_t display_index, index_t test_index) {
     display_tester_t *tester = &display_test_mod.display_tests[display_index];
-    display_test_type_t test_type = __test_types[test_index];
 
-    if (test_type <= DISPLAY_TEST_NONE || test_type >= DISPLAY_TEST_COUNT) {
-        return fatal(CODE_INDEX_OUT_OF_RANGE, "invalid test type: %d", test_type);
+    if (test_index < 0 || test_index >= DISPLAY_TEST_COUNT) {
+        return error(CODE_INDEX_OUT_OF_RANGE, "test index %d is past the end of DISPLAY_TESTS_AVAILABLE", (int)test_index);
     }
 
+    display_test_type_t test_type = __test_types[test_index];
     tester->test_type = test_type;
     
     switch (test_type) {
         case DISPLAY_TEST_FLASH_FILL:
             info(">>>> starting flash fill test for display %d", tester->state->display_index);
-            flash_fill_test_init(tester);
+            try_fail(flash_fill_test_init(tester));
             break;
         case DISPLAY_TEST_PIXEL_FLOOD:
             info(">>>> starting pixel flood test for display %d", tester->state->display_index);
-            px_flood_test_init(tester);
+            try_fail(px_flood_test_init(tester));
             break;
         case DISPLAY_TEST_SHAPES:
             info(">>>> starting shapes test for display %d", tester->state->display_index);
@@ -275,13 +280,16 @@ static code_t __start_test(uint8_t display_index, display_test_type_t test_index
             try_fail(font_test_init(tester));
             break;
         default:
-            FREE(tester);
+            tester->test_type = DISPLAY_TEST_NONE;
             return error(CODE_INVALID_TYPE, "invalid test type: %d", test_type);
     }
 
     return CODE_SUCCESS;
 }
 
+// a test emits on_completed from inside its own update. by the time that call returns
+// here the test's context has been freed and the next test is set up, so a test must
+// return straight after emitting.
 static void __on_test_completed(event_args_t *eargs) {
     display_tester_t *tester = (display_tester_t *)eargs->sender;
     display_test_state_t *state = tester->state;
@@ -289,10 +297,17 @@ static void __on_test_completed(event_args_t *eargs) {
     if (tester->dispose) {
         tester->dispose(tester);
     }
+    tester->update = NULL;
+    tester->dispose = NULL;
+    tester->context = NULL;
+    tester->test_type = DISPLAY_TEST_NONE;
 
-    state->test_index++;
+    // after the last test, go round again
+    state->test_index = (state->test_index + 1) % DISPLAY_TEST_COUNT;
 
-    __start_test(state->display_index, state->test_index);
+    if_not_try(__start_test(state->display_index, state->test_index)) {
+        error(_os_code, "display %d: test %d did not start", state->display_index, (int)state->test_index);
+    }
 }
 
 code_t display_test_start() {

@@ -313,7 +313,7 @@ extern len_t len(void *parray, size_t item_size);
 #define __validate_one_member(_cond) if_validate(_cond) { break; }
 #define validate_one(...) do { CALL_MACRO_FOR_EACH(__validate_one_member, ##__VA_ARGS__); return error(_os_code, "validate_one failed for all members."); } while(0)
 #define __if_validate_one_member(_cond) if_not_validate(_cond) { break; }
-#define if_validate_one(...) validate_one(__VA_ARGS__) if (_os_code >= CODE_SUCCESS)
+#define if_validate_one(...) validate_one(__VA_ARGS__); if (_os_code >= CODE_SUCCESS)
 #define __if_not_validate_one_member(_cond) if_not_validate(_cond) { break; }
 #define if_not_validate_one(...) do { CALL_MACRO_FOR_EACH(__if_not_validate_one_member, ##__VA_ARGS__) break; } while(0); if (_os_code < CODE_SUCCESS)
 #define __validate_one_not_null_member(_cond) if ((_cond) != NULL) { break; }

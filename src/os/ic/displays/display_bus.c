@@ -227,6 +227,18 @@ static const char * __get_seq_name(display_bus_t *self, display_bus_seq_t seq) {
     return NULL;
 }
 
+// The D/C pin level for a mode, from the driver's dbus_cad_t. That value has one bit per
+// kind of byte, in the order its name gives: (C)md is bit 2, (A)rgs bit 1, (D)ata bit 0.
+// DBUS_CAD_011 is "low for a command, high for its arguments and for data".
+static bool __display_bus_dc_level(display_bus_t *self, dbus_mode_t mode) {
+    dbus_cad_t cad = self->driver->mode_change.pins_cad;
+    switch (mode) {
+        case DBUS_MODE_CMD:  return (cad & 0b100) != 0;
+        case DBUS_MODE_ARGS: return (cad & 0b010) != 0;
+        default:             return (cad & 0b001) != 0;
+    }
+}
+
 #if OS_CAPS(IO_SPI)
 static code_t __display_bus_init_spi3(display_bus_t *self, display_bus_config_t *params) {
     if (params->pins[DBUS_PINS_RST] == NULL) {
@@ -293,7 +305,7 @@ static code_t __display_bus_init_spi4(display_bus_t *self, display_bus_config_t 
         // io_pin_set_function(self->pins[DBUS_PINS_SPI4_DC], IO_PIN_FUNC_GPIO);
         // self->pins[DBUS_PINS_SPI4_DC]->value.set(self->pins[DBUS_PINS_SPI4_DC], self->driver->cmd_mode);
         if (self->driver->mode_change.mode_change_type == DBUS_MODE_CHANGE_TYPE_PIN) {
-            bool cmd_active_high = (self->driver->mode_change.pins_cad & DBUS_MODE_CMD) != 0;
+            bool cmd_active_high = __display_bus_dc_level(self, DBUS_MODE_CMD);
             io_pin_config_out(self->pins[DBUS_PINS_SPI4_DC], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, cmd_active_high, cmd_active_high);
         } 
         // else {
@@ -465,14 +477,19 @@ code_t display_bus_set_mode(display_bus_t *self, dbus_mode_t mode) {
         }
     }
 
+    if (mode == DBUS_MODE_RAW) {
+        // raw bytes go out in whatever mode the bus is already in
+        return CODE_SUCCESS;
+    }
+
     if (self->driver->mode_change.mode_change_type == DBUS_MODE_CHANGE_TYPE_PIN) {
         io_pin_t *dc_pin = DBUS_PIN_DC;
 
         if (DBUS_PIN_DC != NULL) {
 #if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
-            component_debug(self->log, "  DBUS: MODE[DC=%u, MODE=%s]", (self->driver->mode_change.pins_cad & mode) != 0, __display_bus_mode_name(mode));
+            component_debug(self->log, "  DBUS: MODE[DC=%u, MODE=%s]", __display_bus_dc_level(self, mode), __display_bus_mode_name(mode));
 #endif
-            DBUS_PIN_DC->value.set(DBUS_PIN_DC, self->driver->mode_change.pins_cad & mode);
+            DBUS_PIN_DC->value.set(DBUS_PIN_DC, __display_bus_dc_level(self, mode));
             DBUS_PIN_DELAY();
             return CODE_SUCCESS;
         } else {

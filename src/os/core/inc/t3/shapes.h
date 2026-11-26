@@ -14,6 +14,7 @@ typedef enum {
     SHAPE_TRIANGLE,
     SHAPE_POLYGON,
     SHAPE_BOUNDS,
+    SHAPE_TYPE_COUNT,
 } shape_type_t;
 
 typedef enum {

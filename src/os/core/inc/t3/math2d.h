@@ -22,7 +22,6 @@ typedef int16_t dim_t; // TODO: dim1_t?
 typedef uint16_t udim_t; // TODO: dim1_t?
 
 
-
 typedef struct {
     pt1_t x;
     pt1_t y;
