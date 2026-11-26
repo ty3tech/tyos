@@ -279,6 +279,10 @@ static code_t __start_test(uint8_t display_index, index_t test_index) {
             info(">>>> starting font test for display %d", tester->state->display_index);
             try_fail(font_test_init(tester));
             break;
+        case DISPLAY_TEST_REL_SHAPES:
+            info(">>>> starting relative shapes test for display %d", tester->state->display_index);
+            try_fail(rel_shapes_test_init(tester));
+            break;
         default:
             tester->test_type = DISPLAY_TEST_NONE;
             return error(CODE_INVALID_TYPE, "invalid test type: %d", test_type);

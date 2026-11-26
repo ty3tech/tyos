@@ -563,3 +563,37 @@ Open:
 - [ ] `managed_display_config_t` has `rotation`, `resolution` and `color_mode`, and so
       does the `display_config` inside it. The manager copies the outer ones over the
       inner ones. One set should go.
+
+---
+
+## 11. GUI: canvas
+
+### 11a. Floating-point canvas functions (`src/os/gui/canvasf.c`), added 2026-11-26
+
+Every primitive and shape-struct function of the canvas has a float variant
+(`canvas_draw_circlef`, `canvas_fill_shapef`, …) that converts its arguments and calls the
+integer function. In relative mode (`CANVASF_MODE_REL`, the default) arguments are
+fractions of the surface; in absolute mode they are pixels. The conversion rules are at
+the top of `canvasf.c`. The `rel_shapes` test in `tests/display_test` draws a fixed layout
+picture and then random shapes of every type with them; it ran 4500 shapes on the 76x284
+ST7789 with no errors. **The picture has not been checked by eye.**
+
+- [ ] Check the `rel_shapes` layout picture by eye: four tiles with no gap or overlap,
+      a frame on the edge of the surface, a round circle touching the long edges, both
+      diagonals.
+- [ ] No float variants for text (`canvas_draw_text`, `canvas_draw_text_bounds`), the
+      scissor, or `canvas_draw_border`. `canvas_xf_to_px` and friends cover placing
+      text for now.
+- [ ] `SHAPE_ELLIPSE` and `ellipse2f_t` exist but the canvas has no ellipse function,
+      integer or float.
+- [ ] `canvas_draw_shape` casts a `SHAPE_SQUARE` to `rect2_t`, but a `square2_t` is a
+      centre and a size. `canvas_fill_shape` has no case for squares, bounds or polygons.
+      The float versions handle all of them; the integer ones should match.
+- [ ] `round_rect2f_t` has one radius, `round_rect2_t` has one per corner.
+- [ ] `BOUNDS2F` initialises `.size.width` and `.height`, but the size is a `vector2_t`
+      with `x` and `y`. The macro can't compile as written.
+- [ ] `canvas_draw_line_shape` has its horizontal and vertical cases swapped (equal x
+      is a vertical line, and it calls `canvas_draw_hline` with a width of 1).
+- [ ] Open question: `shape_type_t` and `shape_t` live in `core/shapes.h`, the shape
+      structs in `math2d.h` and `math2df.h`. Decide whether the shape types move in with
+      the structs or the structs move out to `shapes.h`.

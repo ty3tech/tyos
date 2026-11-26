@@ -34,6 +34,8 @@ typedef enum {
     DISPLAY_TEST_SHAPES,
     DISPLAY_TEST_GUI,
     DISPLAY_TEST_FONTS,
+    // shapes drawn with the canvas's float functions, relative to the surface size
+    DISPLAY_TEST_REL_SHAPES,
     DISPLAY_TEST_INVALID
 } display_test_type_t;
 
@@ -157,6 +159,7 @@ typedef enum {
 
 #define DISPLAY_TESTS_AVAILABLE { \
     DISPLAY_TEST_FLASH_FILL, \
+    DISPLAY_TEST_REL_SHAPES, \
     DISPLAY_TEST_PIXEL_FLOOD, \
     DISPLAY_TEST_SHAPES, \
     DISPLAY_TEST_GUI, \
@@ -252,6 +255,7 @@ code_t px_flood_test_init(display_tester_t *tester);
 code_t shapes_test_init(display_tester_t *tester);
 code_t gui_test_init(display_tester_t *tester);
 code_t font_test_init(display_tester_t *tester);
+code_t rel_shapes_test_init(display_tester_t *tester);
 
 code_t simple_st7789_test();
 #if CFG_MOD_ST7789_DIAG

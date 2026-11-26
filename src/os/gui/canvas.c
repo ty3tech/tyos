@@ -10,7 +10,7 @@
 
 
 
-#if OS_CAPS(GUI_CANVAS)
+#if OS_CAPS_AND(GUI_CANVAS, CORE_MATH2DF)
 
 
 #define _swap(a, b) { int16_t _t = a; a = b; b = _t; }
@@ -25,6 +25,9 @@ code_t canvas_init(canvas_t *self, drawing_surface_t *surface, font_t *default_f
     self->scissor.has_value = false;
     self->draw_count = 0;
     self->default_font = default_font;
+#if OS_CAPS(CORE_MATH2DF)
+    self->fmode = CANVASF_MODE_REL;
+#endif
 
     canvas_set_surface(self, surface);
     return CODE_SUCCESS;
@@ -134,18 +137,7 @@ void canvas_draw_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t col
     }
 }
 
-#if OS_CAPS(GUI_MATH2DF)
-void canvas_draw_circlef(canvas_t *self, pt1f_t x0, pt1f_t y0, dimf_t r, color_t color, dim_t thickness) {
-    if (self->fmode == CANVASF_REL) {
-        float fx0 = (float)self->surface->rect.tl.x * x0;
-        float fy0 = (float)self->surface->rect.tl.y * y0;
-        float fr = (float)rect2_width(&self->surface->rect) * r;
-        canvas_draw_circle(self, (pt1_t)roundf(fx0), (pt1_t)roundf(fy0), (dim_t)roundf(fr), color, thickness);
-    } else {
-        canvas_draw_circle(self, (pt1_t)roundf(x0), (pt1_t)roundf(y0), (dim_t)roundf(r), color, thickness);
-    }
-}
-#endif
+// the canvas_*f floating-point variants are in canvasf.c
 
 void canvas_draw_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;

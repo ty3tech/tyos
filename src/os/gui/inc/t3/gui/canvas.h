@@ -18,14 +18,16 @@
 #define CANVAS_DEFAULT_FONT &ascii_font
 
 #if OS_CAPS(CORE_MATH2DF)
+// How the canvas_*f functions read their float arguments. The rules are spelled out at
+// the top of canvasf.c.
 typedef enum {
-    // Relative Mode: Floating-point functions and arguments are treated as a real number relative to absolute size of the canvas.
-    // Only dimensions between 0.0 and 1.0 will be drawn in this mode, though the numbers may go negative or beyond the bounds
-    // of the canvas, and will be clipped accordingly.
-    CANVASF_REL,
-    // Absolute Mode: Floating-point functions and arguments are treated as an absolute value in canvas coordinates.
-    // Dimensions will eventually be rounded to the nearest integer canvas coordinates before being drawn.
-    CANVASF_ABS
+    // Relative: arguments are fractions of the surface. 0.0 is the left/top edge and 1.0
+    // the right/bottom edge, so the same call draws the same picture on any display.
+    // x and widths scale with the surface's width, y and heights with its height, and a
+    // radius with the shorter side. Values outside 0.0 - 1.0 are allowed and clipped.
+    CANVASF_MODE_REL,
+    // Absolute: arguments are canvas pixels, rounded to the nearest one.
+    CANVASF_MODE_ABS
 } canvasf_mode_t;
 #endif
 
@@ -114,6 +116,19 @@ void canvas_fill_arc(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, float start_an
 void canvas_fill_polygon(canvas_t *self, pt2_t *points, dim_t point_count, color_t color);
 
 #if OS_CAPS(CORE_MATH2DF)
+// floating-point variants (canvasf.c). each converts its arguments by the canvas's
+// canvasf_mode_t and calls the integer function of the same name. thickness is in pixels.
+void canvas_set_fmode(canvas_t *self, canvasf_mode_t mode);
+canvasf_mode_t canvas_get_fmode(canvas_t *self);
+// the conversions themselves, for callers that mix float layout with integer drawing
+// (placing text, say). rf is for a radius or any size that must not stretch.
+pt1_t canvas_xf_to_px(canvas_t *self, pt1f_t x);
+pt1_t canvas_yf_to_px(canvas_t *self, pt1f_t y);
+dim_t canvas_rf_to_px(canvas_t *self, dimf_t r);
+pt2_t canvas_ptf_to_px(canvas_t *self, pt2f_t pt);
+
+// primitive shapes
+void canvas_draw_pxf(canvas_t *self, pt1f_t x, pt1f_t y, color_t color);
 void canvas_draw_circlef(canvas_t *self, pt1f_t x0, pt1f_t y0, dimf_t r, color_t color, dim_t thickness);
 void canvas_draw_linef(canvas_t *self, pt1f_t x0, pt1f_t y0, pt1f_t x1, pt1f_t y1, color_t color, dim_t thickness);
 void canvas_draw_hlinef(canvas_t *self, pt1f_t x, pt1f_t y, dimf_t w, color_t color, dim_t thickness);
@@ -131,6 +146,27 @@ void canvas_fill_round_rectf(canvas_t *self, pt1f_t x, pt1f_t y, dimf_t w, dimf_
 void canvas_fill_trianglef(canvas_t *self, pt1f_t x0, pt1f_t y0, pt1f_t x1, pt1f_t y1, pt1f_t x2, pt1f_t y2, color_t color);
 void canvas_fill_arcf(canvas_t *self, pt1f_t x0, pt1f_t y0, dimf_t r, float start_angle, float end_angle, color_t color);
 void canvas_fill_polygonf(canvas_t *self, pt2f_t *points, dim_t point_count, color_t color);
+
+// struct shapes (the float shapes in math2df.h)
+void canvas_draw_boundsf(canvas_t *self, bounds2f_t *bounds, color_t color, dim_t thickness);
+void canvas_draw_circle_shapef(canvas_t *self, circle2f_t *circle, color_t color, dim_t thickness);
+void canvas_draw_line_shapef(canvas_t *self, line2f_t *line, color_t color, dim_t thickness);
+void canvas_draw_polygon_shapef(canvas_t *self, polygon2f_t *polygon, color_t color, dim_t thickness);
+void canvas_draw_rect_shapef(canvas_t *self, rect2f_t *rect, color_t color, dim_t thickness);
+void canvas_draw_round_rect_shapef(canvas_t *self, round_rect2f_t *rect, color_t color, dim_t thickness);
+void canvas_draw_square_shapef(canvas_t *self, square2f_t *square, color_t color, dim_t thickness);
+void canvas_draw_triangle_shapef(canvas_t *self, triangle2f_t *triangle, color_t color, dim_t thickness);
+// shape points at the float struct for the type (rect2f_t for SHAPE_RECT, ...)
+void canvas_draw_shapef(canvas_t *self, shape_type_t type, void *shape, color_t color, dim_t thickness);
+
+void canvas_fill_boundsf(canvas_t *self, bounds2f_t *bounds, color_t color);
+void canvas_fill_circle_shapef(canvas_t *self, circle2f_t *circle, color_t color);
+void canvas_fill_polygon_shapef(canvas_t *self, polygon2f_t *polygon, color_t color);
+void canvas_fill_rect_shapef(canvas_t *self, rect2f_t *rect, color_t color);
+void canvas_fill_round_rect_shapef(canvas_t *self, round_rect2f_t *rect, color_t color);
+void canvas_fill_square_shapef(canvas_t *self, square2f_t *square, color_t color);
+void canvas_fill_triangle_shapef(canvas_t *self, triangle2f_t *triangle, color_t color);
+void canvas_fill_shapef(canvas_t *self, shape_type_t type, void *shape, color_t color);
 #endif
 
 

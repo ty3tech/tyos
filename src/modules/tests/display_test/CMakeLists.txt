@@ -67,6 +67,7 @@ set(impl_sources
     gui_test.c
     font_test.c
     shapes_test.c
+    rel_shapes_test.c
     simple_st7789.c
     st7789_diag.c
 )
