@@ -803,10 +803,13 @@ code_t frame_buf_config_dma(frame_buf_t *self, framebuf_dma_config_t *dma_config
 
     // this function can be used to set, clear, or change the dma channel used by the frame buffer
     // so we need to check the current state of the dma channel and the requested config
-    if (self->dma != NULL && dma_config->dma == self->dma) {
+    if (self->dma != NULL && dma_config->dma == self->dma && !dma_config->reinit) {
         warn("frame_buf already has dma channel%i set", self->dma->channel);
         return CODE_NO_CHANGE;
     } else if (self->dma != NULL) {
+        if (!dma_config->reinit) {
+            return error(CODE_INVALID_ARGS, "frame_buf already has dma channel set and reinit not requested");
+        }
         // at this point if we have a dma channel assigned, we need to clear it whether we are
         // setting a new one or not
         // TODO: release previous dma channel
@@ -815,6 +818,7 @@ code_t frame_buf_config_dma(frame_buf_t *self, framebuf_dma_config_t *dma_config
         event_unsubscribe(&self->dma->on_finished, __frame_buf_dma_finished);
 #endif
         board_release_dma_ch(&BOARD_LOCAL, self->dma->channel);
+        dma_ch_deactivate(self->dma);
         self->dma = NULL;
 
         // we've cleared the previous dma channel, if the new config does not request dma
@@ -1134,6 +1138,26 @@ code_t frame_buf_update(frame_buf_t *self) {
     return CODE_NO_CHANGE;
 }
 
+code_t frame_buf_dma_reinit(frame_buf_t *self) {
+    validate_not_null(self, self->dma);
+
+
+    if (self->is_dma_writing) {
+        try_fail(dma_ch_await(self->dma, TICKS_FROM_SEC(1)));
+    }
+
+    framebuf_dma_config_t dma_cfg = FRAMEBUF_DMA_CONFIG();
+    dma_cfg.dest_type = self->dma->dst.type;
+    dma_cfg.dest = self->dma->dst.impl;
+    dma_cfg.dma = self->dma;
+    dma_cfg.use_dma = true;
+    dma_cfg.reinit = true;
+    dma_cfg.auto_update_dma = self->auto_update_dma;
+    dma_cfg.auto_update_func = self->auto_update_func;
+
+    return frame_buf_config_dma(self, &dma_cfg);
+}
+
 float frame_buf_get_write_progress(frame_buf_t *self) {
     validatec(self != NULL, CODE_NULL_REF);
 
@@ -1146,6 +1170,26 @@ float frame_buf_get_write_progress(frame_buf_t *self) {
         } else {
             return 1.0f;
         }
+    }
+}
+
+code_t frame_buf_await(frame_buf_t *self, ticks_t timeout) {
+    if (timeout == 0) {
+        while (frame_buf_is_locked(self)) {
+            nop();
+        }
+        return CODE_SUCCESS;
+    } else {
+        ticks_t start = get_ticks();
+        code_t result = CODE_SUCCESS;
+        while (frame_buf_is_locked(self)) {
+            nop();
+            if (timeout > 0 && get_ticks() - start > timeout) {
+                result = CODE_TIMEOUT;
+                break;
+            }
+        }
+        return result;
     }
 }
 

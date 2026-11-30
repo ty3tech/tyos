@@ -152,16 +152,17 @@ typedef enum {
 // using round-robin assignment if there are more displays than cores
 // requires multicore support in the HAL
 #define CFG_MOD_MULTICORE 0
+#define CFG_SHOW_FRAME_STATS 1
 
 
 // TODO: turn some of this script into a "display_selector" module or template
 // any module that uses displays is likely to copy a lot of this logic
 
 #define DISPLAY_TESTS_AVAILABLE { \
+    DISPLAY_TEST_SHAPES, \
     DISPLAY_TEST_FLASH_FILL, \
     DISPLAY_TEST_REL_SHAPES, \
     DISPLAY_TEST_PIXEL_FLOOD, \
-    DISPLAY_TEST_SHAPES, \
     DISPLAY_TEST_GUI, \
     DISPLAY_TEST_FONTS \
 }
@@ -178,6 +179,8 @@ typedef enum {
 #elif DISPLAY_COUNT > MAX_DISPLAY_COUNT
 #error "DISPLAY_COUNT must be at most MAX_DISPLAY_COUNT"
 #endif
+
+#define MAX_TEST_DURATION_SECONDS 10
 
 /**************************/
 /**************************/
@@ -198,15 +201,20 @@ typedef struct {
     float dps;
     len_t dpf;
     frame_t frame_count;
+    frame_t draw_count;
+    float fb_progress;
+    time_base_t frame_elapsed;
+    time_base_t test_elapsed;
 } display_test_state_t;
 
 typedef struct __display_tester {
     display_test_type_t test_type;
     display_test_state_t *state;
-    void (*update)(display_tester_t *self);
+    code_t (*update)(display_tester_t *self);
     void (*dispose)(display_tester_t *self);
     event_t on_completed;
     void *context; 
+    bool hide_draw_stats;
 } display_tester_t;
 
 

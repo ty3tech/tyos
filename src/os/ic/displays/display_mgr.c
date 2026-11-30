@@ -177,6 +177,7 @@ static code_t __init_spi(display_mgr_t *self, managed_display_config_t *config) 
     config->display_config.bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
     config->display_config.bus_params.pins[DBUS_PINS_SPI4_CS] = cs;
 
+#if OS_CAPS(IO_DMA)
     if (config->frame_buf.type != FRAME_BUF_INIT_TYPE_NONE && config->frame_buf.config.dma_config.use_dma) {
         if (config->frame_buf.config.dma_config.dest_type < DMA_PERIPH_SPI_DEVICE || config->frame_buf.config.dma_config.dest_type > DMA_PERIPH_SPI_MASTER) {
             if (config->frame_buf.config.dma_config.dest_type != DMA_PERIPH_NONE &&
@@ -188,6 +189,7 @@ static code_t __init_spi(display_mgr_t *self, managed_display_config_t *config) 
             }
         } 
     }
+#endif
 
     return CODE_SUCCESS;
 }

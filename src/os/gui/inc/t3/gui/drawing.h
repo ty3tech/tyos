@@ -3,6 +3,7 @@
 #include "t3/core.h"
 #include "t3/core/events.h"
 #include "t3/math2d.h"
+#include "t3/shapes.h"
 #include "t3/gui/color.h"
 
 

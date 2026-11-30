@@ -15,11 +15,7 @@ typedef struct {
     drawing_surface_t *revert_surface;
 } flash_fill_test_context_t;
 
-static void __update(display_tester_t *tester) {
-    if (tester->state->mgd_display->frame_buf != NULL && frame_buf_is_locked(tester->state->mgd_display->frame_buf)) {
-        return;
-    }
-    
+static code_t __update(display_tester_t *tester) {
     flash_fill_test_context_t *ctx = (flash_fill_test_context_t *)tester->context;
 
     if (ctx->iteration % 10000 == 0) {
@@ -28,22 +24,19 @@ static void __update(display_tester_t *tester) {
     
     canvas_fill(&tester->state->canvas, ctx->colors[ctx->icolor]);
 
-    if (tester->state->mgd_display->frame_buf != NULL) {
-        try(frame_buf_write_to_display(tester->state->mgd_display->frame_buf, tester->state->mgd_display->display));
-    }
-    
     ctx->icolor++;
     if (ctx->icolor >= ctx->color_count) {
         ctx->icolor = 0;
         ctx->iteration++;
         if (ctx->iteration >= MAX_ITERATIONS) {
             info("flash test: completed");
-            event_emit(&tester->on_completed, tester, NULL);
-            return;
+            return CODE_COMPLETED;
         } else {
             info("flash test: starting iteration %d", ctx->iteration);
         }
     }
+
+    return CODE_SUCCESS;
 }
 
 static void __dispose(display_tester_t *tester) {

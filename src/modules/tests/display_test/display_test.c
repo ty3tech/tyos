@@ -25,16 +25,7 @@
 
 static void __on_test_completed(event_args_t *eargs);
 
-float fps;
-float dps;
-len_t dpf;
-frame_t frame_count;
-float elapsed_total;
 
-static frame_t __frame_elapsed = 0;
-static uint32_t __frames_drawn = 0;
-time_base_t elapsed_frame = 0;
-time_base_t __test_elapsed = 0;
 
 
 // st7735_t st7735;
@@ -91,6 +82,15 @@ static bool __frame_buf_ready = true;
 static void __frame_buf_dma_finished(event_args_t *eargs);
 static void __test_frame_buf_dma();
 static void __next_frame(event_args_t *eargs);
+
+#define DISPLAY_TEST_NAME(type) \
+    (type == DISPLAY_TEST_FLASH_FILL ? "FLASH_FILL" : \
+    type == DISPLAY_TEST_PIXEL_FLOOD ? "PIXEL_FLOOD" : \
+    type == DISPLAY_TEST_SHAPES ? "SHAPES" : \
+    type == DISPLAY_TEST_GUI ? "GUI" : \
+    type == DISPLAY_TEST_FONTS ? "FONTS" : \
+    type == DISPLAY_TEST_REL_SHAPES ? "REL_SHAPES" : \
+    type == DISPLAY_TEST_INVALID ? "INVALID" : "UNKNOWN")
 
 
 // static void __ssd1306_config(uint8_t disp_num, managed_display_config_t *cfg) {
@@ -156,6 +156,29 @@ static void __next_frame(event_args_t *eargs);
     else if (_type == DISPLAY_DRIVER_ST7789v2) { CONFIGURE_ST7789V2(_n, _cfg); } \
     else fatal(CODE_UNIMPLEMENTED, "display driver type %d config not implemented", _type);
 
+
+
+static void __reset_tester(display_tester_t *tester) {
+    
+    tester->test_type = DISPLAY_TEST_NONE;
+    tester->update = NULL;
+    tester->dispose = NULL;
+    tester->context = NULL;
+    tester->hide_draw_stats = false;
+
+    if (tester->state != NULL) {
+        tester->state->test_index = 0;
+        tester->state->fps = 0;
+        tester->state->dps = 0;
+        tester->state->frame_count = 0;
+        tester->state->draw_count = 0;
+        tester->state->frame_elapsed = 0;
+        tester->state->test_elapsed = 0;
+    }
+}
+
+
+
 code_t display_test_init() {
 #if CFG_MOD_ST7789_DIAG
     return st7789_diag_init();
@@ -204,15 +227,17 @@ code_t display_test_init() {
 
         validatecsf(disp != NULL, CODE_NOT_FOUND, "display_mgr_get_display returned null display for index %d", i);
 
+        display_tester_t *test = &display_test_mod.display_tests[i];
         display_test_state_t *state = &display_test_mod.display_state[i];
+        test->state = state;
+        __reset_tester(test);
+
+        event_init(&test->on_completed);
+        event_subscribe(&test->on_completed, __on_test_completed, test);
+
         state->display_index = i;
         state->mgd_display = disp;
         state->driver_index = __display_driver_indices[i];
-        state->test_index = 0;
-        state->fps = 0;
-        state->dps = 0;
-        state->dpf = 0;
-        state->frame_count = 0;
 
         disp->display->bus.log->config.threshold = LOG_WARN;
 
@@ -226,21 +251,11 @@ code_t display_test_init() {
             state->stroke_color = GRAYSCALE(0x00);
         }
         canvas_init(&state->canvas, disp->frame_buf != NULL ? &disp->frame_buf->surface : &disp->display->surface, NULL);
+        state->canvas.clear_color = state->fill_color;
         canvas_set_text_wrap(&state->canvas, TEXT_WRAP_CHAR);
         canvas_fill(&state->canvas, state->fill_color);
 
         info("successfully added display %d with driver type %d", i, driver_type);
-    }
-
-    for (int i = 0; i < DISPLAY_COUNT; i++) {
-        display_tester_t *test = &display_test_mod.display_tests[i];
-        test->state = &display_test_mod.display_state[i];
-        test->test_type = DISPLAY_TEST_NONE;
-        test->update = NULL;
-        test->dispose = NULL;
-        test->context = NULL;
-        event_init(&test->on_completed);
-        event_subscribe(&test->on_completed, __on_test_completed, test);
     }
 
     
@@ -254,6 +269,8 @@ static code_t __start_test(uint8_t display_index, index_t test_index) {
     if (test_index < 0 || test_index >= DISPLAY_TEST_COUNT) {
         return error(CODE_INDEX_OUT_OF_RANGE, "test index %d is past the end of DISPLAY_TESTS_AVAILABLE", (int)test_index);
     }
+
+    tester->state->test_index = test_index;
 
     display_test_type_t test_type = __test_types[test_index];
     tester->test_type = test_type;
@@ -288,6 +305,32 @@ static code_t __start_test(uint8_t display_index, index_t test_index) {
             return error(CODE_INVALID_TYPE, "invalid test type: %d", test_type);
     }
 
+    tester->state->canvas.clear_color = tester->state->fill_color;
+
+
+    return CODE_SUCCESS;
+}
+
+static code_t __end_test(display_tester_t *tester) {
+    display_test_state_t *state = tester->state;
+    // clear anything that was left on the canvas/frame_buf from the previous test
+    canvas_clear(&state->canvas);
+
+    if (tester->state->mgd_display->frame_buf != NULL && frame_buf_is_locked(tester->state->mgd_display->frame_buf)) {
+        // if the frame buffer from the previous test hasn't finished, wait for it to complete
+        try(frame_buf_await(tester->state->mgd_display->frame_buf, TICKS_FROM_SEC(2)));
+    }
+    if (tester->dispose) {
+        tester->dispose(tester);
+    }
+
+    __reset_tester(tester);
+
+    // after the last test, go round again
+    if_not_try(__start_test(state->display_index, (state->test_index + 1) % DISPLAY_TEST_COUNT)) {
+        return error(_os_code, "display %d: test %d did not start", state->display_index, (int)state->test_index);
+    }
+
     return CODE_SUCCESS;
 }
 
@@ -296,22 +339,7 @@ static code_t __start_test(uint8_t display_index, index_t test_index) {
 // return straight after emitting.
 static void __on_test_completed(event_args_t *eargs) {
     display_tester_t *tester = (display_tester_t *)eargs->sender;
-    display_test_state_t *state = tester->state;
-
-    if (tester->dispose) {
-        tester->dispose(tester);
-    }
-    tester->update = NULL;
-    tester->dispose = NULL;
-    tester->context = NULL;
-    tester->test_type = DISPLAY_TEST_NONE;
-
-    // after the last test, go round again
-    state->test_index = (state->test_index + 1) % DISPLAY_TEST_COUNT;
-
-    if_not_try(__start_test(state->display_index, state->test_index)) {
-        error(_os_code, "display %d: test %d did not start", state->display_index, (int)state->test_index);
-    }
+    try(__end_test(tester));
 }
 
 code_t display_test_start() {
@@ -343,152 +371,90 @@ code_t display_test_get_streams(stream_t **send, stream_t **recv) {
     return CODE_SUCCESS;
 }
 
-// static void __frame_buf_write() {
-//     if (__use_frame_buf && (!__use_dma || (__use_dma && !__dma_auto_update))) {
-//         __frame_buf_ready = false;
-//         code_t result = frame_buf_write_to_display(&frame_buf, &display_test_mod.display);
-//     }
-
-//     if (!__use_dma) {
-//         __frames_drawn++;
-//     }
-// }
-
-// static void __test_fill() {
-//     canvas_fill(&canvas, color16(randu16()));
-// }
-
-// float backlight = 1.0;
-// float backlight_dir = -0.1;
-// uint16_t iupdate = 0;
-// uint8_t iword = 0;
-// char *words[4] = {
-//     "hello word",
-//     "testing stuff",
-//     "and now for something completely different",
-//     "fin"
-// };
-
-// static void __test_text() {
-//     if (__test_elapsed > 2.0) {
-//         iword++;
-//         if (iword >= 4) {
-//             iword = 0;
-//         }
-//         __test_elapsed = 0;
-//     }
-
-//     char *word = words[iword];
-    
-//     canvas_fill(&canvas, fill_color);
-//     canvas_draw_text(&canvas, 10, 10, word, GRAYSCALE(255), NULL, &ascii_font, 1, NULL);
-//     canvas_draw_text(&canvas, 10, 40, word, GRAYSCALE(255), NULL, &mono_oblique_12pt_7b_font, 1, NULL);
-// }
-
-// static void __test_backlight() {
-//     if (__test_backlight && display_test_mod.display.can_set_backlight(&display_test_mod.display)) {
-//         backlight += backlight_dir;
-
-//         if (backlight <= 0) {
-//             backlight = 0;
-//             backlight_dir *= -1;
-//         } else if (backlight >= 1) {
-//             backlight = 1;
-//             backlight_dir *= -1;
-//         }
-
-//         display_test_mod.display.set_backlight(&display_test_mod.display, backlight);
-//     }
-// }
-
-// static void __frame_buf_dma_finished(event_args_t *eargs) {
-//     __frames_drawn++;
-//     __frame_buf_ready = true;
-// }
-
-// static void __run_tests() {
-//     if (__test_shapes) {
-//         PROF_FUNC(shape_test_update, PROF_GROUP);
-//         PROF_FUNC(__frame_buf_write, PROF_GROUP);
-//     } else if (__test_gui) {
-//         gui_test_update();
-//     } else if (__test_fonts) {
-//         font_test_update();        
-//     } else {
-//         error(CODE_INVALID_ACTION, "no test selected");
-//     }
-// }
-
-// static void __next_frame(event_args_t *eargs) {
-//     __run_tests();
-// }
+static char __label_text_buf[32];
 
 code_t display_test_update() {
 #if CFG_MOD_ST7789_DIAG
     return st7789_diag_cycle();
 #endif
-    // sleep_ms(1000); // to allow vregs to stabilize?
-
-    // return simple_st7789_test();
-
-    // return CODE_SUCCESS;
-    elapsed_frame += sys.clk.elapsed;
-    elapsed_total += sys.clk.elapsed;
-    frame_count++;
-
-    // ctrl_mgr_update();
 
     for (int i = 0; i < DISPLAY_COUNT; i++) {
         display_tester_t *test = &display_test_mod.display_tests[i];
+        test->state->frame_count++;
+        test->state->frame_elapsed += sys.clk.elapsed;
+        test->state->test_elapsed += sys.clk.elapsed;
 
+        if (test->state->frame_elapsed >= 1.0) {
+            test->state->fps = (float)test->state->frame_count / test->state->frame_elapsed;
+            test->state->dps = (float)test->state->draw_count / test->state->frame_elapsed;
+            test->state->frame_elapsed -= 1.0;
+            test->state->frame_count = 0;
+            test->state->draw_count = 0;
+        }
         test->state->frame_count++;
         
+        if (test->state->mgd_display->frame_buf != NULL && frame_buf_is_locked(test->state->mgd_display->frame_buf)) {
+            float prev_progress = test->state->fb_progress;
+            test->state->fb_progress = frame_buf_get_write_progress(test->state->mgd_display->frame_buf);
+            if (test->state->fb_progress >= 1.0) {
+                if (prev_progress < test->state->fb_progress) {
+                    warn("Display test: %s frame buffer write progress has reached 100%% but frame buffer is still locked. attempting to unlock it now.", DISPLAY_TEST_NAME(test->test_type));
+                    try(frame_buf_update(test->state->mgd_display->frame_buf));
+                    try(frame_buf_dma_reinit(test->state->mgd_display->frame_buf));
+                } else {
+                    // we've reached at least 2 frames with dma at 100% and fb still locked... try to reinit dma?
+                    warn("Display test: %s frame buffer write progress has reached 100%% but frame buffer is still locked. attempting to unlock it now.", DISPLAY_TEST_NAME(test->test_type));
+                    try(frame_buf_dma_reinit(test->state->mgd_display->frame_buf));
+                }
+            } else if (test->state->fb_progress != prev_progress) {
+                info("Display test: %s frame buffer write progress: %.2f", DISPLAY_TEST_NAME(test->test_type), test->state->fb_progress);
+            } else {
+                error(CODE_LOCKED, "Display test: %s frame buffer is locked but write progress has not changed.", DISPLAY_TEST_NAME(test->test_type));
+            }
+            continue;
+        }
+
+        if (test->state->test_elapsed >= MAX_TEST_DURATION_SECONDS) {
+            warn("Display test: %s has exceeded the maximum test duration and will be ended.", DISPLAY_TEST_NAME(test->test_type));
+            try(__end_test(test));
+            continue;
+        }
+        
         if (test->update != NULL) {
-            test->update(test);
+            code_t result = test->update(test);
+            if (IS_FAILURE(result)) {
+                error(_os_code, "Display test: %s failed during update, skipping to next test.", DISPLAY_TEST_NAME(test->test_type));
+                try(__end_test(test));
+                continue;
+            } else if (result == CODE_COMPLETED) {
+                info("Display test: %s completed successfully.", DISPLAY_TEST_NAME(test->test_type));
+                try(__end_test(test));
+                continue;
+            }
+        }
+        
+        if (test->test_type == DISPLAY_TEST_NONE) {
+            // test has finished, don't continue drawing it
+            continue;
+        }
+
+        test->state->draw_count++;
+        test->state->dpf = test->state->canvas.draw_count;
+        test->state->canvas.draw_count = 0;
+
+#if CFG_SHOW_FRAME_STATS
+        snprintf(__label_text_buf, sizeof(__label_text_buf), "FPS: %.2f  DPS: %.2f DPF: %d", test->state->fps, test->state->dps, test->state->dpf);
+        canvas_draw_text(&test->state->canvas, 0, 0, __label_text_buf, GRAYSCALE(255), NULL, &ascii_font, 1, NULL);
+#endif
+
+        if (test->state->mgd_display->frame_buf != NULL) {
+            if_not_try(frame_buf_write_to_display(test->state->mgd_display->frame_buf, test ->state->mgd_display->display)) {
+                error(_os_code, "Display test: %s failed to write frame buffer to display.", DISPLAY_TEST_NAME(test->test_type));
+                try(__end_test(test));
+                continue;
+            }
         }
     }
-
-    // if (__test_gui) {
-    //     prop_set_value(frame_count_prop, &frame_count, 1);
-    //     prop_set_value(elapsed_total_prop, &elapsed_total, 1);
-    //     prop_set_value(dpf_prop, &dpf, 1);
-    // }
-
-    // __frame_elapsed++;
-    // __test_elapsed += sys.clk.elapsed;
-
-    // if (elapsed_frame >= 1) {
-    //     fps = (float)__frame_elapsed / elapsed_frame;
-    //     dps = (float)__frames_drawn / elapsed_frame;
-
-    //     if (__test_gui) {
-    //         prop_set_value(fps_prop, &fps, 1);
-    //         prop_set_value(dps_prop, &dps, 1);
-    //     } 
-    //     // else {
-    //     //     debug("fps: %f", fps);
-    //     //     debug("dps: %f", dps);
-    //     // }
-
-    //     elapsed_frame -= 1.0;
-    //     __frame_elapsed = 0;
-    //     __frames_drawn = 0;
-    // }
-    
-
-    // if (__use_frame_buf && __use_dma) {
-    //     if (!frame_buf_is_locked(&frame_buf)) {
-    //         __run_tests();
-    //     }
-    //     // if (__frame_buf_ready || __dma_auto_update) {
-    //     //     __run_tests();
-    //     // }
-    // } else {
-    //     __run_tests();
-    // }
-
-    // dpf = canvas.draw_count;
-    // canvas.draw_count = 0;
 
     return CODE_SUCCESS;
 }

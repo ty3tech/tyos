@@ -584,8 +584,11 @@ ST7789 with no errors. **The picture has not been checked by eye.**
 - [ ] No float variants for text (`canvas_draw_text`, `canvas_draw_text_bounds`), the
       scissor, or `canvas_draw_border`. `canvas_xf_to_px` and friends cover placing
       text for now.
-- [ ] `SHAPE_ELLIPSE` and `ellipse2f_t` exist but the canvas has no ellipse function,
-      integer or float.
+- [ ] Ellipses (added 2026-11-27: `canvas_draw_ellipse`, `canvas_fill_ellipse`, their
+      shape and float variants). Drawn a row at a time; the outline was checked off the
+      board for breaks over about 7000 size and thickness combinations, and `rel_shapes`
+      draws them on the board without errors. Not yet checked by eye: the outline in
+      the layout picture should touch the middle of all four edges.
 - [ ] `canvas_draw_shape` casts a `SHAPE_SQUARE` to `rect2_t`, but a `square2_t` is a
       centre and a size. `canvas_fill_shape` has no case for squares, bounds or polygons.
       The float versions handle all of them; the integer ones should match.

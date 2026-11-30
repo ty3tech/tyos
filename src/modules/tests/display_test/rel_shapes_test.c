@@ -11,6 +11,8 @@
 //                 - a white one-pixel frame at 0,0 size 1,1: the edge of the surface.
 //                 - a white circle of radius 0.5 in the centre. It should be round and
 //                   touch the two long edges.
+//                 - a white ellipse outline touching the middle of all four edges, and a
+//                   small filled one in the centre, the same shape as the surface.
 //                 - both diagonals, corner to corner.
 //   2. RANDOM   random shapes of every type through canvas_draw_shapef and
 //               canvas_fill_shapef, a few per frame, clearing every so often.
@@ -21,8 +23,8 @@
 
 #if OS_CAPS(CORE_MATH2DF)
 
-#define LAYOUT_HOLD_S 4.0f
-#define RANDOM_FRAMES 1500
+#define LAYOUT_HOLD_S 3.0f
+#define RANDOM_FRAMES 300
 #define SHAPES_PER_FRAME 3
 #define FRAMES_PER_CLEAR 100
 #define MAX_POLY_PTS 6
@@ -34,18 +36,6 @@ typedef struct {
     int shapes_drawn;
 } rel_shapes_test_context_t;
 
-static bool __frame_buf_busy(display_tester_t *tester) {
-    frame_buf_t *fb = tester->state->mgd_display->frame_buf;
-    return fb != NULL && frame_buf_is_locked(fb);
-}
-
-static void __present(display_tester_t *tester) {
-    managed_display_t *md = tester->state->mgd_display;
-    if (md->frame_buf != NULL) {
-        try(frame_buf_write_to_display(md->frame_buf, md->display));
-    }
-}
-
 static void __draw_layout(canvas_t *canvas) {
     color_t white = RGB(255, 255, 255);
 
@@ -56,6 +46,9 @@ static void __draw_layout(canvas_t *canvas) {
 
     canvas_draw_rectf(canvas, 0.0f, 0.0f, 1.0f, 1.0f, white, 1);
     canvas_draw_circlef(canvas, 0.5f, 0.5f, 0.5f, white, 1);
+    // radii of half the surface each way: touches the middle of all four edges
+    canvas_draw_ellipsef(canvas, 0.5f, 0.5f, 0.5f, 0.5f, white, 1);
+    canvas_fill_ellipsef(canvas, 0.5f, 0.5f, 0.1f, 0.1f, white);
     canvas_draw_linef(canvas, 0.0f, 0.0f, 1.0f, 1.0f, white, 1);
     canvas_draw_linef(canvas, 0.0f, 1.0f, 1.0f, 0.0f, white, 1);
 }
@@ -76,6 +69,7 @@ static void __draw_random_shape(canvas_t *canvas) {
     rect2f_t rect;
     round_rect2f_t rrect;
     circle2f_t circle;
+    ellipse2f_t ellipse;
     triangle2f_t triangle;
     bounds2f_t bounds;
     vector2_t poly_pts[MAX_POLY_PTS];
@@ -124,8 +118,12 @@ static void __draw_random_shape(canvas_t *canvas) {
             bounds = (bounds2f_t){ .pos = pos, .size = size, .anchor = ANCHOR_TOP_LEFT };
             shape = &bounds;
             break;
+        case SHAPE_ELLIPSE:
+            ellipse = (ellipse2f_t){ .center = pos, .radius = vector2_mul1(size, 0.5f) };
+            shape = &ellipse;
+            thickness = rand_rangeu8(1, 4);
+            break;
         default:
-            // SHAPE_ELLIPSE: the canvas can't draw one yet
             return;
     }
 
@@ -136,30 +134,27 @@ static void __draw_random_shape(canvas_t *canvas) {
     }
 }
 
-static void __update(display_tester_t *tester) {
-    if (__frame_buf_busy(tester)) {
-        return;
-    }
-
+static code_t __update(display_tester_t *tester) {
     rel_shapes_test_context_t *ctx = (rel_shapes_test_context_t *)tester->context;
     canvas_t *canvas = &tester->state->canvas;
 
     if (!ctx->layout_drawn) {
-        info("rel_shapes: layout picture for %d s", (int)LAYOUT_HOLD_S);
-        canvas_fill(canvas, RGB(0, 0, 0));
-        __draw_layout(canvas);
-        __present(tester);
+        info("rel_shapes: starting layout picture for %d s", (int)LAYOUT_HOLD_S);
         ctx->layout_drawn = true;
-        return;
     }
 
     if (ctx->layout_elapsed < LAYOUT_HOLD_S) {
         ctx->layout_elapsed += sys.clk.elapsed;
+
+        canvas_fill(canvas, RGB(0, 0, 0));
+
         if (ctx->layout_elapsed >= LAYOUT_HOLD_S) {
-            info("rel_shapes: random shapes for %d frames", RANDOM_FRAMES);
-            canvas_fill(canvas, RGB(0, 0, 0));
+            info("rel_shapes: starting random shapes for %d frames", RANDOM_FRAMES);
+        } else {
+            __draw_layout(canvas);
+
         }
-        return;
+        return CODE_SUCCESS;
     }
 
     if (ctx->frame > 0 && ctx->frame % FRAMES_PER_CLEAR == 0) {
@@ -170,15 +165,14 @@ static void __update(display_tester_t *tester) {
         __draw_random_shape(canvas);
         ctx->shapes_drawn++;
     }
-    __present(tester);
 
     ctx->frame++;
     if (ctx->frame >= RANDOM_FRAMES) {
         info("rel_shapes: completed, %d shapes drawn", ctx->shapes_drawn);
         // nothing after this: the handler frees the context and starts the next test
-        event_emit(&tester->on_completed, tester, NULL);
-        return;
+        return CODE_COMPLETED;
     }
+    return CODE_SUCCESS;
 }
 
 static void __dispose(display_tester_t *tester) {

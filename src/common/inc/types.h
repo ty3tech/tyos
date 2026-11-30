@@ -381,6 +381,7 @@ typedef enum {
     CODE_WRAPPED,
     CODE_IN_PROGRESS,
     CODE_ALLOCATED,
+    CODE_COMPLETED,
     CODE_NONE,
 } code_t;
 

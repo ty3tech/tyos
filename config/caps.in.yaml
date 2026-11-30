@@ -83,6 +83,8 @@ os:
         - RUNTIME
         - SERIALIZATION:
             - OS_CORE_RUNTIME
+        - SHAPES:
+            - OS_CORE_MATH
         - STACK:
             - OS_CORE_CONTAINERS
             - OS_CORE_LINKLIST

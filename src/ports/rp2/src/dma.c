@@ -619,7 +619,7 @@ code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t 
         //     return error(CODE_INVALID_INST, "hal_dma_ch_irq_set_enabled: failed to get IRQ for inst %i", *out_irq_inst);
         // }
     } else {
-        return error(CODE_INVALID_STATE, "hal_dma_ch_irq_set_enabled: dma channel %i already has an assigned irq assigned to it", self->channel);
+        return error(CODE_INVALID_STATE, "hal_dma_ch_irq_set_enabled: dma channel %i already has an irq assigned to it", self->channel);
     }
 
     // if (self->irq != NULL) {

@@ -3,7 +3,6 @@
 #include "t3/core.h"
 #include "t3/math.h"
 #include "t3/nullable.h"
-#include "t3/shapes.h"
 
 
 #if OS_CAPS(CORE_MATH2D)
@@ -86,12 +85,12 @@ typedef struct {
 
 typedef struct {
     pt2_t center;
-    pt1_t radius;
+    dim_t radius;
 } circle2_t;
 
 typedef struct {
     pt2_t center;
-    pt1_t radius;
+    size2_t radius;
 } ellipse2_t;
 
 typedef struct {
@@ -140,6 +139,7 @@ typedef struct {
 pt2_t pt2(pt1_t x, pt1_t y);
 bool pt2_eq(pt2_t a, pt2_t b);
 pt2_t pt2_add(pt2_t a, pt2_t b);
+pt2_t pt2_add_size(pt2_t a, size2_t b);
 pt2_t pt2_sub(pt2_t a, pt2_t b);
 pt2_t pt2_div(pt2_t a, pt1_t b);
 pt2_t pt2_mul(pt2_t a, pt1_t b);
@@ -226,13 +226,5 @@ bounds2_t bounds2_offset(bounds2_t *bounds, pt2_t pt);
 bounds2_t bounds2_expand(bounds2_t *bounds, size2_t size);
 bool bounds2_is_empty(bounds2_t *bounds);
 
-bounds2_t shape_bounds(shape_t *shape);
-rect2_t shape_rect(shape_t *shape);
-code_t shape_offset(shape_t *shape, pt2_t offset);
-code_t shape_resize(shape_t *shape, size2_t new_size);
-// WARNING: allocates
-shape_t shape_clone(shape_t *shape);
-// WARNING: allocates
-code_t shape_copy(shape_t *dst, shape_t *src);
 
 #endif

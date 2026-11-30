@@ -4,7 +4,7 @@
 
 
 #define SHAPES_PROF_GRP "SHAPES_TEST"
-#define MAX_ITERATIONS 100
+#define MAX_DURATION_TICKS TICKS_FROM_SEC(15)
 #define MAX_SHAPES 16
 
 color_t __fill_color;
@@ -12,109 +12,60 @@ static uint16_t __ishapes;
 static char __label_text_buf[32];
 
 typedef struct {
-    uint16_t ishapes;
-    char label_text_buf[32];
-    shape_t shapes[MAX_SHAPES];
-    color_t fill_colors[MAX_SHAPES];
-    color_t stroke_colors[MAX_SHAPES];
+    vector2_t dir;
+    float speed;
+    color_t fill_color;
+    color_t stroke_color;
+    shape_t shape;
+} shape_context_t;
+
+typedef struct {
+    ticks_t last_update;
+    ticks_t total_elapsed;
+    shape_context_t shapes[MAX_SHAPES];
 } shapes_test_context_t;
 
-void shape_test_update(display_tester_t *tester) {
+static code_t __update(display_tester_t *tester) {
     shapes_test_context_t *ctx = tester->context;
+    
+
+    ticks_t now = get_ticks();
+    ticks_t elapsed_ticks = now - ctx->last_update;
+    ctx->last_update = now;
+    ctx->total_elapsed += elapsed_ticks;
+
+    if (ctx->total_elapsed >= MAX_DURATION_TICKS) {
+        info("shapes_test: completed");
+        return CODE_COMPLETED;
+    }
+
+    float elapsed = elapsed_ticks / (float)TICKS_PER_SEC;
+
     canvas_t *canvas = &tester->state->canvas;
     canvas_clear(canvas);
 
-    info("SHAPES_TEST: ishapes=%d", ctx->ishapes);
+    for (int i = 0; i < MAX_SHAPES; i++) {
+        // Update shape positions or properties here
+        vector2_t offset = (vector2_t){
+            .x = ctx->shapes[i].dir.x * ctx->shapes[i].speed * elapsed,
+            .y = ctx->shapes[i].dir.y * ctx->shapes[i].speed * elapsed
+        };
 
-    // pt1_t x = rand_len(0, 100);
-    // pt1_t y = rand_len(0, 100);
-    dim_t w = rand_len(2, 30);
-    dim_t h = rand_len(2, 30);
-    // color_t c = color16(randu16());
+        try_fail(shape_offsetf(&ctx->shapes[i].shape, offset));
 
-    dim_t sw = rect2_width(&canvas->surface->rect);
-    pt1_t mx = sw / 2;
-    dim_t sh = rect2_height(&canvas->surface->rect);
-    pt1_t my = sh / 2;
+        vector2_t center = shape_get_centerf(&ctx->shapes[i].shape);
+        if (center.x <= 0 || center.x >= 1.0f) {
+            ctx->shapes[i].dir.x = -ctx->shapes[i].dir.x;
+        }
+        if (center.y <= 0 || center.y >= 1.0f) {
+            ctx->shapes[i].dir.y = -ctx->shapes[i].dir.y;
+        }
 
-    PROF_BEGIN(fill_rect1, SHAPES_PROF_GRP);
-    // rect red - top left moving right
-    w = 20;
-    h = 12;
-    canvas_fill_rect(canvas, 
-        0 + ctx->ishapes, 
-        0, 
-        w, h, RGB(255, 0, 0));
-    PROF_END();
-
-    // rect blue - top right moving down/left
-    PROF_BEGIN(fill_rect2, SHAPES_PROF_GRP);
-    w = 10;
-    h = 30;
-    canvas_fill_rect(canvas, 
-        sw - w - ctx->ishapes, 
-        0 + ctx->ishapes, 
-        w, h, RGB(0, 255, 0));
-        PROF_END();
-
-    // circle - bottom left moving right
-    PROF_BEGIN(fill_circle, SHAPES_PROF_GRP);
-    dim_t r = 10;
-    canvas_fill_circle(canvas, 
-        0 + (r / 2) + ctx->ishapes, 
-        sh - (r / 2), 
-        r, RGB(0, 255, 0));
-        PROF_END();
-    
-    // triangle - center moving left
-    w = 20;
-    h = 40;
-    PROF_BEGIN(fill_triangle, SHAPES_PROF_GRP);
-    canvas_fill_triangle(canvas, 
-        mx - ctx->ishapes, my - (h / 2), 
-        mx - (w / 2) - ctx->ishapes, my + (h / 2), 
-        mx + (w / 2) - ctx->ishapes, my + (h / 2), 
-        RGB(255, 0, 255));
-        PROF_END();
-
-    PROF_BEGIN(draw_triangle, SHAPES_PROF_GRP);
-    canvas_draw_triangle(canvas, 
-        mx, my - (h / 2), 
-        mx - (w / 2), my + (h / 2), 
-        mx + (w / 2), my + (h / 2), 
-        RGB(255, 0, 255), 3);
-        PROF_END();
-
-    PROF_BEGIN(fill_round_rect, SHAPES_PROF_GRP);
-    // round_rect - bottom right moving up/left
-    canvas_fill_round_rect(canvas, sw - 40 - ctx->ishapes,   
-        sh - 40 - ctx->ishapes, 
-        40, 40, 8, RGB(0, 255, 255));
-    PROF_END();
-
-    // canvas_draw_rect(&canvas, sw - 40 - __ishapes,   
-    //     sh - 40 - __ishapes, 
-    //     40, 40, RGB(255, 0, 0));
-
-    // if (ctx->ishapes > rect2_height(&canvas->surface->rect)) {
-    //     ctx->ishapes = 0;
-    // }
-
-    ctx->ishapes++;
-
-    PROF_BEGIN(draw_text, SHAPES_PROF_GRP);
-    snprintf(__label_text_buf, sizeof(__label_text_buf), "FPS: %.2f  DPS: %.2f", fps, dps);
-    canvas_draw_text(canvas, 0, 0, __label_text_buf, GRAYSCALE(255), NULL, &ascii_font, 1, NULL);
-    PROF_END();
-
-    if (tester->state->mgd_display->frame_buf != NULL) {
-        try(frame_buf_write_to_display(tester->state->mgd_display->frame_buf, tester->state->mgd_display->display));
+        canvas_fill_shapef(canvas, ctx->shapes[i].shape.type, ctx->shapes[i].shape.data, ctx->shapes[i].fill_color);
+        canvas_draw_shapef(canvas, ctx->shapes[i].shape.type, ctx->shapes[i].shape.data, ctx->shapes[i].stroke_color, 2);
     }
 
-    if (ctx->ishapes >= MAX_ITERATIONS) {
-        info("px_flood: completed");
-        event_emit(&tester->on_completed, tester, NULL);
-    }
+    return CODE_SUCCESS;
 }
 
 static void __test_rotation(display_tester_t *tester) {
@@ -151,13 +102,13 @@ static void __test_rotation(display_tester_t *tester) {
 
 vector2_t __rand_pt2() {
     return (vector2_t){
-        .x = randf(),
-        .y = randf()
+        .x = rand_rangef(.1f, .9f),
+        .y = rand_rangef(.1f, .9f)
     };
 }
 
 vector1_t __rand_size() {
-    return (vector1_t)rand_rangef(.1, .4);
+    return (vector1_t)rand_rangef(.05, .2);
 }
 
 vector2_t __rand_size2() {
@@ -167,36 +118,40 @@ vector2_t __rand_size2() {
     };
 }
 
-code_t __create_shape(display_tester_t *tester, shape_t *shape) {
-    if (!shape) {
+code_t __create_shape(display_tester_t *tester, shape_context_t *ctx, int i) {
+    if (!ctx) {
         return CODE_INVALID_ARGS;
     }
 
     bounds2_t bounds = drawing_surface_get_bounds(tester->state->canvas.surface, ANCHOR_TOP_LEFT, true);
-    
-    shape_type_t type = rand_range8(0, SHAPE_TYPE_COUNT - 1);
+    pt2_t center = (pt2_t){
+        .x = bounds.pos.x + (bounds.size.width / 2),
+        .y = bounds.pos.y + (bounds.size.height / 2)
+    };
+
+    shape_type_t type = (shape_type_t)i % SHAPE_TYPE_COUNT;
     switch (type)
     {
         case SHAPE_LINE:
             line2f_t *line = MALLOC0(sizeof(line2f_t));
             validate_alloc(line);
             line->start = __rand_pt2();
-            line->end = __rand_pt2();
-            shape->data = line;
+            line->end = vector2_add2(line->start, __rand_size2());
+            ctx->shape.data = line;
             break;
         case SHAPE_SQUARE:
             square2f_t *square = MALLOC0(sizeof(square2f_t));
             validate_alloc(square);
             square->center = __rand_pt2();
             square->size = __rand_size();
-            shape->data = square;
+            ctx->shape.data = square;
             break;
         case SHAPE_RECT:
             rect2f_t *rect = MALLOC0(sizeof(rect2f_t));
             validate_alloc(rect);
             rect->tl = __rand_pt2();
             rect->br = vector2_add2(rect->tl, __rand_size2());
-            shape->data = rect;
+            ctx->shape.data = rect;
             break;
         case SHAPE_ROUND_RECT:
             round_rect2f_t *round_rect = MALLOC0(sizeof(round_rect2f_t));
@@ -204,29 +159,29 @@ code_t __create_shape(display_tester_t *tester, shape_t *shape) {
             round_rect->rect.tl = __rand_pt2();
             round_rect->rect.br = vector2_add2(round_rect->rect.tl, __rand_size2());
             round_rect->r = rand_rangef(.01, .1);
-            shape->data = round_rect;
+            ctx->shape.data = round_rect;
             break;
         case SHAPE_CIRCLE:
             circle2f_t *circle = MALLOC0(sizeof(circle2f_t));
             validate_alloc(circle);
             circle->center = __rand_pt2();
-            circle->radius = __rand_size();
-            shape->data = circle;
+            circle->radius = __rand_size() / 2;
+            ctx->shape.data = circle;
             break;
         case SHAPE_ELLIPSE:
             ellipse2f_t *ellipse = MALLOC0(sizeof(ellipse2f_t));
             validate_alloc(ellipse);
             ellipse->center = __rand_pt2();
-            ellipse->radius = __rand_size2();
-            shape->data = ellipse;
+            ellipse->radius = vector2_div1(__rand_size2(), 2);
+            ctx->shape.data = ellipse;
             break;
         case SHAPE_TRIANGLE:
             triangle2f_t *triangle = MALLOC0(sizeof(triangle2f_t));
             validate_alloc(triangle);
             triangle->p0 = __rand_pt2();
-            triangle->p1 = __rand_pt2();
-            triangle->p2 = __rand_pt2();
-            shape->data = triangle;
+            triangle->p1 = vector2_add2(triangle->p0, __rand_size2());
+            triangle->p2 = vector2_add2(triangle->p1, __rand_size2());
+            ctx->shape.data = triangle;
             break;
         case SHAPE_POLYGON:
             polygon2f_t *polygon = MALLOC0(sizeof(polygon2f_t));
@@ -234,10 +189,11 @@ code_t __create_shape(display_tester_t *tester, shape_t *shape) {
             polygon->pt_count = rand_range8(3, 10);
             polygon->pts = MALLOC0(sizeof(vector2_t) * polygon->pt_count);
             validate_alloc(polygon->pts);
-            for (len_t i = 0; i < polygon->pt_count; i++) {
-                polygon->pts[i] = __rand_pt2();
+            polygon->pts[0] = __rand_pt2();
+            for (len_t i = 1; i < polygon->pt_count; i++) {
+                polygon->pts[i] = vector2_add2(polygon->pts[i - 1], __rand_size2());
             }
-            shape->data = polygon;
+            ctx->shape.data = polygon;
             break;
         case SHAPE_BOUNDS:
             bounds2f_t *bounds = MALLOC0(sizeof(bounds2f_t));
@@ -245,18 +201,40 @@ code_t __create_shape(display_tester_t *tester, shape_t *shape) {
             bounds->pos = __rand_pt2();
             bounds->size = __rand_size2();
             bounds->anchor = ANCHOR_TOP_LEFT;
-            shape->data = bounds;
+            ctx->shape.data = bounds;
             break;
         
         default:
             return error(CODE_INVALID_DATA, "Unsupported shape type: %d", type);
     }
-    shape->type = type;
-    shape->precision = SHAPE_PRECISION_FLOAT32;
+    ctx->shape.type = type;
+    ctx->shape.precision = SHAPE_PRECISION_FLOAT32;
+
+    ctx->fill_color = color_random();
+    ctx->stroke_color = color_random();
+    ctx->speed = rand_rangef(.01f, .8f);
+    ctx->dir.x = rand_rangef(-1.0f, 1.0f);
+    ctx->dir.y = rand_rangef(-1.0f, 1.0f);
+    ctx->dir = vector2_norm(ctx->dir);
+
+    bounds2f_t b = shape_get_boundsf(&ctx->shape);
+
+    info("shape_test: created shape type: %s with bounds: (x=%f, y=%f, w=%f, h=%f), dir: (x=%f, y=%f), and speed: %f", 
+        SHAPE_NAME(ctx->shape.type), b.pos.x, b.pos.y, b.size.x, b.size.y, ctx->dir.x, ctx->dir.y, ctx->speed);
+
     return CODE_SUCCESS;
 }
 
 void shape_test_dispose(display_tester_t *tester) {
+    shapes_test_context_t *ctx = (shapes_test_context_t *)tester->context;
+
+    for (int i = 0; i < MAX_SHAPES; i++) {
+        if (ctx->shapes[i].shape.data != NULL) {
+            FREE(ctx->shapes[i].shape.data);
+            ctx->shapes[i].shape.data = NULL;
+        }
+    }
+
     if (tester->context) {
         FREE(tester->context);
     }
@@ -270,13 +248,17 @@ code_t shapes_test_init(display_tester_t *tester) {
     shapes_test_context_t *ctx = MALLOC0(sizeof(shapes_test_context_t));
     validate_alloc(ctx);
 
-    tester->update = shape_test_update;
+    tester->update = __update;
     tester->dispose = shape_test_dispose;
     tester->context = ctx;
+    tester->state->canvas.fmode = CANVASF_MODE_REL;
 
     for (int i = 0; i < MAX_SHAPES; i++) {
-        __create_shape(tester, &ctx->shapes[i]);
+        __create_shape(tester, &ctx->shapes[i], i);
     }
+    
+    ctx->last_update = get_ticks();
+    ctx->total_elapsed = 0;
     
     return CODE_SUCCESS;
 }

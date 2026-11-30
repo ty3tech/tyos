@@ -16,6 +16,19 @@
 #error HAL_TICKS_PER_SEC is not defined
 #endif
 #define TICKS_PER_SEC HAL_TICKS_PER_SEC
+#define TICKS_PER_MS (HAL_TICKS_PER_SEC / 1000)
+#define TICKS_PER_US (HAL_TICKS_PER_SEC / 1000000)
+
+#define TICKS_FROM_US(us) ((us) * TICKS_PER_US)
+#define TICKS_FROM_MS(ms) ((ms) * TICKS_PER_MS)
+#define TICKS_FROM_SEC(sec) ((sec) * TICKS_PER_SEC)
+#define TICKS_FROM_MIN(min) ((min) * 60 * TICKS_PER_SEC)
+#define TICKS_FROM_HOUR(hour) ((hour) * 3600 * TICKS_PER_SEC)
+#define TICKS_TO_US(ticks) ((ticks) / TICKS_PER_US)
+#define TICKS_TO_MS(ticks) ((ticks) / TICKS_PER_MS)
+#define TICKS_TO_SEC(ticks) ((ticks) / TICKS_PER_SEC)
+#define TICKS_TO_MIN(ticks) ((ticks) / (60 * TICKS_PER_SEC))
+#define TICKS_TO_HOUR(ticks) ((ticks) / (3600 * TICKS_PER_SEC))
 
 typedef float freq_base_t;
 #if OS_CAPS(CORE_PLOT)

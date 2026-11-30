@@ -188,6 +188,17 @@ void canvas_fill_circlef(canvas_t *self, pt1f_t x0, pt1f_t y0, dimf_t r, color_t
     canvas_fill_circle(self, canvas_xf_to_px(self, x0), canvas_yf_to_px(self, y0), canvas_rf_to_px(self, r), color);
 }
 
+// an ellipse's radii scale like any other width and height: rx with the surface's width,
+// ry with its height. rx = ry = 0.5 at the centre is the ellipse that fills the surface.
+// (a circle's single radius scales with the shorter side instead, to stay round.)
+void canvas_draw_ellipsef(canvas_t *self, pt1f_t x0, pt1f_t y0, dimf_t rx, dimf_t ry, color_t color, dim_t thickness) {
+    canvas_draw_ellipse(self, canvas_xf_to_px(self, x0), canvas_yf_to_px(self, y0), __wf(self, x0, rx), __hf(self, y0, ry), color, thickness);
+}
+
+void canvas_fill_ellipsef(canvas_t *self, pt1f_t x0, pt1f_t y0, dimf_t rx, dimf_t ry, color_t color) {
+    canvas_fill_ellipse(self, canvas_xf_to_px(self, x0), canvas_yf_to_px(self, y0), __wf(self, x0, rx), __hf(self, y0, ry), color);
+}
+
 void canvas_fill_round_rectf(canvas_t *self, pt1f_t x, pt1f_t y, dimf_t w, dimf_t h, dimf_t r, color_t color) {
     canvas_fill_round_rect(self, canvas_xf_to_px(self, x), canvas_yf_to_px(self, y), __wf(self, x, w), __hf(self, y, h),
         canvas_rf_to_px(self, r), color);
@@ -304,6 +315,14 @@ void canvas_fill_circle_shapef(canvas_t *self, circle2f_t *circle, color_t color
     canvas_fill_circlef(self, circle->center.x, circle->center.y, circle->radius, color);
 }
 
+void canvas_draw_ellipse_shapef(canvas_t *self, ellipse2f_t *ellipse, color_t color, dim_t thickness) {
+    canvas_draw_ellipsef(self, ellipse->center.x, ellipse->center.y, ellipse->radius.x, ellipse->radius.y, color, thickness);
+}
+
+void canvas_fill_ellipse_shapef(canvas_t *self, ellipse2f_t *ellipse, color_t color) {
+    canvas_fill_ellipsef(self, ellipse->center.x, ellipse->center.y, ellipse->radius.x, ellipse->radius.y, color);
+}
+
 void canvas_fill_triangle_shapef(canvas_t *self, triangle2f_t *triangle, color_t color) {
     canvas_fill_trianglef(self, triangle->p0.x, triangle->p0.y, triangle->p1.x, triangle->p1.y,
         triangle->p2.x, triangle->p2.y, color);
@@ -314,7 +333,6 @@ void canvas_fill_polygon_shapef(canvas_t *self, polygon2f_t *polygon, color_t co
 }
 
 // shape points at the float struct for `type`: rect2f_t for SHAPE_RECT, and so on.
-// SHAPE_ELLIPSE has no integer drawing function yet and is ignored.
 void canvas_draw_shapef(canvas_t *self, shape_type_t type, void *shape, color_t color, dim_t thickness) {
     if (shape == NULL) return;
 
@@ -324,6 +342,7 @@ void canvas_draw_shapef(canvas_t *self, shape_type_t type, void *shape, color_t 
         case SHAPE_RECT:       canvas_draw_rect_shapef(self, (rect2f_t *)shape, color, thickness); break;
         case SHAPE_ROUND_RECT: canvas_draw_round_rect_shapef(self, (round_rect2f_t *)shape, color, thickness); break;
         case SHAPE_CIRCLE:     canvas_draw_circle_shapef(self, (circle2f_t *)shape, color, thickness); break;
+        case SHAPE_ELLIPSE:    canvas_draw_ellipse_shapef(self, (ellipse2f_t *)shape, color, thickness); break;
         case SHAPE_TRIANGLE:   canvas_draw_triangle_shapef(self, (triangle2f_t *)shape, color, thickness); break;
         case SHAPE_POLYGON:    canvas_draw_polygon_shapef(self, (polygon2f_t *)shape, color, thickness); break;
         case SHAPE_BOUNDS:     canvas_draw_boundsf(self, (bounds2f_t *)shape, color, thickness); break;
@@ -331,7 +350,7 @@ void canvas_draw_shapef(canvas_t *self, shape_type_t type, void *shape, color_t 
     }
 }
 
-// a line has no inside, so SHAPE_LINE is ignored here, as is SHAPE_ELLIPSE
+// a line has no inside, so SHAPE_LINE is ignored here
 void canvas_fill_shapef(canvas_t *self, shape_type_t type, void *shape, color_t color) {
     if (shape == NULL) return;
 
@@ -340,6 +359,7 @@ void canvas_fill_shapef(canvas_t *self, shape_type_t type, void *shape, color_t 
         case SHAPE_RECT:       canvas_fill_rect_shapef(self, (rect2f_t *)shape, color); break;
         case SHAPE_ROUND_RECT: canvas_fill_round_rect_shapef(self, (round_rect2f_t *)shape, color); break;
         case SHAPE_CIRCLE:     canvas_fill_circle_shapef(self, (circle2f_t *)shape, color); break;
+        case SHAPE_ELLIPSE:    canvas_fill_ellipse_shapef(self, (ellipse2f_t *)shape, color); break;
         case SHAPE_TRIANGLE:   canvas_fill_triangle_shapef(self, (triangle2f_t *)shape, color); break;
         case SHAPE_POLYGON:    canvas_fill_polygon_shapef(self, (polygon2f_t *)shape, color); break;
         case SHAPE_BOUNDS:     canvas_fill_boundsf(self, (bounds2f_t *)shape, color); break;

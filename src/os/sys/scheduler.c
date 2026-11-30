@@ -584,12 +584,13 @@ code_t sys_scheduler_update(sys_scheduler_t *self) {
     
     self->status = SYS_SCHEDULER_STATUS_SCHEDULING;
 
-    if (self->before_update != NULL) {
-        code_t result = self->before_update(self);
-        if (result != CODE_SUCCESS) {
-            return result;
-        }
-    }
+    // this is already called in __scheduler_begin_frame and causing a double update trigger
+    // if (self->before_update != NULL) {
+    //     code_t result = self->before_update(self);
+    //     if (result != CODE_SUCCESS) {
+    //         return result;
+    //     }
+    // } 
 
     if (sys.state == OS_STATE_PAUSED) {
         nop();

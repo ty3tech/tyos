@@ -38,6 +38,14 @@ uint32_t minu32(uint32_t a, uint32_t b) {
     return a < b ? a : b;
 }
 
+float minf(float a, float b) {
+    return a < b ? a : b;
+}
+
+float maxf(float a, float b) {
+    return a > b ? a : b;
+}
+
 uint16_t abs16(int16_t a) {
     return a < 0 ? -a : a;
 }

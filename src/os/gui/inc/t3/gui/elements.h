@@ -244,7 +244,7 @@ typedef struct {
     gui_element_t *elem;
     gui_container_t base;
     shape_t shape;
-    bounds2_t shape_bounds;
+    bounds2_t shape_get_bounds;
     gui_shape_scaling_t scaling_mode;
 } gui_shape_t;
 

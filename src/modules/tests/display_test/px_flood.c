@@ -8,11 +8,7 @@ typedef struct {
     drawing_surface_t *revert_surface;
 } px_flood_test_context_t;
 
-static void __update(display_tester_t *tester) {
-    if (tester->state->mgd_display->frame_buf != NULL && frame_buf_is_locked(tester->state->mgd_display->frame_buf)) {
-        return;
-    }
-    
+static code_t __update(display_tester_t *tester) {
     px_flood_test_context_t *ctx = (px_flood_test_context_t *)tester->context;
 
     pt2_t px = {
@@ -45,15 +41,11 @@ static void __update(display_tester_t *tester) {
         }
     }
 
-    if (tester->state->mgd_display->frame_buf != NULL) {
-        try(frame_buf_write_to_display(tester->state->mgd_display->frame_buf, tester->state->mgd_display->display));
-    }
-    
     if (px.y >= rect2_height(&tester->state->canvas.surface->rect)) {
         info("px_flood: completed");
-        event_emit(&tester->on_completed, tester, NULL);
-        return;
+        return CODE_COMPLETED;
     }
+    return CODE_SUCCESS;
 }
 
 static void __dispose(display_tester_t *tester) {
@@ -71,6 +63,7 @@ static void __dispose(display_tester_t *tester) {
 code_t px_flood_test_init(display_tester_t *tester) {
     tester->update = __update;
     tester->dispose = __dispose;
+    tester->hide_draw_stats = true;
 
     px_flood_test_context_t *ctx = MALLOC0(sizeof(px_flood_test_context_t));
     validate_alloc(ctx);

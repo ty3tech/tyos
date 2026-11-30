@@ -309,17 +309,20 @@ static void __canvas_fill_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t 
     }
 
     // if rect is partially visible, crop it to only the visible rectangle
-    if ((x + (w - 1)) >= rect2_width(&self->surface->rect)) {
-        w = rect2_width(&self->surface->rect) - x;
-    } else if (x < 0) {
+    if (x < 0) {
         w += x;
         x = 0;
     }
-    if ((y + (h - 1)) >= rect2_height(&self->surface->rect)) {
-        h = rect2_height(&self->surface->rect) - y;
-    } else if (y < 0) {
+    if ((x + (w - 1)) >= rect2_width(&self->surface->rect)) {
+        w = rect2_width(&self->surface->rect) - x;
+    }
+
+    if (y < 0) {
         h += y;
         y = 0;
+    }
+    if ((y + (h - 1)) >= rect2_height(&self->surface->rect)) {
+        h = rect2_height(&self->surface->rect) - y;
     }
 
     // if  rect has no dimension after adjustments, then ignore it
@@ -374,6 +377,87 @@ void canvas_fill_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t col
     
     canvas_draw_vline(self, x0, y0 - r, 2 * r + 1, color, 1);
     __canvas_fill_corner(self, x0, y0, r, 3, 0, color);
+}
+
+//**** ellipses ****//
+// An ellipse is drawn a row at a time. For the row dy pixels above or below the centre,
+// __ellipse_extent gives how far the ellipse reaches to each side of the centre column.
+// Filling draws that whole span. An outline draws the part of the span that is not
+// inside a second, smaller ellipse (the radii less the thickness), so the line is
+// `thickness` pixels wide, measured inwards from the given radii.
+
+// how far an ellipse of radii rx, ry reaches sideways from its centre column on the row
+// dy away from the centre. -1 when the row is above or below the ellipse.
+static dim_t __ellipse_extent(dim_t rx, dim_t ry, dim_t dy) {
+    if (dy < 0) dy = -dy;
+    if (rx < 0 || ry < 0 || dy > ry) return -1;
+    if (ry == 0) return rx;
+
+    float t = (float)dy / (float)ry;
+    return (dim_t)roundf((float)rx * sqrtf(1.0f - (t * t)));
+}
+
+void canvas_fill_ellipse(canvas_t *self, pt1_t x0, pt1_t y0, dim_t rx, dim_t ry, color_t color) {
+    if (self->surface == NULL) return;
+    if (rx < 0 || ry < 0) return;
+
+    for (dim_t dy = -ry; dy <= ry; dy++) {
+        dim_t x = __ellipse_extent(rx, ry, dy);
+        canvas_fill_rect(self, x0 - x, y0 + dy, (2 * x) + 1, 1, color);
+    }
+}
+
+void canvas_draw_ellipse(canvas_t *self, pt1_t x0, pt1_t y0, dim_t rx, dim_t ry, color_t color, dim_t thickness) {
+    if (self->surface == NULL) return;
+    if (thickness <= 0 || rx < 0 || ry < 0) return;
+
+    // the hole in the middle. when the line is as thick as the ellipse there isn't one.
+    dim_t irx = rx - thickness;
+    dim_t iry = ry - thickness;
+    if (irx < 0 || iry < 0) {
+        canvas_fill_ellipse(self, x0, y0, rx, ry, color);
+        return;
+    }
+
+    for (dim_t dy = -ry; dy <= ry; dy++) {
+        dim_t outer = __ellipse_extent(rx, ry, dy);
+        dim_t inner = __ellipse_extent(irx, iry, dy);
+
+        // the line on this row runs from just outside the hole to the outer edge. two
+        // limits on the hole keep the outline closed:
+        //  - it must not reach past the outer edge of the next row out from the centre,
+        //    or a flat ellipse gets a break where its edge steps sideways by more than a
+        //    pixel. on the first and last row there is no next row (-1), so the whole
+        //    row is drawn, which closes the top and bottom.
+        //  - it leaves at least one pixel of line each side.
+        dim_t next_outer = __ellipse_extent(rx, ry, (dy < 0 ? -dy : dy) + 1);
+        if (inner > next_outer) inner = next_outer;
+        if (inner > outer - 1) inner = outer - 1;
+
+        if (inner < 0) {
+            canvas_fill_rect(self, x0 - outer, y0 + dy, (2 * outer) + 1, 1, color);
+        } else {
+            dim_t w = outer - inner;
+            canvas_fill_rect(self, x0 - outer, y0 + dy, w, 1, color);
+            canvas_fill_rect(self, x0 + inner + 1, y0 + dy, w, 1, color);
+        }
+    }
+}
+
+void canvas_draw_polygon_shape(canvas_t *self, polygon2_t *polygon, color_t color, dim_t thickness) {
+    canvas_draw_polygon(self, polygon->pts, (dim_t)polygon->pt_count, color, thickness);
+}
+
+void canvas_fill_polygon_shape(canvas_t *self, polygon2_t *polygon, color_t color) {
+    canvas_fill_polygon(self, polygon->pts, (dim_t)polygon->pt_count, color);
+}
+
+void canvas_draw_ellipse_shape(canvas_t *self, ellipse2_t *ellipse, color_t color, dim_t thickness) {
+    canvas_draw_ellipse(self, ellipse->center.x, ellipse->center.y, ellipse->radius.width, ellipse->radius.height, color, thickness);
+}
+
+void canvas_fill_ellipse_shape(canvas_t *self, ellipse2_t *ellipse, color_t color) {
+    canvas_fill_ellipse(self, ellipse->center.x, ellipse->center.y, ellipse->radius.width, ellipse->radius.height, color);
 }
 
 void canvas_fill_round_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, dim_t r, color_t color) {
@@ -535,11 +619,76 @@ void canvas_draw_triangle_shape(canvas_t *self, triangle2_t *triangle, color_t c
 
 void canvas_draw_line_shape(canvas_t *self, line2_t *line, color_t color, dim_t thickness) {
     if (line->start.x == line->end.x) {
-        canvas_draw_hline(self, line->start.x, line->start.y, line->end.x - line->start.x + 1, color, thickness);
-    } else if (line->start.y == line->end.y) {
         canvas_draw_vline(self, line->start.x, line->start.y, line->end.y - line->start.y + 1, color, thickness);
+    } else if (line->start.y == line->end.y) {
+        canvas_draw_hline(self, line->start.x, line->start.y, line->end.x - line->start.x + 1, color, thickness);
     } else {
         canvas_draw_line(self, line->start.x, line->start.y, line->end.x, line->end.y, color, thickness);
+    }
+}
+
+void canvas_draw_border(canvas_t *self, bounds2_t *bounds, spacing_t *border, 
+    border_placement_t placement, line_style_t style, color_t color) {
+    // TODO: finish all placements and styles
+    if (border->bottom > 0) {
+        switch(placement) {
+            case BORDER_PLACEMENT_CENTER:
+                canvas_draw_rect(self, bounds->pos.x, bounds->pos.y + bounds->size.height - border->bottom, bounds->size.width, border->bottom, color, border->bottom);
+                break;
+            case BORDER_PLACEMENT_INNER:
+                canvas_draw_rect(self, bounds->pos.x, bounds->pos.y + bounds->size.height - border->bottom, bounds->size.width, border->bottom, color, border->bottom);
+                break;
+            case BORDER_PLACEMENT_OUTER:
+                canvas_draw_rect(self, bounds->pos.x, bounds->pos.y + bounds->size.height, bounds->size.width, border->bottom, color, border->bottom);
+                break;
+            default:
+                error(CODE_UNIMPLEMENTED, "unimplemented border_placement: %u", placement);
+        }
+    }
+    if (border->left > 0) {
+        switch(placement) {
+            case BORDER_PLACEMENT_CENTER:
+                canvas_draw_rect(self, bounds->pos.x, bounds->pos.y, border->left, bounds->size.height, color, border->left);
+                break;
+            case BORDER_PLACEMENT_INNER:
+            canvas_draw_rect(self, bounds->pos.x, bounds->pos.y, border->left, bounds->size.height, color, border->left);
+                break;
+            case BORDER_PLACEMENT_OUTER:
+            canvas_draw_rect(self, bounds->pos.x - border->left, bounds->pos.y, border->left, bounds->size.height, color, border->left);
+                break;
+            default:
+                error(CODE_UNIMPLEMENTED, "unimplemented border_placement: %u", placement);
+        }
+    }
+    if (border->right > 0) {
+        switch(placement) {
+            case BORDER_PLACEMENT_CENTER:
+                canvas_draw_rect(self, bounds->pos.x + bounds->size.width - border->right, bounds->pos.y, border->right, bounds->size.height, color, border->right);
+                break;
+            case BORDER_PLACEMENT_INNER:
+                canvas_draw_rect(self, bounds->pos.x + bounds->size.width - border->right, bounds->pos.y, border->right, bounds->size.height, color, border->right);
+                break;
+            case BORDER_PLACEMENT_OUTER:
+                canvas_draw_rect(self, bounds->pos.x + bounds->size.width, bounds->pos.y, border->right, bounds->size.height, color, border->right);
+                break;
+            default:
+                error(CODE_UNIMPLEMENTED, "unimplemented border_placement: %u", placement);
+        }
+    }
+    if (border->top > 0) {
+        switch(placement) {
+            case BORDER_PLACEMENT_CENTER:
+                canvas_draw_rect(self, bounds->pos.x, bounds->pos.y, bounds->size.width, border->top, color, border->top);
+                break;
+            case BORDER_PLACEMENT_INNER:
+                canvas_draw_rect(self, bounds->pos.x, bounds->pos.y, bounds->size.width, border->top, color, border->top);
+                break;
+            case BORDER_PLACEMENT_OUTER:
+                canvas_draw_rect(self, bounds->pos.x, bounds->pos.y - border->top, bounds->size.width, border->top, color, border->top);
+                break;
+            default:
+                error(CODE_UNIMPLEMENTED, "unimplemented border_placement: %u", placement);
+        }
     }
 }
 
@@ -552,7 +701,7 @@ void canvas_draw_shape(canvas_t *self, shape_type_t type, void *shape, color_t c
             canvas_draw_bounds(self, (bounds2_t *)shape, color, thickness);
             break;
         case SHAPE_SQUARE:
-            canvas_draw_rect_shape(self, (rect2_t *)shape, color, thickness);
+            canvas_draw_square_shape(self, (square2_t *)shape, color, thickness);
             break;
         case SHAPE_ROUND_RECT:
             canvas_draw_round_rect_shape(self, (round_rect2_t *)shape, color, thickness);
@@ -560,101 +709,24 @@ void canvas_draw_shape(canvas_t *self, shape_type_t type, void *shape, color_t c
         case SHAPE_CIRCLE:
             canvas_draw_circle_shape(self, (circle2_t *)shape, color, thickness);
             break;
+        case SHAPE_ELLIPSE:
+            canvas_draw_ellipse_shape(self, (ellipse2_t *)shape, color, thickness);
+            break;
         case SHAPE_TRIANGLE:
             canvas_draw_triangle_shape(self, (triangle2_t *)shape, color, thickness);
             break;
         case SHAPE_LINE:
             canvas_draw_line_shape(self, (line2_t *)shape, color, thickness);
             break;
-        default:
-            break;
-    }
-}
-
-void canvas_draw_border(canvas_t *self, bounds2_t *bounds, spacing_t *border, 
-    border_placement_t placement, line_style_t style, color_t color) {
-    // TODO: finish all placements and styles
-    if (border->bottom > 0) {
-        switch(style) {
-            case BORDER_PLACEMENT_CENTER:
-                canvas_fill_rect(self, bounds->pos.x, bounds->pos.y + bounds->size.height - border->bottom, bounds->size.width, border->bottom, color);
-                break;
-            case BORDER_PLACEMENT_INNER:
-                canvas_fill_rect(self, bounds->pos.x, bounds->pos.y + bounds->size.height - border->bottom, bounds->size.width, border->bottom, color);
-                break;
-            case BORDER_PLACEMENT_OUTER:
-                canvas_fill_rect(self, bounds->pos.x, bounds->pos.y + bounds->size.height, bounds->size.width, border->bottom, color);
-                break;
-            default:
-                error(CODE_UNIMPLEMENTED, "unimplemented border_style: %u", style);
-        }
-    }
-    if (border->left > 0) {
-        switch(style) {
-            case BORDER_PLACEMENT_CENTER:
-                canvas_fill_rect(self, bounds->pos.x, bounds->pos.y, border->left, bounds->size.height, color);
-                break;
-            case BORDER_PLACEMENT_INNER:
-            canvas_fill_rect(self, bounds->pos.x, bounds->pos.y, border->left, bounds->size.height, color);
-                break;
-            case BORDER_PLACEMENT_OUTER:
-            canvas_fill_rect(self, bounds->pos.x - border->left, bounds->pos.y, border->left, bounds->size.height, color);
-                break;
-            default:
-                error(CODE_UNIMPLEMENTED, "unimplemented border_style: %u", style);
-        }
-    }
-    if (border->right > 0) {
-        switch(style) {
-            case BORDER_PLACEMENT_CENTER:
-                canvas_fill_rect(self, bounds->pos.x + bounds->size.width - border->right, bounds->pos.y, border->right, bounds->size.height, color);
-                break;
-            case BORDER_PLACEMENT_INNER:
-                canvas_fill_rect(self, bounds->pos.x + bounds->size.width - border->right, bounds->pos.y, border->right, bounds->size.height, color);
-                break;
-            case BORDER_PLACEMENT_OUTER:
-                canvas_fill_rect(self, bounds->pos.x + bounds->size.width, bounds->pos.y, border->right, bounds->size.height, color);
-                break;
-            default:
-                error(CODE_UNIMPLEMENTED, "unimplemented border_style: %u", style);
-        }
-    }
-    if (border->top > 0) {
-        switch(style) {
-            case BORDER_PLACEMENT_CENTER:
-                canvas_fill_rect(self, bounds->pos.x, bounds->pos.y, bounds->size.width, border->top, color);
-                break;
-            case BORDER_PLACEMENT_INNER:
-                canvas_fill_rect(self, bounds->pos.x, bounds->pos.y, bounds->size.width, border->top, color);
-                break;
-            case BORDER_PLACEMENT_OUTER:
-                canvas_fill_rect(self, bounds->pos.x, bounds->pos.y - border->top, bounds->size.width, border->top, color);
-                break;
-            default:
-                error(CODE_UNIMPLEMENTED, "unimplemented border_style: %u", style);
-        }
-    }
-}
-
-
-void canvas_fill_shape(canvas_t *self, shape_type_t type, void *shape, color_t color) {
-    switch (type) {
-        case SHAPE_RECT:
-            canvas_fill_rect_shape(self, (rect2_t *)shape, color);
-            break;
-        case SHAPE_ROUND_RECT:
-            canvas_fill_round_rect_shape(self, (round_rect2_t *)shape, color);
-            break;
-        case SHAPE_CIRCLE:
-            canvas_fill_circle_shape(self, (circle2_t *)shape, color);
-            break;
-        case SHAPE_TRIANGLE:
-            canvas_fill_triangle_shape(self, (triangle2_t *)shape, color);
+        case SHAPE_POLYGON:
+            canvas_draw_polygon_shape(self, (polygon2_t *)shape, color, thickness);
             break;
         default:
             break;
     }
 }
+
+
 
 void canvas_fill_round_rect_shape(canvas_t *self, round_rect2_t *rrect, color_t color) {
     __canvas_fill_rect_corners(self, rrect->rect.tl.x, rrect->rect.tl.y, rect2_width(&rrect->rect), 
@@ -683,7 +755,36 @@ void canvas_fill_rect_shape(canvas_t *self, rect2_t *rect, color_t color) {
     canvas_fill_rect(self, rect->tl.x, rect->tl.y, rect2_width(rect), rect2_height(rect), color);
 }
 
-
+void canvas_fill_shape(canvas_t *self, shape_type_t type, void *shape, color_t color) {
+    switch (type) {
+        case SHAPE_RECT:
+            canvas_fill_rect_shape(self, (rect2_t *)shape, color);
+            break;
+        case SHAPE_ROUND_RECT:
+            canvas_fill_round_rect_shape(self, (round_rect2_t *)shape, color);
+            break;
+        case SHAPE_SQUARE:
+            canvas_fill_square_shape(self, (square2_t *)shape, color);
+            break;
+        case SHAPE_BOUNDS:
+            canvas_fill_bounds(self, (bounds2_t *)shape, color);
+            break;
+        case SHAPE_CIRCLE:
+            canvas_fill_circle_shape(self, (circle2_t *)shape, color);
+            break;
+        case SHAPE_TRIANGLE:
+            canvas_fill_triangle_shape(self, (triangle2_t *)shape, color);
+            break;
+        case SHAPE_ELLIPSE:
+            canvas_fill_ellipse_shape(self, (ellipse2_t *)shape, color);
+            break;
+        case SHAPE_POLYGON:
+            canvas_fill_polygon_shape(self, (polygon2_t *)shape, color);
+            break;
+        default:
+            break;
+    }
+}
 
 
 #if OS_CAPS(GUI_FONTS)

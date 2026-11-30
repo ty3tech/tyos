@@ -2,7 +2,6 @@
 
 #include "t3/core.h"
 #include "t3/math.h"
-#include "t3/shapes.h"
 #include "t3/nullable.h"
 
 
@@ -47,7 +46,7 @@ typedef struct {
     vector2_t size;
     anchor_t anchor;
 } bounds2f_t;
-#define BOUNDS2F(_x, _y, _w, _h, _a) ((bounds2f_t){ .pos = { .x = _x, .y = _y }, .size = { .width = _w, .height = _h }, .anchor = _a })
+#define BOUNDS2F(_x, _y, _w, _h, _a) ((bounds2f_t){ .pos = { .x = _x, .y = _y }, .size = { .x = _w, .y = _h }, .anchor = _a })
 
 typedef struct {
     vector2_t center;
@@ -155,7 +154,7 @@ vector1_t vector2_angle_between(vector2_t a, vector2_t b);
 int vector2_range_format(vector2_t value, vector2_t min, vector2_t max, range_format_style_t style, char *buf, size_t buf_len);
 
 // TODO: what is the anchor point of bounds? top-left? center? needs to be configurable??
-bounds2f_t rect2f_to_boundsf(rect2f_t *rect);
+bounds2f_t rect2f_to_bounds2f(rect2f_t *rect);
 bool rect2f_contains_pt(rect2f_t *rect, vector2_t pt);
 void rect2f_constrict_pt(rect2f_t *rect, vector2_t *pt);
 vector1_t rect2f_width(rect2f_t *self);
@@ -193,12 +192,5 @@ void bounds2f_constrict_pt(bounds2f_t *bounds, vector2_t *pt);
 bounds2f_t bounds2f_constrict(bounds2f_t bounds, bounds2f_t other);
 rect2f_t bounds2f_to_rect2f(bounds2f_t *bounds);
 
-bounds2f_t shapef_bounds(shape_t *shape);
-code_t shapef_copy(shape_t *dst, shape_t *src);
-shape_t shapef_clone(shape_t *shape);
-rect2f_t shapef_rect(shape_t *shape);
-// TODO: implement shape functions for floating point shapes
-code_t shapef_offset(shape_t *shape, vector2_t offset);
-code_t shapef_resize(shape_t *shape, vector2_t new_size);
 
 #endif

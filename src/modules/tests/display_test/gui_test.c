@@ -80,11 +80,11 @@ static void __add_tile(len_t i, shape_params_t *shape_params, shape_t *tile_shap
 }
 
 code_t gui_test_init(display_tester_t *tester) {
-    prop_init(fps_prop, &PROP_CONFIG(.name = "fps", .datatype = DATATYPE_STRING, .pvalue = &fps, .getter = __get_fps, .description = "frames per second"));
-    prop_init(dps_prop, &PROP_CONFIG(.name = "dps", .datatype = DATATYPE_STRING, .pvalue = &dps, .getter = __get_dps, .description = "draws per second"));
-    prop_init(frame_count_prop, &PROP_CONFIG(.name = "frame count", .datatype = DATATYPE_STRING, .pvalue = &frame_count, .getter = __get_frames, .description = "total frames elapsed"));
-    prop_init(elapsed_total_prop, &PROP_CONFIG(.name = "elapsed", .datatype = DATATYPE_STRING, .pvalue = &elapsed_total, .getter = __get_elapsed, .description = "total seconds elapsed"));
-    prop_init(dpf_prop, &PROP_CONFIG(.name = "dpf", .datatype = DATATYPE_STRING, .pvalue = &dpf, .getter = __get_dpf, .description = "draws per frame"));
+    prop_init(fps_prop, &PROP_CONFIG(.name = "fps", .datatype = DATATYPE_STRING, .pvalue = &tester->state->fps, .description = "frames per second"));
+    prop_init(dps_prop, &PROP_CONFIG(.name = "dps", .datatype = DATATYPE_STRING, .pvalue = &tester->state->dps, .description = "draws per second"));
+    prop_init(frame_count_prop, &PROP_CONFIG(.name = "frame count", .datatype = DATATYPE_STRING, .pvalue = &tester->state->frame_count, .description = "total frames elapsed"));
+    prop_init(elapsed_total_prop, &PROP_CONFIG(.name = "elapsed", .datatype = DATATYPE_STRING, .pvalue = &tester->state->test_elapsed, .description = "total seconds elapsed"));
+    prop_init(dpf_prop, &PROP_CONFIG(.name = "dpf", .datatype = DATATYPE_STRING, .pvalue = &tester->state->dpf, .description = "draws per frame"));
     
     gui_scene_elements_init(&scene, "gui_test", NULL);
 
@@ -116,9 +116,9 @@ code_t gui_test_init(display_tester_t *tester) {
     gui_engine_set_scene(&display_test_mod.gui, &scene.base.base);
 }
 
-void gui_test_update() {
-    gui_engine_update(&display_test_mod.gui);
-    gui_engine_draw(&display_test_mod.gui);
+code_t gui_test_update() {
+    try_fail(gui_engine_update(&display_test_mod.gui));
+    try_fail(gui_engine_draw(&display_test_mod.gui));
 
     // if (!scene.is_valid) {
     //     gui_scene_update(&scene);
@@ -126,4 +126,5 @@ void gui_test_update() {
     // } else {
     //     clean_frames++;
     // }
+    return CODE_COMPLETED;
 }
