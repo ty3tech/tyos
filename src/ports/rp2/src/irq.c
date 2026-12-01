@@ -286,6 +286,11 @@ code_t hal_irq_disable(irq_t *self) {
         result = rp2_gpio_irq_enable(self->sub_inst_num, self->event_types, false);
 #endif
     } else if (self->type == IRQ_TYPE_DMA) {
+#if OS_CAPS(IO_DMA)
+        // also clear the channel's own enable bit for this line (INTE). without this only
+        // the NVIC line was switched off below, and the channel kept raising the request.
+        result = rp2_dma_ch_irq_set_enabled(self, false, NULL);
+#endif
     } else if (self->type == IRQ_TYPE_PIO) {
         
     } else {

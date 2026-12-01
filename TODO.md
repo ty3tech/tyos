@@ -650,3 +650,60 @@ ST7789 with no errors. **The picture has not been checked by eye.**
 - [ ] `hal_sys_tick_register` logs "failed to start alarm" in the branch where the alarm
       started.
 - [ ] All compiler warnings are off. See §10a for the missing returns that got through.
+
+---
+
+## 13. DMA channels: release and reuse at run time
+
+Goal: a DMA channel (and what is attached to it) can be given back and taken again while
+running. The lifecycle is described in [src/os/io/README.md](src/os/io/README.md).
+
+State on 2026-12-01, after the rework. Checked on the 76x284 ST7789 with a temporary hook
+in `display_test` that cycled four operations on the frame buffer's channel, 10 rounds,
+no failures, frames and interrupts carrying on throughout:
+
+1. `frame_buf_dma_reinit` (waits for the frame in flight, keeps the channel);
+2. reconfigure without waiting, which aborts the frame in flight (all 10 were really
+   mid-transfer);
+3. stop using DMA: the channel is released, frames go out with the blocking write, and
+   both the framework's and the SDK's claim are clear;
+4. claim a free channel again.
+
+Done in that rework:
+
+- `dma_ch_deactivate` keeps the claim; the new `dma_ch_release` gives the channel back
+  (`hal_dma_ch_release` for the port's own claim). The frame buffer no longer ends up
+  using a channel it doesn't own.
+- `dma_ch_abort`: stops a transfer, runs the same peripheral clean-up as a finished one
+  (the rp2 port releases the SPI slave's CS after its FIFO has drained), sets the status
+  back to idle. Deactivate uses it, so deactivating a busy channel works, and it clears
+  an error status too.
+- Setting a peripheral to what it already is no longer wipes its addresses.
+- Frame buffer: one detach step (abort, clear its own flags and locks, unsubscribe,
+  deactivate or release). A set-up that fails part way leaves the frame buffer with no
+  DMA, so frames fall back to the blocking write. `frame_buf_dma_reinit` aborts a frame
+  that doesn't finish within a second instead of giving up. The `auto_update_func`
+  use after free is fixed.
+- rp2: disabling a DMA interrupt also clears the channel's enable bit; an abort masks
+  and acknowledges the channel's interrupt around it (needed on the RP2040).
+
+Open:
+
+- [ ] Not tested: a transfer that is really stuck (the abort path was only exercised on
+      healthy transfers), `auto_update_dma`, a second DMA user competing for channels,
+      I2C as the destination.
+- [ ] **One `irq_t` per DMA interrupt line, tied to one channel** (rp2). Channels map to
+      lines as `channel % 4`, but the reverse lookup is `irq - DMA_IRQ_0`, so only
+      channels 0 to 3 can have an interrupt, and two channels can't share a line:
+      enabling the second fails, and disabling one would silence the other. Needs the
+      line's handler to fan out to every channel enabled on it.
+- [ ] Two claim systems (the framework's `hw_claims` and the SDK's) are still updated in
+      different places: `board_claim_available_dma_ch` takes both, `board_claim_dma_ch`
+      and `board_release_dma_ch` only touch the framework's, and `hal_dma_ch_activate`
+      quietly claims in the SDK if it finds the channel unclaimed. `dma_ch_release` is
+      the one path that clears both.
+- [ ] An aborted frame is not reported to anyone: `on_finished` is not emitted (right for
+      an abort), but there is no "aborted" event either, and the drawing surface is
+      never told the draw ended.
+- [ ] `frame_buf_get_write_progress` reads 1.0 whenever a write is not marked in
+      progress, which a caller can mistake for "finished".

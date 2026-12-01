@@ -158,3 +158,42 @@ interrupt-safe critical section that generic code can use, and the framework doe
 have a working one yet (TODO.md §9a and §9b).
 
 Open work is in [TODO.md](../../../TODO.md) §9a.
+
+## DMA channels
+
+Stub: the lifecycle only. The DMA layer is `dma.c`; a port implements the `hal_dma_*`
+functions in `t3/hal/dma.h`.
+
+### Lifecycle
+
+Owning a channel and having it set up are separate, and each level has its own pair:
+
+| Level | Enter | Leave |
+| --- | --- | --- |
+| Owned | `board_claim_available_dma_ch` or `board_claim_dma_ch` | `dma_ch_release` |
+| Set up (source, destination, size) | `dma_ch_change_src` / `dma_ch_change_dst`, then `dma_ch_activate`, or `dma_ch_activate_periphs` | `dma_ch_deactivate` |
+| Transferring | `dma_ch_start` | the transfer finishes (`on_finished`), or `dma_ch_abort` |
+
+- **`dma_ch_abort`** stops a transfer. The peripherals are cleaned up exactly as when a
+  transfer finishes (an SPI slave's chip select is released once the bytes already handed
+  to the SPI have gone out), the channel is idle again and still set up. `on_finished` is
+  not emitted.
+- **`dma_ch_deactivate`** aborts if needed, turns the channel's interrupt off, and clears
+  its peripherals and status, including an error status left by a failed start. The
+  channel is still owned and can be set up again.
+- **`dma_ch_release`** deactivates if needed and gives the channel back, in the port's
+  SDK and in the framework. Don't use the channel after this.
+
+A channel can be released and claimed again at any time while running. The frame buffer
+does all of this for its own channel: see `frame_buf_config_dma` and
+`frame_buf_dma_reinit` in `src/os/ic/displays/frame_buf.c`.
+
+### What a port provides for this
+
+- `hal_dma_ch_abort`: abort, then the same peripheral clean-up as its completion interrupt.
+- `hal_dma_ch_deactivate`: undo `hal_dma_ch_activate`. Must not give up any claim.
+- `hal_dma_ch_release` (optional): give up the SDK's own claim, if it has one.
+
+Known limits are in [TODO.md](../../../TODO.md) §13, the main one being that on the rp2
+only channels 0 to 3 can have a completion interrupt and two channels can't share an
+interrupt line.

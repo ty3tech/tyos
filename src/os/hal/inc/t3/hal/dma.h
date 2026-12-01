@@ -83,7 +83,9 @@ typedef struct {
     len_t len;
     dma_ch_status_t status;
 #if OS_CAPS(CORE_EVENTS)
+    //TODO: use event_manager or individual events?
     event_t on_finished;
+    event_t on_aborted;
 #endif
 #if OS_CAPS(IO_IRQ)
     irq_t *irq;
@@ -111,12 +113,17 @@ extern code_t hal_dma_ch_init(dma_channel_t *self, code_t(*on_irq_transfer_finis
 // any HAL-specific activation steps for the DMA channel would go here, HW locks or claims released,
 // status bits reset, etc.
 extern code_t hal_dma_ch_activate(dma_channel_t *dma);
-// any HAL-specific deactivation steps for the DMA channel would go here, HW locks or claims released,
-// status bits reset, etc.
+// puts the channel's hardware back to an unconfigured state. the channel stays claimed: the
+// opposite of hal_dma_ch_activate, not of claiming. see hal_dma_ch_release.
 extern code_t hal_dma_ch_deactivate(dma_channel_t *dma);
+// gives up whatever claim the port's own SDK holds on the channel. called by dma_ch_release
+// after the channel has been deactivated. optional: the default does nothing.
+extern code_t hal_dma_ch_release(dma_channel_t *dma);
 extern code_t hal_dma_deinit(dma_channel_t *dma);
 extern code_t hal_dma_ch_start(dma_channel_t *dma);
-extern code_t hal_dma_ch_stop(dma_channel_t *dma);
+// aborts a transfer in progress and does the same peripheral clean-up that a transfer does
+// when it finishes (releasing an SPI slave's CS, say). no finished event is raised.
+extern code_t hal_dma_ch_abort(dma_channel_t *dma);
 extern code_t hal_dma_find_unused_channel(struct __board *board, inst_num_t *ch_out);
 extern bool hal_dma_ch_can_activate(dma_channel_t *self);
 extern bool hal_dma_ch_is_active(dma_channel_t *self);

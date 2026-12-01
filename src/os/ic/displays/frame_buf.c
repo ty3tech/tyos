@@ -800,6 +800,71 @@ static void __frame_buf_dma_finished(event_args_t *eargs) {
     }
 }
 
+static void __frame_buf_dma_aborted(event_args_t *eargs) {
+    warn("frame_buf_dma_aborted: DMA transfer was aborted");
+    __frame_buf_dma_finished(eargs);
+}
+
+// Stops using the DMA channel the frame buffer has, leaving the frame buffer in a state
+// where the next frame can be written (by DMA again once one is set up, or by a blocking
+// write if not):
+//  - a transfer in flight is aborted. the DMA layer cleans up the peripheral (CS).
+//  - the frame buffer's own record of that transfer is cleared and its buffers unlocked.
+//    the frame that was being sent is lost; nothing is reported as drawn.
+//  - the finished handler is unsubscribed.
+//  - with release=true the channel is given back for others to claim. with release=false
+//    it is only deactivated and stays ours, to be set up again.
+// self->dma is NULL afterwards either way. every step is attempted even if one fails, and
+// the first failure is returned.
+static code_t __frame_buf_dma_detach(frame_buf_t *self, bool release) {
+    if (self->dma == NULL) {
+        return CODE_NO_CHANGE;
+    }
+
+    code_t result = CODE_SUCCESS;
+    dma_channel_t *dma = self->dma;
+
+    if_not_try(dma_ch_abort(dma)) {
+        result = _os_code;
+    }
+
+    self->is_dma_writing = false;
+    self->is_write_pending = false;
+    for (sindex_t i = 0; i < 2; i++) {
+        if (self->buffers[i] != NULL && self->is_locked[i]) {
+            self->is_locked[i] = false;
+        }
+    }
+
+#if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
+    event_unsubscribe(&dma->on_finished, __frame_buf_dma_finished);
+    event_unsubscribe(&dma->on_aborted, __frame_buf_dma_aborted);
+#endif
+
+    if_not_try(release ? dma_ch_release(dma) : dma_ch_deactivate(dma)) {
+        if (result == CODE_SUCCESS) {
+            result = _os_code;
+        }
+    }
+
+    self->dma = NULL;
+    return result;
+}
+
+// Sets, changes or clears the DMA channel a frame buffer sends its frames with.
+//
+//   use_dma = false            stop using DMA and give the channel back. frames go out
+//                              with a blocking write from then on.
+//   use_dma, dma = NULL        claim any free channel.
+//   use_dma, dma = a channel   use that one. the caller has claimed it; the frame buffer
+//                              owns it from here and releases it when it stops using it.
+//   reinit = true              needed to change anything when a channel is already set.
+//                              passing the channel the frame buffer already has keeps it
+//                              (deactivate and set up again); anything else releases it.
+//
+// A transfer in flight is aborted and that frame is lost: wait for it first
+// (frame_buf_await) if that matters. If setting the new channel up fails part way, the
+// frame buffer is left with no DMA rather than a half-configured channel.
 code_t frame_buf_config_dma(frame_buf_t *self, framebuf_dma_config_t *dma_config) {
     validatec(self != NULL, CODE_NULL_REF);
     // dma_config must be provided even if we are trying to clear the dma channel
@@ -807,29 +872,30 @@ code_t frame_buf_config_dma(frame_buf_t *self, framebuf_dma_config_t *dma_config
     // there is a clear 'use_dma' flag in the config to indicate whether dma is desired or not
     validatec(dma_config != NULL, CODE_NULL_REF);
 
-    // this function can be used to set, clear, or change the dma channel used by the frame buffer
-    // so we need to check the current state of the dma channel and the requested config
-    if (self->dma != NULL && dma_config->dma == self->dma && !dma_config->reinit) {
-        warn("frame_buf already has dma channel%i set", self->dma->channel);
-        return CODE_NO_CHANGE;
-    } else if (self->dma != NULL) {
+    // true when the channel being set up is one this function claimed, or one the frame
+    // buffer already owned. either way it is ours to release if the set-up fails.
+    bool keep_channel = false;
+
+    if (self->dma != NULL) {
         if (!dma_config->reinit) {
+            if (dma_config->use_dma && dma_config->dma == self->dma) {
+                warn("frame_buf already has dma channel%i set", self->dma->channel);
+                return CODE_NO_CHANGE;
+            }
             return error(CODE_INVALID_ARGS, "frame_buf already has dma channel set and reinit not requested");
         }
-        // at this point if we have a dma channel assigned, we need to clear it whether we are
-        // setting a new one or not
-        // TODO: release previous dma channel
-#if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
-        dma_ch_irq_set_enabled(self->dma, false);
-        event_unsubscribe(&self->dma->on_finished, __frame_buf_dma_finished);
-#endif
-        // this should be release in deactivate already
-        // board_release_dma_ch(&BOARD_LOCAL, self->dma->channel);
-        try_fail(dma_ch_deactivate(self->dma));
-        self->dma = NULL;
 
-        // we've cleared the previous dma channel, if the new config does not request dma
-        // we can exit here
+        keep_channel = dma_config->use_dma && dma_config->dma == self->dma;
+        if_not_try(__frame_buf_dma_detach(self, !keep_channel)) {
+            // self->dma is NULL now. if we were keeping the channel it is in an unknown
+            // state, so give it back rather than build on it.
+            code_t result = _os_code;
+            if (keep_channel) {
+                try(dma_ch_release(dma_config->dma));
+            }
+            return error(result, "frame_buf_config_dma: failed to stop using the current dma channel");
+        }
+
         if (!dma_config->use_dma) {
             return CODE_SUCCESS;
         }
@@ -838,8 +904,7 @@ code_t frame_buf_config_dma(frame_buf_t *self, framebuf_dma_config_t *dma_config
         return CODE_NO_CHANGE;
     }
 
-    // if we reach here, we have cleared any existing dma channel and a new one is requested.
-    // one may or may not be provided in the config, so we need to claim one if not provided
+    // a channel is wanted, and the frame buffer has none at this point
     if (dma_config->dma == NULL) {
         try_fail(board_claim_available_dma_ch(board_get_local(), &self->dma));
     } else {
@@ -850,7 +915,10 @@ code_t frame_buf_config_dma(frame_buf_t *self, framebuf_dma_config_t *dma_config
         return error(CODE_INVALID_ARGS, "frame_buf_config_dma: no dma channel available");
     }
 
-    try_fail(dma_ch_change_periph(self->dma, DMA_TARGET_SRC, DMA_PERIPH_RAM, self->reader.data->buf));
+    //! from here on a failure goes to `cleanup`, which leaves the frame buffer without DMA
+    code_t result = CODE_SUCCESS;
+
+    try_cleanup(dma_ch_change_periph(self->dma, DMA_TARGET_SRC, DMA_PERIPH_RAM, self->reader.data->buf));
 
     // TODO: DMA_WORD_SIZE? can we speed up tranfer by using 16 or 32 bit transfers?
     // TODO: we intentionally don't apply the frame_buf_offset here (mainly due to how ssd1306 works and the need for an extra byte at the start of the transfer)
@@ -859,14 +927,19 @@ code_t frame_buf_config_dma(frame_buf_t *self, framebuf_dma_config_t *dma_config
 
     if (self->auto_update_dma) {
         if (dma_config->auto_update_func != NULL) {
-            if (self->auto_update_func != NULL) {
+            // a reinit passes back the function the frame buffer already has. only free
+            // the old one when it really is being replaced.
+            if (self->auto_update_func != NULL && self->auto_update_func != dma_config->auto_update_func) {
                 TRY_FREE(self->auto_update_func);
             }
             self->auto_update_func = dma_config->auto_update_func;
         } else if (self->auto_update_func == NULL) {
             warn("frame_buf_set_dma: auto_update_dma is set, but auto_update_func is not set, allocating default timed_func_t");
             self->auto_update_func = MALLOC0(sizeof(timed_func_t));
-            validate_alloc(self->auto_update_func);
+            if (self->auto_update_func == NULL) {
+                result = error(CODE_ALLOC_FAIL, "frame_buf_config_dma: no memory for the auto update function");
+                goto cleanup;
+            }
         }
 
         timed_func_init(self->auto_update_func, TIMED_TRIGGER_DELAY, TIMED_ARGS_TICKS(1), 
@@ -880,14 +953,21 @@ code_t frame_buf_config_dma(frame_buf_t *self, framebuf_dma_config_t *dma_config
 
 #if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
     event_subscribe(&self->dma->on_finished, __frame_buf_dma_finished, self);
-    try_fail(dma_ch_irq_set_enabled(self->dma, true));
+    event_subscribe(&self->dma->on_aborted, __frame_buf_dma_aborted, self);
+    try_cleanup(dma_ch_irq_set_enabled(self->dma, true));
 #endif
 
     if (_ALL_(dma_config, dma_config->dest_type != DMA_PERIPH_NONE, dma_config->dest)) {
-        try_fail(frame_buf_set_dma_target(self, dma_config->dest_type, dma_config->dest));
+        try_cleanup(frame_buf_set_dma_target(self, dma_config->dest_type, dma_config->dest));
     }
 
     return CODE_SUCCESS;
+
+cleanup:
+    // the channel is ours by now, whichever way it arrived (see the function comment), so
+    // it is released. frames fall back to the blocking write until DMA is configured again.
+    try(__frame_buf_dma_detach(self, true));
+    return error(result, "frame_buf_config_dma: failed to set up dma, the frame buffer now has none");
 }
 
 code_t frame_buf_set_dma_target(frame_buf_t *self, dma_periph_type_t dest_type, void *dest) {
@@ -916,91 +996,6 @@ static code_t __verify_dma_ready_to_start(frame_buf_t *self) {
     return dma_ch_activate(self->dma, DMA_WORD_SIZE_8, self->reader.data->size);
 }
 
-// static code_t __frame_buf_set_dma(frame_buf_t *self, framebuf_dma_config_t *config) {
-//     if (self->dma != NULL && config->dma == self->dma) {
-//         warn("frame_buf already has dma channel%i set", self->dma->channel);
-//         return CODE_NO_CHANGE;
-//     } else if (self->dma != NULL) {
-//         // TODO: release previous dma channel
-// #if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
-//         dma_ch_irq_set_enabled(self->dma, false);
-//         event_unsubscribe(&self->dma->on_finished, __frame_buf_dma_finished);
-// #endif
-//         board_release_dma_ch(&BOARD_LOCAL, self->dma->channel);
-//         self->dma = NULL;
-
-//         if (config->dma == NULL) {
-//             return CODE_SUCCESS;
-//         }
-//     }
-
-//     code_t result = CODE_SUCCESS;
-
-//     if (config->dma == NULL) {
-//         try_fail(board_claim_available_dma_ch(board_get_local(), &self->dma));
-//     } else {
-//         self->dma = config->dma;
-//     }
-//     // MSG_ON_FAILURE("failed to claim available dma channel");
-
-//     dma_periph_type_t dma_dest_type = DMA_PERIPH_NONE;
-//     void *dma_dest = NULL;
-
-//     if (self->display->bus.custom_interface != NULL && 
-//         self->display->bus.custom_interface->get_dma_dst != NULL) {
-//         if_not_try(self->display->bus.custom_interface->get_dma_dst(&self->display->bus, &dma_dest_type, &dma_dest)) {
-//             dma_dest = NULL;
-//             dma_dest_type = DMA_PERIPH_NONE;
-//         }
-//     }
-
-//     if (dma_dest == NULL || dma_dest_type == DMA_PERIPH_NONE) {
-//         if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI4 || 
-//             self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI3) {
-//             spi_slave_t *slave = self->display->bus.impl;
-//             dma_dest_type = DMA_PERIPH_SPI_SLAVE_INST_NUM;
-//             dma_dest = &slave->inst_num;
-//         } else if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C ||
-//             self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C_HS) {
-//             i2c_dev_t *i2c_dev = self->display->bus.impl;
-//             dma_dest_type = DMA_PERIPH_I2C;
-//             dma_dest = i2c_dev;
-//         } else {
-//             return error(CODE_INVALID_ARGS, "unable to determine dma peripheral type for display_bus interface %u", self->display->bus.interface);
-//         }
-//     }
-
-//     // TODO: DMA_WORD_SIZE? can we speed up tranfer by using 16 or 32 bit transfers?
-//     // TODO: we intentionally don't apply the frame_buf_offset here (mainly due to how ssd1306 works and the need for an extra byte at the start of the transfer)
-//     // we can make this configurable later if there's ever a use case for not wanting to include the offset bytes in the dma transfer
-//     try_fail(dma_ch_activate_periphs(self->dma, DMA_PERIPH_RAM, self->reader.data->buf,
-//         dma_dest_type, dma_dest, DMA_WORD_SIZE_8, self->reader.data->size));
-
-//     if (config->auto_update_dma) {
-//         if (config->auto_update_func == NULL) {
-//             warn("frame_buf_set_dma: auto_update_dma is set, but auto_update_func is not set, allocating default timed_func_t");
-//             config->auto_update_func = mem->alloc(sizeof(timed_func_t));
-
-//             if (config->auto_update_func == NULL) {
-//                 self->auto_update_dma = false;
-//                 return error(CODE_ALLOC_FAIL, "failed to alloc timed_func_t");
-//             }
-//         }
-
-//         self->auto_update_func = config->auto_update_func;
-//         self->auto_update_dma = config->auto_update_dma;
-
-//         timed_func_init(self->auto_update_func, TIMED_TRIGGER_DELAY, TIMED_ARGS_TICKS(1), 
-//             TIMED_REPEAT_NONE, TIMED_ARGS_NONE, __frame_buf_auto_update_handler, self);
-//     }
-
-// #if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
-//     event_subscribe(&self->dma->on_finished, __frame_buf_dma_finished, self);
-//     dma_ch_irq_set_enabled(self->dma, true);
-// #endif
-
-//     return result;
-// }
 #endif
 
 static code_t __set_buffers(frame_buf_t *self, ibuf_t *write_buf, ibuf_t *read_buf) {
@@ -1145,16 +1140,24 @@ code_t frame_buf_update(frame_buf_t *self) {
     return CODE_NO_CHANGE;
 }
 
+// Tears down and sets up again the DMA channel the frame buffer already has, keeping the
+// channel, its destination and the auto-update settings. For getting out of a state where
+// transfers have stopped completing.
+//
+// A frame being sent is given a second to finish. If it doesn't, it is aborted and lost.
 code_t frame_buf_dma_reinit(frame_buf_t *self) {
     validate_not_null(self, self->dma);
 
     if (self->is_dma_writing) {
-        // try to force the DMA to complete any ongoing transfer before reinitializing
-        try_fail(frame_buf_update(self));
-        // await the DMA to complete any ongoing transfer
-        try_fail(frame_buf_await(self, TICKS_FROM_SEC(1)));
+        // the transfer may be done with only its completion missed: pick that up first
+        try(frame_buf_update(self));
+
+        if (frame_buf_is_locked(self) && frame_buf_await(self, TICKS_FROM_SEC(1)) != CODE_SUCCESS) {
+            warn("frame_buf_dma_reinit: the frame in flight did not finish, aborting it");
+        }
     }
 
+    // read these before the config call: it clears the channel's peripherals
     framebuf_dma_config_t dma_cfg = FRAMEBUF_DMA_CONFIG();
     dma_cfg.dest_type = self->dma->dst.type;
     dma_cfg.dest = self->dma->dst.impl;
@@ -1177,7 +1180,7 @@ float frame_buf_get_write_progress(frame_buf_t *self) {
             len_t remaining = hal_dma_ch_get_transfer_remaining(self->dma);
             return 1.0f - ((float)remaining / (float)self->reader.data->size);
         } else {
-            return 1.0f;
+            return 0.0f;
         }
     }
 }

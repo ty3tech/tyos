@@ -30,6 +30,8 @@ typedef struct __frame_buf {
     drawing_surface_rotation_t rotation;
     display_addressing_mode_t addressing_mode;
     bool is_locked[2];
+    // is_write_pending indicates that when the frame buffer is unlocked, it should immediately
+    // begin another write to the display
     bool is_write_pending;
 #if OS_CAPS(CORE_EVENTS)
     event_t write_complete;

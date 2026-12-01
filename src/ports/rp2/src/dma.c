@@ -424,13 +424,79 @@ code_t hal_dma_ch_start(dma_channel_t *dma) {
     return CODE_SUCCESS;
 }
 
-code_t hal_dma_ch_stop(dma_channel_t *dma) {
-    // rp2_dma_ch_irq_set_enabled(dma->irq, false, NULL);
+// what each peripheral needs once a transfer is over, whether it finished or was aborted
+static void __dma_periph_finished(dma_periph_t *self) {
+#if HAL_CAPS(SPI)
+    // the type is DMA_PERIPH_SPI_SLAVE by the time a transfer runs (io/dma.c resolves
+    // SPI_DEVICE and SPI_SLAVE_INST_NUM to it), and that is what __dma_periph_pre_start
+    // selects on. this used to test for SPI_SLAVE_INST_NUM, so CS was never released.
+    if (self->type == DMA_PERIPH_SPI_SLAVE) {
+        if (self->impl == NULL) {
+            error(CODE_NULL_REF, "__dma_periph_finished: DMA SPI slave peripheral is not initialized");
+        } else {
+            spi_slave_t *slave = (spi_slave_t*)self->impl;
+            if (slave->cs != NULL) {
+                // the DMA is done when the last byte is in the SPI's FIFO, not when it is
+                // on the wire: up to 8 bytes are still to be shifted out. releasing CS
+                // now would cut them off, so wait for the bus to go idle (8 bytes is
+                // about 2 us at 37.5 MHz and 70 us at 1 MHz).
+                if (self->dir == DMA_DIR_RX && slave->bus != NULL && slave->bus->impl != NULL) {
+                    while (spi_is_busy((spi_inst_t*)slave->bus->impl)) {
+                        tight_loop_contents();
+                    }
+                }
+                try(spi_slave_select(slave, false, false));
+            }
+        }
+    }
+#endif
+#if HAL_CAPS(ADC)
+    if (self->type == DMA_PERIPH_ADC) {
+        adc_run(false);
+        adc_fifo_drain();
+    }
+#endif
+}
+
+static void __dma_transfer_finished(dma_channel_t *dma) {
+    __dma_periph_finished(&dma->src);
+    __dma_periph_finished(&dma->dst);
+}
+
+code_t hal_dma_ch_abort(dma_channel_t *dma) {
+    // on the RP2040 an abort can raise a completion interrupt for a transfer that did not
+    // complete (see the SDK's note on dma_channel_abort). mask this channel on every DMA
+    // interrupt line around the abort and drop anything it latched. harmless on the RP2350.
+    uint32_t inte[NUM_DMA_IRQS];
+    for (uint i = 0; i < NUM_DMA_IRQS; i++) {
+        inte[i] = dma_hw->irq_ctrl[i].inte & (1u << dma->channel);
+        dma_irqn_set_channel_enabled(i, dma->channel, false);
+    }
+
     dma_channel_abort(dma->channel);
+
+    for (uint i = 0; i < NUM_DMA_IRQS; i++) {
+        dma_irqn_acknowledge_channel(i, dma->channel);
+        if (inte[i]) {
+            dma_irqn_set_channel_enabled(i, dma->channel, true);
+        }
+    }
+
+    // the same clean-up as a transfer that ran to the end: an SPI slave's CS is released
+    // here, after the bytes already in the SPI's FIFO have gone out
+    __dma_transfer_finished(dma);
+
     return CODE_SUCCESS;
 }
 
 code_t hal_dma_ch_deactivate(dma_channel_t *dma) {
+    // nothing to undo in the hardware: hal_dma_ch_activate only builds a config, and
+    // hal_dma_ch_start writes it to the channel each time. the SDK claim is kept, like
+    // the framework's. see hal_dma_ch_release.
+    return CODE_SUCCESS;
+}
+
+code_t hal_dma_ch_release(dma_channel_t *dma) {
     if (dma_channel_is_claimed(dma->channel)) {
         dma_channel_unclaim(dma->channel);
     }
@@ -489,48 +555,10 @@ code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout) {
 
 #if OS_CAPS(IO_IRQ)
 
-static void __dma_periph_finished(dma_periph_t *self) {
-#if HAL_CAPS(SPI)
-    // the type is DMA_PERIPH_SPI_SLAVE by the time a transfer runs (io/dma.c resolves
-    // SPI_DEVICE and SPI_SLAVE_INST_NUM to it), and that is what __dma_periph_pre_start
-    // selects on. this used to test for SPI_SLAVE_INST_NUM, so CS was never released.
-    if (self->type == DMA_PERIPH_SPI_SLAVE) {
-        if (self->impl == NULL) {
-            error(CODE_NULL_REF, "__dma_periph_finished: DMA SPI slave peripheral is not initialized");
-        } else {
-            spi_slave_t *slave = (spi_slave_t*)self->impl;
-            if (slave->cs != NULL) {
-                // the DMA is done when the last byte is in the SPI's FIFO, not when it is
-                // on the wire: up to 8 bytes are still to be shifted out. releasing CS
-                // now would cut them off, so wait for the bus to go idle (8 bytes is
-                // about 2 us at 37.5 MHz and 70 us at 1 MHz).
-                if (self->dir == DMA_DIR_RX && slave->bus != NULL && slave->bus->impl != NULL) {
-                    while (spi_is_busy((spi_inst_t*)slave->bus->impl)) {
-                        tight_loop_contents();
-                    }
-                }
-                try(spi_slave_select(slave, false, false));
-            }
-        }
-    }
-#endif
-#if HAL_CAPS(ADC)
-    if (self->type == DMA_PERIPH_ADC) {
-        adc_run(false);
-        adc_fifo_drain();
-    }
-#endif
-}
-
 // TODO: the os should pass in an "on_finished_callback" to the hal to call when the dma is finished
 // TODO: need an update function to manually determine if the dma is finished when IRQ is not used
 static code_t(*__on_irq_transfer_finished)(dma_channel_t *self) = NULL;
 static event_t *__on_manual_transfer_finished = NULL;
-
-static void __dma_transfer_finished(dma_channel_t *dma) {
-    __dma_periph_finished(&dma->src);
-    __dma_periph_finished(&dma->dst);
-}
 
 volatile static void __dma_irq_handler(uint8_t irqn) {
     irq_t *irq = NULL;

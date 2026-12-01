@@ -232,6 +232,7 @@ WEAK code_t hal_dma_ch_init(dma_channel_t *self, code_t(*on_irq_transfer_finishe
 code_t dma_ch_init(dma_channel_t *self) {
     __dma_ch_reset(self);
     event_init(&self->on_finished);
+    event_init(&self->on_aborted);
     return hal_dma_ch_init(self, __dma_ch_on_irq_transfer_finished, &__on_dma_finished_manually);
 }
 
@@ -284,30 +285,75 @@ code_t dma_ch_activate_periphs(dma_channel_t *self, dma_periph_type_t src_type, 
     return dma_ch_activate(self, size, len);
 }
 
-static code_t __dma_ch_release_claim(dma_channel_t *self) {
-    return hw_claims_release(&self->ctrl->claims, self->channel);
+WEAK code_t hal_dma_ch_release(dma_channel_t *self) {
+    return CODE_SUCCESS;
+}
+
+code_t dma_ch_abort(dma_channel_t *self) {
+    validatec(self != NULL, CODE_NULL_REF);
+
+    // ask the hardware, not self->status: status is also BUSY for a transfer that has
+    // finished but whose interrupt was never handled, and that needs cleaning up too
+    bool was_running = hal_dma_ch_is_busy(self);
+    if (!was_running && self->status != DMA_CH_STATUS_BUSY) {
+        return CODE_NO_CHANGE;
+    }
+
+    // the port stops the hardware and cleans up the peripherals, as it does on completion
+    try_fail(hal_dma_ch_abort(self));
+    self->status = DMA_CH_STATUS_IDLE;
+
+#if OS_CAPS(CORE_EVENTS)
+    event_emit(&self->on_aborted, self, NULL);
+    // event_manager_emit(&self->events, &DMA_CH_EVENT_ABORTED, self, NULL);
+#endif
+
+    return CODE_SUCCESS;
 }
 
 code_t dma_ch_deactivate(dma_channel_t *self) {
-    // TODO: test this, should leave the dma in a state that it is stopped/idle
-    // and can be reactivated later for something else with no leftover state
+    validatec(self != NULL, CODE_NULL_REF);
 
-    if (dma_ch_is_busy(self)) {
-        try_fail(hal_dma_ch_stop(self));
+    if (self->status <= DMA_CH_STATUS_UNINITIALIZED) {
+        return error(CODE_INVALID_STATE, "dma_ch%u is not initialized", self->channel);
     }
 
+    try_fail(dma_ch_abort(self));
+
+    // an error status is left behind by a failed start. nothing is running, so the reset
+    // below is allowed to clear it.
+    if (self->status == DMA_CH_STATUS_ERROR) {
+        self->status = DMA_CH_STATUS_IDLE;
+    }
+
+#if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
     if (self->irq != NULL) {
         try_fail(dma_ch_irq_disable(self));
     }
+#endif
 
     try_fail(hal_dma_ch_deactivate(self));
-    // releases the claim within the framework, but if HAL implements it's own claim mechanism, 
-    // it should be handled there as well within hal_dma_ch_deactivate
-    if (hw_claims_is_claimed(&self->ctrl->claims, self->channel)) {
-        try_fail(__dma_ch_release_claim(self));
+
+    // the claim is kept. see dma_ch_release.
+    return __dma_ch_reset(self);
+}
+
+code_t dma_ch_release(dma_channel_t *self) {
+    validatec(self != NULL, CODE_NULL_REF);
+
+    if (self->status > DMA_CH_STATUS_INACTIVE) {
+        try_fail(dma_ch_deactivate(self));
     }
 
-    return __dma_ch_reset(self);
+    // the port's own claim first, then the framework's, so the channel is never free in
+    // the framework while the SDK still thinks it is taken
+    try_fail(hal_dma_ch_release(self));
+
+    if (hw_claims_is_claimed(&self->ctrl->claims, self->channel)) {
+        try_fail(hw_claims_release(&self->ctrl->claims, self->channel));
+    }
+
+    return CODE_SUCCESS;
 }
 
 static code_t __dma_ch_change_periph(dma_channel_t *self, dma_target_t target_periph, dma_periph_type_t new_type, void *new_id) {
@@ -322,7 +368,13 @@ static code_t __dma_ch_change_periph(dma_channel_t *self, dma_target_t target_pe
     // our original src until we know it was successful
     try_fail(__get_dma_periph(self->ctrl->board, &tmp, new_id));
 
-    // if successful, update our src/dest with the tmp var, otherwise we failed or had no change
+    if (_os_code == CODE_NO_CHANGE) {
+        // the channel already has this peripheral. tmp was never filled in (the lookup
+        // returns before setting any addresses), so copying it over would wipe them.
+        return CODE_NO_CHANGE;
+    }
+
+    // update our src/dest with the tmp var
     if (target_periph == DMA_TARGET_SRC) {
         self->src = tmp;
         // only need to change if dma is active, otherwise the new src will be used when activated
