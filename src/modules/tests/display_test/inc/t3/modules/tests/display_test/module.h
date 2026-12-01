@@ -159,12 +159,12 @@ typedef enum {
 // any module that uses displays is likely to copy a lot of this logic
 
 #define DISPLAY_TESTS_AVAILABLE { \
+    DISPLAY_TEST_GUI, \
+    DISPLAY_TEST_FONTS, \
     DISPLAY_TEST_SHAPES, \
     DISPLAY_TEST_FLASH_FILL, \
     DISPLAY_TEST_REL_SHAPES, \
     DISPLAY_TEST_PIXEL_FLOOD, \
-    DISPLAY_TEST_GUI, \
-    DISPLAY_TEST_FONTS \
 }
 #define DISPLAY_DRIVERS_AVAILABLE { DISPLAY_DRIVER_ST7789v2, DISPLAY_DRIVER_SSD1306 }
 // max of 2 currently supported, but could be extended
@@ -180,7 +180,7 @@ typedef enum {
 #error "DISPLAY_COUNT must be at most MAX_DISPLAY_COUNT"
 #endif
 
-#define MAX_TEST_DURATION_SECONDS 10
+#define MAX_TEST_DURATION_SECONDS 20
 
 /**************************/
 /**************************/
@@ -203,6 +203,7 @@ typedef struct {
     frame_t frame_count;
     frame_t draw_count;
     float fb_progress;
+    frame_t fb_finished_frames;
     time_base_t frame_elapsed;
     time_base_t test_elapsed;
 } display_test_state_t;
@@ -224,14 +225,6 @@ typedef struct {
     display_test_state_t display_state[DISPLAY_COUNT];
     display_tester_t display_tests[DISPLAY_COUNT];
     index_t current_display_index;
-    gui_engine_t gui;
-    gui_theme_t theme;
-#if GUI_MODE_DEFAULT == GUI_MODE_IMMEDIATE
-    nuklear_interface_t nuke;
-#elif GUI_MODE_DEFAULT == GUI_MODE_RETAINED
-    gui_interface_elements_t elements;
-#endif
-    gui_interface_t *iface;
 } display_test_module_t;
 
 

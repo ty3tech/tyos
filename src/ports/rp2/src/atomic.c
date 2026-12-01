@@ -8,21 +8,26 @@
 #include "pico/sync.h"
 
 
-code_t hal_atomic_op_init(atomic_op_t *op) {
-    if (op->flags & ATOMIC_OP_FLAG_TRANSIENT) {
-        // Do nothing until used
+static code_t __hal_atomic_op_init(atomic_op_t *op, bool init_transient) {
+    if (op->flags & ATOMIC_OP_FLAG_TRANSIENT && !init_transient) {
+        // Do nothing until used in case these are statically pre-allocated
     } else {
         critical_section_t *cs = mem->alloc(sizeof(critical_section_t));
         critical_section_init(cs);
+        cs->save = 0;
         op->impl = cs;
         op->id = (id32_t)*cs->spin_lock;
     }
     return CODE_SUCCESS;
 }
 
+code_t hal_atomic_op_init(atomic_op_t *op) {
+    return __hal_atomic_op_init(op, false);
+}
+
 code_t hal_atomic_op_begin(atomic_op_t *op) {
     if (op->flags & ATOMIC_OP_FLAG_TRANSIENT) {
-        hal_atomic_op_init(op);
+        __hal_atomic_op_init(op, true);
         int lock_num = spin_lock_claim_unused(true);
         if (lock_num == -1) {
             return error(CODE_NULL_REF, "Failed to get spin lock instance");

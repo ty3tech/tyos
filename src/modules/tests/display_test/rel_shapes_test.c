@@ -23,7 +23,7 @@
 
 #if OS_CAPS(CORE_MATH2DF)
 
-#define LAYOUT_HOLD_S 3.0f
+#define LAYOUT_HOLD_S 3.0
 #define RANDOM_FRAMES 300
 #define SHAPES_PER_FRAME 3
 #define FRAMES_PER_CLEAR 100
@@ -138,40 +138,34 @@ static code_t __update(display_tester_t *tester) {
     rel_shapes_test_context_t *ctx = (rel_shapes_test_context_t *)tester->context;
     canvas_t *canvas = &tester->state->canvas;
 
-    if (!ctx->layout_drawn) {
-        info("rel_shapes: starting layout picture for %d s", (int)LAYOUT_HOLD_S);
-        ctx->layout_drawn = true;
-    }
-
-    if (ctx->layout_elapsed < LAYOUT_HOLD_S) {
-        ctx->layout_elapsed += sys.clk.elapsed;
-
-        canvas_fill(canvas, RGB(0, 0, 0));
-
-        if (ctx->layout_elapsed >= LAYOUT_HOLD_S) {
-            info("rel_shapes: starting random shapes for %d frames", RANDOM_FRAMES);
-        } else {
-            __draw_layout(canvas);
-
+    if (tester->state->test_elapsed < LAYOUT_HOLD_S) {
+        if (!ctx->layout_drawn) {
+            info("rel_shapes: starting layout picture for %d s", (int)LAYOUT_HOLD_S);
+            ctx->layout_drawn = true;
         }
-        return CODE_SUCCESS;
+
+        // fixed shapes layout phase
+        canvas_fill(canvas, tester->state->fill_color);
+        __draw_layout(canvas);
+    } else {
+        // random shapes drawing phase
+        if (ctx->frame % FRAMES_PER_CLEAR == 0) {
+            canvas_fill(canvas, tester->state->fill_color);
+        }
+
+        for (int i = 0; i < SHAPES_PER_FRAME; i++) {
+            __draw_random_shape(canvas);
+            ctx->shapes_drawn++;
+        }
+
+        ctx->frame++;
+        if (ctx->frame >= RANDOM_FRAMES) {
+            info("rel_shapes: completed, %d shapes drawn", ctx->shapes_drawn);
+            // nothing after this: the handler frees the context and starts the next test
+            return CODE_COMPLETED;
+        }
     }
 
-    if (ctx->frame > 0 && ctx->frame % FRAMES_PER_CLEAR == 0) {
-        canvas_fill(canvas, RGB(0, 0, 0));
-    }
-
-    for (int i = 0; i < SHAPES_PER_FRAME; i++) {
-        __draw_random_shape(canvas);
-        ctx->shapes_drawn++;
-    }
-
-    ctx->frame++;
-    if (ctx->frame >= RANDOM_FRAMES) {
-        info("rel_shapes: completed, %d shapes drawn", ctx->shapes_drawn);
-        // nothing after this: the handler frees the context and starts the next test
-        return CODE_COMPLETED;
-    }
     return CODE_SUCCESS;
 }
 

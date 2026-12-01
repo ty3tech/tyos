@@ -190,8 +190,6 @@ static code_t __dma_ch_reset(dma_channel_t *self) {
     validate(self != NULL);
     validate(self->status != DMA_CH_STATUS_BUSY);
 
-    self->channel = INVALID_INST_NUM;
-
     __dma_periph_reset(&self->src);
     __dma_periph_reset(&self->dst);
     self->src.dir = DMA_DIR_TX;
@@ -199,9 +197,15 @@ static code_t __dma_ch_reset(dma_channel_t *self) {
 
     self->size = DMA_WORD_SIZE_8;
     self->len = 0;
-    self->impl = NULL;
-    self->irq = NULL;
+
+    if (self->irq != NULL) {
+        warn("__dma_ch_reset: dma channel %i has an irq assigned, disabling it", self->channel);
+        dma_ch_irq_disable(self);
+    }
     self->status = DMA_CH_STATUS_INACTIVE;
+    // this function had no return, so callers (dma_ch_deactivate, and through it
+    // frame_buf_config_dma) got whatever was left in r0 as their result code
+    return CODE_SUCCESS;
 }
 
 static void __dma_ch_transfer_finished(dma_channel_t *self) {
@@ -211,11 +215,13 @@ static void __dma_ch_transfer_finished(dma_channel_t *self) {
 
 static code_t __dma_ch_on_irq_transfer_finished(dma_channel_t *self) {
     __dma_ch_transfer_finished(self);
+    return CODE_SUCCESS;
 }
 
 static code_t __dma_ch_on_manual_transfer_finished(dma_channel_t *self) {
     event_emit(&__on_dma_finished_manually, self, NULL);
     __dma_ch_transfer_finished(self);
+    return CODE_SUCCESS;
 }
 
 WEAK code_t hal_dma_ch_init(dma_channel_t *self, code_t(*on_irq_transfer_finished)(dma_channel_t *self), event_t *on_manual_transfer_finished) {
@@ -278,13 +284,29 @@ code_t dma_ch_activate_periphs(dma_channel_t *self, dma_periph_type_t src_type, 
     return dma_ch_activate(self, size, len);
 }
 
+static code_t __dma_ch_release_claim(dma_channel_t *self) {
+    return hw_claims_release(&self->ctrl->claims, self->channel);
+}
+
 code_t dma_ch_deactivate(dma_channel_t *self) {
     // TODO: test this, should leave the dma in a state that it is stopped/idle
     // and can be reactivated later for something else with no leftover state
+
     if (dma_ch_is_busy(self)) {
-        hal_dma_ch_stop(self);
+        try_fail(hal_dma_ch_stop(self));
     }
-    dma_ch_release_claim(self);
+
+    if (self->irq != NULL) {
+        try_fail(dma_ch_irq_disable(self));
+    }
+
+    try_fail(hal_dma_ch_deactivate(self));
+    // releases the claim within the framework, but if HAL implements it's own claim mechanism, 
+    // it should be handled there as well within hal_dma_ch_deactivate
+    if (hw_claims_is_claimed(&self->ctrl->claims, self->channel)) {
+        try_fail(__dma_ch_release_claim(self));
+    }
+
     return __dma_ch_reset(self);
 }
 
@@ -409,17 +431,16 @@ static void __dma_irq_handler(event_args_t *eargs) {
     event_emit(&self->on_finished, self, NULL);
 }
 
-WEAK code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t *out_irq_inst) {
+WEAK code_t hal_dma_ch_get_irq_inst_num(dma_channel_t *self, inst_num_t *out_irq_inst) {
     return CODE_UNHANDLED;
 }
 
-code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
+code_t dma_ch_irq_enable(dma_channel_t *self) {
+    validate_not_null(self);
     validatecsf(self->status > DMA_CH_STATUS_UNINITIALIZED, CODE_INVALID_STATE, "dma_ch%u must be initialized before setting irq", self->channel);
     validatecsf(!dma_ch_is_busy(self), CODE_INVALID_STATE, "dma_ch%u must be idle before setting irq", self->channel);
 
-    // try_fail(__verify_dma_ch_available(self));
-
-    if (enabled && self->irq != NULL) {
+    if (self->irq != NULL) {
         // irq is already set can verify if it's still viable and use it instead but we shouldn't be reaching this
         if (self->irq->enabled) {
             return CODE_NO_CHANGE;
@@ -428,68 +449,59 @@ code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
             try_fail(irq_enable(self->irq));
             return CODE_SUCCESS;
         }
-    } else if (!enabled && self->irq == NULL) {
-        // no irq is set. can still ensure it's disabled at the hw level but we shouldn't be reaching this
-        warn("dma_ch_irq_set_enabled(false): dma_ch%u irq_inst is NULL", self->channel);
-        return CODE_NO_CHANGE;
     }
 
     inst_num_t irq_inst = INST_NUM_INVALID;
-    code_t result = hal_dma_ch_irq_set_enabled(self, enabled, &irq_inst);
+    try_fail(hal_dma_ch_get_irq_inst_num(self, &irq_inst));
 
-    if (FAILURE) {
-        // null this in case this was set but not cleared after failure
-        self->irq = NULL;
-        return error(result, "hal_dma_ch_irq_set_enabled failed to set dma_ch%u irq", self->channel);
+    if (board_irq_inst_num_is_valid(self->ctrl->board, irq_inst)) {
+        self->irq = board_get_irq(self->ctrl->board, irq_inst);
     }
 
-    // if we've reached here but still have no irq inst set, it means the HAL doesn't 
-    // support automatic irq assignment, so we will try to go through the normal board methods
-    // of getting the irq, starting with the inst_num if it was provided by the HAL
     if (self->irq == NULL) {
-        if (board_irq_inst_num_is_valid(self->ctrl->board, irq_inst)) {
-            self->irq = board_get_irq(self->ctrl->board, irq_inst);
-        }
-
-        if (self->irq == NULL) {
-            self->irq = board_get_irq_type(self->ctrl->board, IRQ_TYPE_DMA, self->channel);
-        }
-
-        if (self->irq == NULL) {
-            return error(CODE_NULL_REF, "dma_ch%u irq is NULL after hal_dma_ch_irq_set_enabled returned inst_num: %d", self->channel, irq_inst);
-        }
+        self->irq = board_get_irq_type(self->ctrl->board, IRQ_TYPE_DMA, self->channel);
     }
 
-    if (enabled) {
-        try_fail(irq_enable(self->irq));
-    } else {
-        try_fail(irq_disable(self->irq));
+    if (self->irq == NULL) {
+        return error(CODE_NULL_REF, "dma_ch%u irq is NULL after hal_dma_ch_get_irq_inst_num returned inst_num: %d", self->channel, irq_inst);
+    }
+
+    try_fail(irq_enable(self->irq));
+
+    event_manager_set_supported_events(&self->irq->events, &SEQUENCE(&IRQ_EVENT_DMA_FINISHED));
+    event_manager_subscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler, self);
+
+    return CODE_SUCCESS;
+}
+
+code_t dma_ch_irq_disable(dma_channel_t *self) {
+    validate_not_null(self);
+    validatecsf(self->status > DMA_CH_STATUS_UNINITIALIZED, CODE_INVALID_STATE, "dma_ch%u must be initialized before setting irq", self->channel);
+    validatecsf(!dma_ch_is_busy(self), CODE_INVALID_STATE, "dma_ch%u must be idle before setting irq", self->channel);
+
+    if (self->irq == NULL || !self->irq->enabled) {
+        // TODO: irq is already null/disabled, but we should verify if the hardware IRQ is still
+        // active for this DMA channel and take appropriate action if needed
+        return CODE_NO_CHANGE;
     }
     
-    if (enabled) {
-        // self->irq = board_get_irq(self->ctrl->board, irq_inst);
-        event_manager_set_supported_events(&self->irq->events, &SEQUENCE(&IRQ_EVENT_DMA_FINISHED));
-        event_manager_subscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler, self);
-        // irq_enable(self->irq);
-    } else {
-        if (self->irq != NULL) {
-            // irq_disable(self->irq);
-            event_manager_unsubscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler);
-            event_manager_clear_supported_events(&self->irq->events);
-            self->irq = NULL;
-        } else {
-            warn("dma_ch%u irq_inst%u is already uninitialized", self->channel, irq_inst);
-        }
-    }
+    try_fail(irq_disable(self->irq));
 
-    return result;
+    event_manager_unsubscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler);
+    event_manager_clear_supported_events(&self->irq->events);
+    self->irq = NULL;
+
+    return CODE_SUCCESS;
 }
+
+code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
+    if (enabled) {
+        return dma_ch_irq_enable(self);
+    } else {
+        return dma_ch_irq_disable(self);
+    }}
 
 #endif
-
-code_t dma_ch_release_claim(dma_channel_t *self) {
-    return hw_claims_release(&self->ctrl->claims, self->channel);
-}
 
 float dma_ch_get_transfer_progress(dma_channel_t *self) {
     if (self->status == DMA_CH_STATUS_BUSY) {

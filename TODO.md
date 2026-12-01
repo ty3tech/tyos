@@ -460,6 +460,27 @@ Open:
       - The select, the idle wait and the release are generic and belong in
         `src/os/io/dma.c`, not in the rp2 port. That needs a HAL call for "SPI bus
         idle", which doesn't exist yet.
+- [ ] **Frame buffer DMA "IRQ stops firing" (2026-11-30).** Root cause found the next day: see §12, the log lock masked all interrupts. The notes below are what was found before that, and the fixes still stand. Not reproduced on 11-30: watched without
+      a debugger halt, the DMA interrupt fired for every frame over 9 minutes. What was
+      found in the hung state the board was left in: the channel's `irq` was NULL, the
+      DMA interrupt was off in the NVIC, `on_finished` had no subscribers, and the code
+      was inside `frame_buf_dma_reinit`, called from the stuck-frame check in
+      `display_test_update`. So the interrupt was dead because the recovery path had
+      switched it off and not back on. Fixed since: `__dma_ch_reset` and two other
+      `code_t` functions in `io/dma.c` had no `return`, so `dma_ch_deactivate` returned
+      garbage and `frame_buf_config_dma` could bail out between disabling the interrupt
+      and enabling it again; and a failed `set_addr_win` left the frame buffer locked
+      for good. Still open:
+      - `frame_buf_get_write_progress` returns 1.0 whenever a DMA write is not marked in
+        progress, and the DMA count reaches 0 a moment before the interrupt handler has
+        unlocked the buffer. The check in `display_test_update` treats the first
+        "100 % and still locked" as a failure and reinitialises DMA, so it can fire on
+        a healthy transfer. It should wait (a time or a few updates) before acting.
+      - `frame_buf_dma_reinit` deactivates the channel, which releases its claim (in the
+        framework and in the SDK), then carries on using the same channel unclaimed.
+      - The build has all compiler warnings off. `-Wreturn-type` over io, displays, gui,
+        sys, core, the rp2 port and display_test finds one more missing return, at
+        `src/os/sys/scheduler.c:164`. Worth turning on as an error.
 - [ ] The other SPI drivers (SSD1309, SSD1351, ST7735) relied on the removed default.
       They now run at the SPI default (115200) until each sets its slave's config the
       way `st7789v2_spi4_init` does.
@@ -600,3 +621,32 @@ ST7789 with no errors. **The picture has not been checked by eye.**
 - [ ] Open question: `shape_type_t` and `shape_t` live in `core/shapes.h`, the shape
       structs in `math2d.h` and `math2df.h`. Decide whether the shape types move in with
       the structs or the structs move out to `shapes.h`.
+
+---
+
+## 12. Core: logging and locks
+
+- [ ] **The global log lock is not taken** (`log_write`, `LOCK_SCOPE_GLOBAL`, which is the
+      default). Until 2026-12-01 the code ended the lock on every log call without ever
+      beginning it. On the rp2 that end is `critical_section_exit()`, which writes the
+      critical section's saved interrupt state to PRIMASK. With no matching enter, the
+      saved state was uninitialised heap memory, so whether interrupts survived the
+      first log line depended on what the heap happened to hold. On the failing builds
+      it held a function pointer (odd, because of the Thumb bit), and every interrupt
+      on core 0 was masked from the first `debug()` in `__init_local_board` onwards:
+      the DMA and timer interrupts sat pending and enabled and were never taken. That
+      was the "DMA IRQ never fires" hang in `display_test`. The end without a begin is
+      removed, so logging now runs with no lock, which is what it effectively did
+      before. Decide how it should lock: a critical section would hold interrupts off
+      for the whole blocking write of a line (milliseconds at 115200 baud), and a log
+      call made from inside logging would find the lock already active.
+- [ ] `hal_atomic_op_init` leaves `critical_section_t.save` uninitialised (it comes from
+      `mem->alloc`). Harmless while every exit has an enter, but it is what turned the
+      bug above into a random one.
+- [ ] `hal_atomic_op_end` for a transient op with `ATOMIC_OP_FLAG_DISABLE_IRQ` compares
+      the spin lock instance with `op->impl`, which in that mode holds the saved
+      interrupt state. It would always fail and leave the lock held and interrupts
+      off. Nothing sets that flag today.
+- [ ] `hal_sys_tick_register` logs "failed to start alarm" in the branch where the alarm
+      started.
+- [ ] All compiler warnings are off. See §10a for the missing returns that got through.

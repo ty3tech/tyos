@@ -16,6 +16,11 @@ static code_t __update(display_tester_t *tester) {
         .y = ctx->ipx / rect2_width(&tester->state->canvas.surface->rect),
     };
 
+    if (px.y >= rect2_height(&tester->state->canvas.surface->rect)) {
+        info("px_flood: completed");
+        return CODE_COMPLETED;
+    }
+
     uint16_t pxc = 1 + (ctx->ipx / PX_INCREMENT_CNT);
 
     // one line per row. a line per pixel takes longer to print than the pixel takes to draw
@@ -41,10 +46,6 @@ static code_t __update(display_tester_t *tester) {
         }
     }
 
-    if (px.y >= rect2_height(&tester->state->canvas.surface->rect)) {
-        info("px_flood: completed");
-        return CODE_COMPLETED;
-    }
     return CODE_SUCCESS;
 }
 

@@ -713,14 +713,22 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
     if (config->mutex_type == LOCK_SCOPE_TRANSIENT) {
         op = atomic_transient_begin();
     } else if (config->mutex_type == LOCK_SCOPE_GLOBAL) {
-        if (unlikely(__global_log_mutex.impl == NULL)) {
-            if_not_try(atomic_op_begin_timeout(&__global_log_mutex, GLOBAL_LOCK_SCOPE_TIMEOUT)) {
-                log->result = CODE_RESOURCE_UNAVAILABLE;
-                log->status = LOG_WRITER_STATUS_ERROR;
-                goto cleanup;
-            } 
-        }
-        op = &__global_log_mutex;
+        // The global log lock is NOT taken here, and op stays NULL so that the cleanup
+        // below doesn't release it.
+        //
+        // This used to begin the lock only when it had no implementation (so never, once
+        // initialised) and then always end it. On the rp2 the end is
+        // critical_section_exit(), which restores the interrupt state saved by the
+        // matching enter. With no enter, that saved state was whatever the heap held when
+        // the critical section was allocated, and it was written to PRIMASK on every log
+        // call. When that word happened to be odd, the first log line masked every
+        // interrupt on the core for good (seen 2026-12-01: DMA and timer IRQs pending
+        // and never taken).
+        //
+        // Taking the lock for real needs more thought first: it would hold interrupts
+        // off for the whole blocking write of each line, and a log call made while
+        // logging (an error from a container, say) would find it already active.
+        // TODO.md 12.
     }
 #endif
 

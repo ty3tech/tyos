@@ -31,12 +31,11 @@ static code_t __validate_shapef(shape_t *shape) {
 }
 
 static code_t __validate_any_shape(shape_t *shape) {
-    try_fail_seq(
-        __validate_shape(shape),
-        __validate_shapef(shape)
-    );
-
-    return CODE_SUCCESS;
+    if (__validate_shape(shape) == CODE_SUCCESS || __validate_shapef(shape) == CODE_SUCCESS) {
+        return CODE_SUCCESS;
+    } else {
+        return error(CODE_INVALID_ARGS, "__validate_any_shape: shape_precision: %d is not supported in the current configuration.", shape->precision);
+    }
 }
 
 shape_t shape_create(shape_type_t type, shape_precision_t precision, void *shape_data) {

@@ -28,13 +28,14 @@ bool dma_ch_is_busy(dma_channel_t *self);
 bool dma_ch_has_src(dma_channel_t *self);
 bool dma_ch_has_dest(dma_channel_t *self);
 code_t dma_ch_await(dma_channel_t *self, ticks_t timeout);
-code_t dma_ch_release_claim(dma_channel_t *self);
 float dma_ch_get_transfer_progress(dma_channel_t *self);
 code_t dma_ch_change_src(dma_channel_t *self, dma_periph_type_t type, void *id);
 code_t dma_ch_change_dst(dma_channel_t *self, dma_periph_type_t type, void *id);
 code_t dma_ch_change_periph(dma_channel_t *self, dma_target_t target_periph, dma_periph_type_t new_type, void *new_id);
 #if OS_CAPS(IO_IRQ)
 code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled);
+code_t dma_ch_irq_disable(dma_channel_t *self);
+code_t dma_ch_irq_enable(dma_channel_t *self);
 #endif
 
 #endif

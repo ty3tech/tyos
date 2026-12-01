@@ -226,8 +226,8 @@ code_t hal_irq_enable(irq_t *self) {
             warn("hal_irq_enable: DMA IRQ inst %i does not match expected dma channel %i", self->inst_num, dma_inst);
             self->sub_inst_num = dma_inst;
         }
-        // // return error(CODE_INVALID_ACTION, "hal_irq_enable: DMA IRQ must be enabled using hal_dma_ch_irq_set_enabled instead of hal_irq_enable");
-        // warn("hal_irq_enable: DMA IRQ must be enabled using hal_dma_ch_irq_set_enabled instead of hal_irq_enable");
+        // // return error(CODE_INVALID_ACTION, "hal_irq_enable: DMA IRQ must be enabled using hal_dma_ch_get_irq_inst_num instead of hal_irq_enable");
+        // warn("hal_irq_enable: DMA IRQ must be enabled using hal_dma_ch_get_irq_inst_num instead of hal_irq_enable");
         // // result = rp2_dma_ch_irq_set_enabled(self, true);
         // return CODE_UNHANDLED;
 #endif

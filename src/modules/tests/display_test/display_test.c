@@ -174,6 +174,7 @@ static void __reset_tester(display_tester_t *tester) {
         tester->state->draw_count = 0;
         tester->state->frame_elapsed = 0;
         tester->state->test_elapsed = 0;
+        tester->state->fb_finished_frames = 0;
     }
 }
 
@@ -324,11 +325,12 @@ static code_t __end_test(display_tester_t *tester) {
         tester->dispose(tester);
     }
 
+    index_t next_index = (state->test_index + 1) % DISPLAY_TEST_COUNT;
     __reset_tester(tester);
 
     // after the last test, go round again
-    if_not_try(__start_test(state->display_index, (state->test_index + 1) % DISPLAY_TEST_COUNT)) {
-        return error(_os_code, "display %d: test %d did not start", state->display_index, (int)state->test_index);
+    if_not_try(__start_test(state->display_index, next_index)) {
+        return error(_os_code, "display %d: test %d did not start", state->display_index, (int)next_index);
     }
 
     return CODE_SUCCESS;
@@ -397,22 +399,28 @@ code_t display_test_update() {
             float prev_progress = test->state->fb_progress;
             test->state->fb_progress = frame_buf_get_write_progress(test->state->mgd_display->frame_buf);
             if (test->state->fb_progress >= 1.0) {
-                if (prev_progress < test->state->fb_progress) {
-                    warn("Display test: %s frame buffer write progress has reached 100%% but frame buffer is still locked. attempting to unlock it now.", DISPLAY_TEST_NAME(test->test_type));
-                    try(frame_buf_update(test->state->mgd_display->frame_buf));
-                    try(frame_buf_dma_reinit(test->state->mgd_display->frame_buf));
-                } else {
-                    // we've reached at least 2 frames with dma at 100% and fb still locked... try to reinit dma?
-                    warn("Display test: %s frame buffer write progress has reached 100%% but frame buffer is still locked. attempting to unlock it now.", DISPLAY_TEST_NAME(test->test_type));
-                    try(frame_buf_dma_reinit(test->state->mgd_display->frame_buf));
-                }
+                test->state->fb_finished_frames++;
+                // info("Display test: %s frame buffer write progress: %.2f", DISPLAY_TEST_NAME(test->test_type), test->state->fb_progress);
             } else if (test->state->fb_progress != prev_progress) {
-                info("Display test: %s frame buffer write progress: %.2f", DISPLAY_TEST_NAME(test->test_type), test->state->fb_progress);
+                // info("Display test: %s frame buffer write progress: %.2f", DISPLAY_TEST_NAME(test->test_type), test->state->fb_progress);
             } else {
-                error(CODE_LOCKED, "Display test: %s frame buffer is locked but write progress has not changed.", DISPLAY_TEST_NAME(test->test_type));
+                warn("Display test: %s frame buffer is locked but write progress has not changed.", DISPLAY_TEST_NAME(test->test_type));
             }
+
+            if (test->state->fb_finished_frames >= 20) {
+                // we've reached at least 20 frames with dma at 100% and fb still locked... try to reinit dma?
+                warn("Display test: %s frame buffer write progress has reached 100%% for over 20 frames but frame buffer is still locked. attempting to reinit DMA.", DISPLAY_TEST_NAME(test->test_type));
+                // try(frame_buf_update(test->state->mgd_display->frame_buf));
+                // try(frame_buf_dma_reinit(test->state->mgd_display->frame_buf));
+            } else if (test->state->fb_finished_frames == 10) {
+                warn("Display test: %s frame buffer write progress has reached 100%% for 10 frames but frame buffer is still locked. attempting to unlock it now.", DISPLAY_TEST_NAME(test->test_type));
+                // try(frame_buf_update(test->state->mgd_display->frame_buf));
+            }
+            
             continue;
         }
+
+        test->state->fb_finished_frames = 0;
 
         if (test->state->test_elapsed >= MAX_TEST_DURATION_SECONDS) {
             warn("Display test: %s has exceeded the maximum test duration and will be ended.", DISPLAY_TEST_NAME(test->test_type));
@@ -444,7 +452,7 @@ code_t display_test_update() {
 
 #if CFG_SHOW_FRAME_STATS
         snprintf(__label_text_buf, sizeof(__label_text_buf), "FPS: %.2f  DPS: %.2f DPF: %d", test->state->fps, test->state->dps, test->state->dpf);
-        canvas_draw_text(&test->state->canvas, 0, 0, __label_text_buf, GRAYSCALE(255), NULL, &ascii_font, 1, NULL);
+        canvas_draw_text(&test->state->canvas, 0, 0, __label_text_buf, test->state->stroke_color, NULL, &ascii_font, 1, NULL);
 #endif
 
         if (test->state->mgd_display->frame_buf != NULL) {

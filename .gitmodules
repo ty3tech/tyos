@@ -1,16 +1,16 @@
 [submodule "tools/py/tyos/utils"]
 	path = tools/py/tyos/utils
-	url = git@github.com:tye-begotten/utils-py.git
+	url = git@github.com:ty3tech/utils-py.git
 [submodule "src/ports/rp2/sdk"]
 	path = src/ports/rp2/sdk
-	url = git@github.com:tye-begotten/pico-sdk.git
+	url = git@github.com:ty3tech/pico-sdk.git
 [submodule "src/ports/esp32/sdk"]
 	path = src/ports/esp32/sdk
-	url = git@github.com:tye-begotten/esp-idf.git
+	url = git@github.com:ty3tech/esp-idf.git
 	branch = release/v5.4
 [submodule "src/lib/littlefs"]
 	path = src/lib/littlefs
-	url = git@github.com:tye-begotten/littlefs.git
+	url = git@github.com:ty3tech/littlefs.git
 [submodule "src/lib/zlib"]
 	path = src/lib/zlib
 	url = https://github.com/madler/zlib.git
@@ -19,11 +19,11 @@
 	url = https://github.com/mcufont/mcufont.git
 [submodule "tools/sh/utils"]
 	path = tools/sh/utils
-	url = git@github.com:tye-begotten/utils-bash.git
+	url = git@github.com:ty3tech/utils-bash.git
 [submodule "tools/py/ty3"]
 	path = tools/py/ty3
-	url = git@github.com:tye-begotten/ty3_py.git
+	url = git@github.com:ty3tech/ty3_py.git
 [submodule "src/lib/lvgl"]
 	path = src/lib/lvgl/lvgl
-	url = git@github.com:tye-begotten/lvgl.git
+	url = git@github.com:ty3tech/lvgl.git
 	

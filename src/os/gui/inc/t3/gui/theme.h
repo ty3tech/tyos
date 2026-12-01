@@ -61,6 +61,9 @@ typedef struct {
 #define GUI_BORDER_THEME_DARK \
     .color = GRAYSCALE(120), \
     .thickness = 1
+#define GUI_BORDER_THEME_LIGHT \
+    .color = GRAYSCALE(140), \
+    .thickness = 1
 #define GUI_BORDER_THEME_NONE \
     .color = COLOR_NONE, \
     .thickness = 0
@@ -77,6 +80,10 @@ typedef struct {
     .color = GRAYSCALE(225), \
     .font_size = 16, \
     .font_family = FONT_FAMILY_ID_DEFAULT
+#define GUI_TEXT_THEME_LIGHT \
+    .color = GRAYSCALE(30), \
+    .font_size = 16, \
+    .font_family = FONT_FAMILY_ID_DEFAULT
 #define GUI_TEXT_THEME(_name, ...) CONFIG(gui_text_theme_t, GUI_TEXT_THEME_##_name OPT_VARGS(__VA_ARGS__))
 
 //======== GUI_THEME ========//
@@ -91,6 +98,12 @@ typedef struct __gui_theme {
 #define GUI_THEME_DARK \
     .root = { \
         .bg_color = GRAYSCALE(20), \
+        .border = GUI_BORDER_THEME(DARK), \
+        .text = GUI_TEXT_THEME(DARK) \
+    }
+#define GUI_THEME_LIGHT \
+    .root = { \
+        .bg_color = GRAYSCALE(240), \
         .border = GUI_BORDER_THEME(DARK), \
         .text = GUI_TEXT_THEME(DARK) \
     }

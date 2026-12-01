@@ -15,6 +15,7 @@ static gui_theme_t *default_color_theme = NULL;
 void gui_interface_init(gui_interface_t *self, gui_mode_t mode) {
     self->mode = mode;
     self->impl = NULL;
+    self->dispose = NULL;
 }
 
 code_t gui_engine_init(gui_engine_t *self, gui_interface_t *iface, canvas_t *canvas, gui_engine_config_t *config) {
@@ -205,8 +206,7 @@ code_t gui_engine_draw(gui_engine_t *self) {
 }
 
 code_t gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene) {
-    validate(self != NULL);
-    // validate(scene == NULL || scene->impl != NULL);
+    validate_not_null(self);
 
     if (self->is_locked) {
         return CODE_LOCKED;
@@ -232,9 +232,13 @@ code_t gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene) {
         debug("gui_engine_set_scene: entering new scene: %s", self->scene->name);
         self->scene->engine = self;
         // TODO: allow custom bounds for the scene? need to track somehow if the scene is using the full canvas bounds or a custom one
-        self->scene->bounds = rect2_to_bounds2(&self->canvas->surface->rect, ANCHOR_TOP_LEFT);
-        if (self->scene->on_scene_enter != NULL) {
-            try_fail(self->scene->on_scene_enter(self->scene));
+        if (self->canvas != NULL) {
+            self->scene->bounds = rect2_to_bounds2(&self->canvas->surface->rect, ANCHOR_TOP_LEFT);
+            if (self->scene->on_scene_enter != NULL) {
+                try_fail(self->scene->on_scene_enter(self->scene));
+            }
+        } else {
+            error(CODE_INVALID_STATE, "gui_engine_set_scene: canvas is NULL, cannot set scene bounds");
         }
     } else {
         debug("gui_engine_set_scene: scene is NULL");
@@ -246,6 +250,10 @@ void gui_engine_dispose(gui_engine_t *self) {
     if (self->is_locked) {
         error(CODE_LOCKED, "gui_engine_dispose: engine is locked");
         return;
+    }
+
+    if (self->iface != NULL && self->iface->dispose != NULL) {
+        self->iface->dispose(self->iface);
     }
 
     self->canvas = NULL;

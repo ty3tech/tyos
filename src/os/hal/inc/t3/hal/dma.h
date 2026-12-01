@@ -108,7 +108,12 @@ typedef struct {
 
 extern code_t hal_dma_ch_init(dma_channel_t *self, code_t(*on_irq_transfer_finished)(dma_channel_t *self), 
     event_t *on_manual_transfer_finished);
+// any HAL-specific activation steps for the DMA channel would go here, HW locks or claims released,
+// status bits reset, etc.
 extern code_t hal_dma_ch_activate(dma_channel_t *dma);
+// any HAL-specific deactivation steps for the DMA channel would go here, HW locks or claims released,
+// status bits reset, etc.
+extern code_t hal_dma_ch_deactivate(dma_channel_t *dma);
 extern code_t hal_dma_deinit(dma_channel_t *dma);
 extern code_t hal_dma_ch_start(dma_channel_t *dma);
 extern code_t hal_dma_ch_stop(dma_channel_t *dma);
@@ -121,7 +126,7 @@ uint32_t hal_dma_ch_get_transfer_remaining(dma_channel_t *self);
 code_t hal_dma_ch_change_src(dma_channel_t *dma);
 code_t hal_dma_ch_change_dst(dma_channel_t *dma);
 #if OS_CAPS(IO_IRQ)
-extern code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t *out_irq_inst);
+extern code_t hal_dma_ch_get_irq_inst_num(dma_channel_t *self, inst_num_t *out_irq_inst);
 #endif
 
 #endif

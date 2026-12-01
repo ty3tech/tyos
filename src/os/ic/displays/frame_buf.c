@@ -232,11 +232,17 @@ static code_t __frame_buf_write_to_display_area(frame_buf_t *self, display_t *di
         area = &win_rect;
     }
     
-    try_fail(display->set_addr_win(display, 
+    // __frame_buf_begin_write has locked the buffer. if the window can't be set nothing
+    // is going to be sent, so nothing would ever unlock it again.
+    if_not_try(display->set_addr_win(display, 
         area->tl.x, 
         area->tl.y, 
         rect2_width(area), 
-        rect2_height(area)));
+        rect2_height(area))) {
+        code_t result = _os_code;
+        __frame_buf_unlock(self, __frame_buf_current_read_index(self));
+        return error(result, "frame_buf: failed to set the display window, frame not sent");
+    }
 
     return __frame_buf_write_to_dbus(self, &display->bus, buf, buf_len);
 }
@@ -817,8 +823,9 @@ code_t frame_buf_config_dma(frame_buf_t *self, framebuf_dma_config_t *dma_config
         dma_ch_irq_set_enabled(self->dma, false);
         event_unsubscribe(&self->dma->on_finished, __frame_buf_dma_finished);
 #endif
-        board_release_dma_ch(&BOARD_LOCAL, self->dma->channel);
-        dma_ch_deactivate(self->dma);
+        // this should be release in deactivate already
+        // board_release_dma_ch(&BOARD_LOCAL, self->dma->channel);
+        try_fail(dma_ch_deactivate(self->dma));
         self->dma = NULL;
 
         // we've cleared the previous dma channel, if the new config does not request dma
@@ -873,7 +880,7 @@ code_t frame_buf_config_dma(frame_buf_t *self, framebuf_dma_config_t *dma_config
 
 #if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
     event_subscribe(&self->dma->on_finished, __frame_buf_dma_finished, self);
-    dma_ch_irq_set_enabled(self->dma, true);
+    try_fail(dma_ch_irq_set_enabled(self->dma, true));
 #endif
 
     if (_ALL_(dma_config, dma_config->dest_type != DMA_PERIPH_NONE, dma_config->dest)) {
@@ -1141,9 +1148,11 @@ code_t frame_buf_update(frame_buf_t *self) {
 code_t frame_buf_dma_reinit(frame_buf_t *self) {
     validate_not_null(self, self->dma);
 
-
     if (self->is_dma_writing) {
-        try_fail(dma_ch_await(self->dma, TICKS_FROM_SEC(1)));
+        // try to force the DMA to complete any ongoing transfer before reinitializing
+        try_fail(frame_buf_update(self));
+        // await the DMA to complete any ongoing transfer
+        try_fail(frame_buf_await(self, TICKS_FROM_SEC(1)));
     }
 
     framebuf_dma_config_t dma_cfg = FRAMEBUF_DMA_CONFIG();

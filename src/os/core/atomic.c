@@ -121,15 +121,7 @@ atomic_op_t *atomic_op_create() {
     return op;
 }
 
-code_t atomic_op_init(atomic_op_t *self) {
-    return __atomic_op_init(self, ATOMIC_OP_FLAG_ASSIGNED);
-}
-
-code_t atomic_op_begin(atomic_op_t *self) {
-    return atomic_op_begin_timeout(self, ATOMIC_OP_WAIT_TIMEOUT_DEF_TICKS);
-}
-
-code_t atomic_op_begin_timeout(atomic_op_t *self, ticks_t wait_timeout) {
+static code_t __atomic_op_begin(atomic_op_t *self, ticks_t wait_timeout) {
     if (atomic_op_is_active(self)) {
         return error(CODE_INVALID_ACTION, "atomic_op is already active, must call atomic_op_end first");
     }
@@ -142,13 +134,35 @@ code_t atomic_op_begin_timeout(atomic_op_t *self, ticks_t wait_timeout) {
     return result;
 }
 
-/*  transient atomic_op_t objects are used for short-lived operations that are not expected to be re-entrant
-    they are stored in a static array and are not disposed of when the operation ends */
-atomic_op_t *atomic_transient_begin() {
-    return atomic_transient_begin_timout(ATOMIC_OP_WAIT_TIMEOUT_DEF_TICKS);
+
+code_t atomic_op_init(atomic_op_t *self) {
+    return __atomic_op_init(self, ATOMIC_OP_FLAG_ASSIGNED);
 }
 
-atomic_op_t *atomic_transient_begin_timout(ticks_t wait_timeout) {
+code_t atomic_op_begin(atomic_op_t *self) {
+    set_flags(self->flags, ATOMIC_OP_FLAG_DISABLE_IRQ, true);
+    return __atomic_op_begin(self, ATOMIC_OP_WAIT_TIMEOUT_DEF_TICKS);
+}
+
+code_t atomic_op_begin_timeout(atomic_op_t *self, ticks_t wait_timeout) {
+    set_flags(self->flags, ATOMIC_OP_FLAG_DISABLE_IRQ, true);
+    return __atomic_op_begin(self, wait_timeout);
+}
+
+code_t atomic_op_begin_unsafe(atomic_op_t *self) {
+    set_flags(self->flags, ATOMIC_OP_FLAG_DISABLE_IRQ, false);
+    return __atomic_op_begin(self, ATOMIC_OP_WAIT_TIMEOUT_DEF_TICKS);
+}
+
+code_t atomic_op_begin_unsafe_timeout(atomic_op_t *self, ticks_t wait_timeout) {
+    set_flags(self->flags, ATOMIC_OP_FLAG_DISABLE_IRQ, false);
+    return __atomic_op_begin(self, wait_timeout);
+}
+
+/*  transient atomic_op_t objects are used for short-lived operations that are not expected to be re-entrant
+    they are stored in a static array and are not disposed of when the operation ends */
+
+static atomic_op_t *__atomic_transient_begin(atomic_op_flags_t flags, ticks_t wait_timeout) {
     atomic_op_t *op = pool_take(&__transient_ops_pool);
     if (op == NULL) {
         error(CODE_RESOURCE_UNAVAILABLE, "transient_ops_pool is exhausted");
@@ -169,19 +183,36 @@ atomic_op_t *atomic_transient_begin_timout(ticks_t wait_timeout) {
             return NULL;
         }
     }
-    __atomic_op_init(op, ATOMIC_OP_FLAG_TRANSIENT | ATOMIC_OP_FLAG_ASSIGNED);
+    __atomic_op_init(op, flags | ATOMIC_OP_FLAG_TRANSIENT);
 #else
     // __atomic_op_reset(op);
     // op->flags |= ATOMIC_OP_FLAG_ASSIGNED;
 #endif
 
-    if (atomic_op_begin_timeout(op, wait_timeout) >= CODE_SUCCESS) {
+    if (__atomic_op_begin(op, wait_timeout) >= CODE_SUCCESS) {
         set_flags(op->flags, ATOMIC_OP_FLAG_ASSIGNED, true);
         return op;
     } else {
         pool_return(&__transient_ops_pool, op);
         return NULL;
     }
+}
+    
+atomic_op_t *atomic_transient_begin() {
+    return __atomic_transient_begin(ATOMIC_OP_FLAG_DISABLE_IRQ, ATOMIC_OP_WAIT_TIMEOUT_DEF_TICKS);
+}
+
+atomic_op_t *atomic_transient_begin_timeout(ticks_t wait_timeout) {
+    return __atomic_transient_begin(ATOMIC_OP_FLAG_DISABLE_IRQ, wait_timeout);
+}
+
+atomic_op_t *atomic_transient_begin_unsafe() {
+    return __atomic_transient_begin(ATOMIC_OP_FLAG_NONE, ATOMIC_OP_WAIT_TIMEOUT_DEF_TICKS);
+}
+
+
+atomic_op_t *atomic_transient_begin_unsafe_timeout(ticks_t wait_timeout) {
+    return __atomic_transient_begin(ATOMIC_OP_FLAG_NONE, wait_timeout);
 }
 
 static code_t __atomic_op_end(atomic_op_t *self) {

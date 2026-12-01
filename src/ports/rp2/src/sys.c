@@ -153,11 +153,11 @@ WEAK code_t hal_sys_tick_register(sys_handler_t systick_handler, ticks_t interva
     alarm->frequency = interval;
     alarm->state = (void *)systick_handler;
     alarm->callback = __systick_alarm_callback;
-    if_try(async_alarm_start_rel(alarm, interval)) {
-        info("hal_sys_tick_register: failed to start alarm for handler %p with interval %u", systick_handler, interval);
+    if_not_try(async_alarm_start_rel(alarm, interval)) {
+        return error(_os_code, "hal_sys_tick_register: failed to start alarm for handler %p with interval %u", systick_handler, interval);
     } 
 
-    return _os_code;
+    return CODE_SUCCESS;
 
     // hal_set_exception_handler(SYS_EXCEPTION_SYSTICK, systick_handler);
     // return CODE_SUCCESS;

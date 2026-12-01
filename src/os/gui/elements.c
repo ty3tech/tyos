@@ -442,6 +442,7 @@ void gui_element_init(gui_element_t *self, gui_params_t *params) {
     self->scene = params->scene;
     self->parent = params->parent;
     self->impl = params->impl;
+    self->dispose = params->dispose;
 
     self->draw = params->draw ? params->draw : __gui_element_draw;
     self->update = params->update ? params->update : __gui_element_update;
@@ -995,12 +996,21 @@ static code_t __gui_scene_dispose(gui_scene_t *scene) {
     return CODE_UNHANDLED;
 }
 
-void gui_interface_elements_init(gui_interface_elements_t *self) {
-    gui_interface_retained_init(&self->base, GUI_IMPL_ELEMENTS);
-    self->base.impl = self;
+static void __gui_interface_elements_dispose(gui_interface_t *iface) {
+    gui_interface_elements_t *self = (gui_interface_elements_t *)iface->impl;
+    // Dispose of any resources specific to the elements interface here
 }
 
-void gui_scene_elements_init(gui_scene_elements_t *self, char *name, gui_theme_t *theme) {
+code_t gui_interface_elements_init(gui_interface_elements_t *self) {
+    try_fail(gui_interface_retained_init(&self->base, GUI_IMPL_ELEMENTS));
+    self->base.impl = self;
+    self->base.base.dispose = __gui_interface_elements_dispose;
+    return CODE_SUCCESS;
+}
+
+code_t gui_scene_elements_init(gui_scene_elements_t *self, char *name, gui_theme_t *theme) {
+    validate_not_null(self);
+    
     gui_scene_config_t base_config = GUI_SCENE_CONFIG();
     base_config.gui_type = GUI_IMPL_ELEMENTS;
     base_config.theme = theme;
@@ -1010,7 +1020,7 @@ void gui_scene_elements_init(gui_scene_elements_t *self, char *name, gui_theme_t
     base_config.on_scene_draw = __gui_scene_draw;
     base_config.on_scene_dispose = __gui_scene_dispose;
 
-    gui_scene_retained_init(&self->base, &gui_interface_elements_inst.base, name, &base_config);
+    try_fail(gui_scene_retained_init(&self->base, &gui_interface_elements_inst.base, name, &base_config));
     self->base.impl = self;
     self->active_element = NULL;
 
@@ -1027,6 +1037,8 @@ void gui_scene_elements_init(gui_scene_elements_t *self, char *name, gui_theme_t
     
     self->root.elem = &self->root.base.base;
     gui_container_init(&self->root.base, &params);
+
+    return CODE_SUCCESS;
 }
 
 void gui_scene_add_element(gui_scene_elements_t *self, gui_element_t *elem) {

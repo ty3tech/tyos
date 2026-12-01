@@ -50,7 +50,8 @@ volatile static void __dma_irq3_handler();
 #define DMA_CH_IRQ_INST(channel) \
 (channel % NUM_DMA_IRQS == 0 ? DMA_IRQ_0 : \
     (channel % NUM_DMA_IRQS == 1 ? DMA_IRQ_1 : \
-    (channel % NUM_DMA_IRQS == 2 ? DMA_IRQ_2 : DMA_IRQ_3)))
+    (channel % NUM_DMA_IRQS == 2 ? DMA_IRQ_2 : \
+    (channel % NUM_DMA_IRQS == 3 ? DMA_IRQ_3 : INST_NUM_INVALID))))
 #endif
 
 #if NUM_DMA_IRQS == 2
@@ -60,7 +61,8 @@ volatile static void __dma_irq3_handler();
 #define DMA_IRQN_HANDLER(_dma_ch_num) \
 (_dma_ch_num == 0 ? __dma_irq0_handler : \
     (_dma_ch_num == 1 ? __dma_irq1_handler : \
-    (_dma_ch_num == 2 ? __dma_irq2_handler : __dma_irq3_handler)))
+    (_dma_ch_num == 2 ? __dma_irq2_handler :\
+    (_dma_ch_num == 3?  __dma_irq3_handler : NULL))))
 #endif
 
 typedef struct {
@@ -423,8 +425,15 @@ code_t hal_dma_ch_start(dma_channel_t *dma) {
 }
 
 code_t hal_dma_ch_stop(dma_channel_t *dma) {
-    hal_dma_ch_irq_set_enabled(dma, false, NULL);
+    // rp2_dma_ch_irq_set_enabled(dma->irq, false, NULL);
     dma_channel_abort(dma->channel);
+    return CODE_SUCCESS;
+}
+
+code_t hal_dma_ch_deactivate(dma_channel_t *dma) {
+    if (dma_channel_is_claimed(dma->channel)) {
+        dma_channel_unclaim(dma->channel);
+    }
     return CODE_SUCCESS;
 }
 
@@ -588,7 +597,7 @@ volatile static void __dma_irq3_handler() {
 #endif
 
 
-code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t *out_irq_inst) {
+code_t hal_dma_ch_get_irq_inst_num(dma_channel_t *self, inst_num_t *out_irq_inst) {
     validatec(self != NULL && out_irq_inst != NULL, CODE_NULL_REF);
     
     if (self->irq == NULL) {
@@ -600,7 +609,7 @@ code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t 
         inst_num_t inst_num = DMA_CH_IRQ_INST(self->channel);
 
         if (!board_irq_inst_num_is_valid(self->ctrl->board, inst_num)) {
-            return error(CODE_INVALID_INST, "hal_dma_ch_irq_set_enabled: invalid irq inst %i for dma channel %i", 
+            return error(CODE_INVALID_INST, "hal_dma_ch_get_irq_inst_num: invalid irq inst %i for dma channel %i", 
                 inst_num, self->channel);
         }
         
@@ -616,10 +625,10 @@ code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t 
         // self->irq = board_get_irq(board_get_local(), inst_num);
 
         // if (self->irq == NULL) {
-        //     return error(CODE_INVALID_INST, "hal_dma_ch_irq_set_enabled: failed to get IRQ for inst %i", *out_irq_inst);
+        //     return error(CODE_INVALID_INST, "hal_dma_ch_get_irq_inst_num: failed to get IRQ for inst %i", *out_irq_inst);
         // }
     } else {
-        return error(CODE_INVALID_STATE, "hal_dma_ch_irq_set_enabled: dma channel %i already has an irq assigned to it", self->channel);
+        return error(CODE_INVALID_STATE, "hal_dma_ch_get_irq_inst_num: dma channel %i already has an irq assigned to it", self->channel);
     }
 
     // if (self->irq != NULL) {
@@ -664,7 +673,13 @@ code_t rp2_dma_ch_irq_set_enabled(irq_t *irq, bool enabled, inst_num_t *out_dma_
 
     if (dma->irq->handler == NULL) {
         // warn("dma channel %i irq handler is NULL, setting it now", dma->channel);
-        try_fail(irq_set_handler(dma->irq, enabled ? DMA_IRQN_HANDLER(dma->channel) : NULL));
+        void (*handler)(void) = enabled ? DMA_IRQN_HANDLER(dma->channel) : NULL;
+
+        if (enabled && handler == NULL) {
+            return error(CODE_INVALID_STATE, "hal_irq_enable: failed to get handler for dma channel %i", dma->channel);
+        }
+        
+        try_fail(irq_set_handler(dma->irq, handler));
     }
 
     uint irqn = DMA_CH_IRQN(dma->channel);

@@ -2,7 +2,17 @@
 
 
 
-#if GUI_MODE_DEFAULT == GUI_MODE_IMMEDIATE
+#define FONT_TEST_DURATION_SEC 5
+
+#if OS_CAPS(GUI_NUKLEAR)
+
+
+typedef struct {
+    gui_engine_t gui;
+    gui_theme_t theme;
+    nuklear_interface_t nuke;
+    gui_interface_t *iface;
+} font_test_context_t;
 
 
 font_size_t MAX_FONT_SIZE = 0;
@@ -125,13 +135,37 @@ static code_t __font_test_draw(nuklear_scene_t *scene) {
     return CODE_SUCCESS;
 }
 
-void font_test_update(display_tester_t *tester) {
-    gui_engine_update(&display_test_mod.gui);
-    gui_engine_draw(&display_test_mod.gui);
+static code_t __update(display_tester_t *tester) {
+    font_test_context_t *ctx = tester->context;
+    try_fail_seq(
+        gui_engine_update(&ctx->gui),
+        gui_engine_draw(&ctx->gui)
+    );
+
+    if (tester->state->test_elapsed >= FONT_TEST_DURATION_SEC) {
+        return CODE_COMPLETED;
+    } else {
+        return CODE_SUCCESS;
+    }
+}
+
+static void __dispose(display_tester_t *tester) {
+    font_test_context_t *ctx = tester->context;
+    gui_engine_dispose(&ctx->gui);
+    FREE(ctx);
 }
 
 code_t font_test_init(display_tester_t *tester) {
     // canvas.surface->alpha_compositing_op = ALPHA_COMPOSITING_OVER;
+    font_test_context_t *ctx = MALLOC0(sizeof(font_test_context_t));
+    tester->context = ctx;
+    tester->update = __update;
+    tester->dispose = __dispose;
+
+    
+    
+    try_fail(nuklear_init(&ctx->nuke, &tester->state->canvas, NULL));
+    try_fail(gui_engine_init(&ctx->gui, &ctx->nuke.base.base, &tester->state->canvas, &GUI_ENGINE_CONFIG()));
     
     log_config_t cfg = LOG_CONFIG();
     component_log_init(&__log, NULL, "font_test", &cfg);
@@ -164,23 +198,26 @@ code_t font_test_init(display_tester_t *tester) {
     current_font_size = MIN_FONT_SIZE;
     current_font_max_size = MAX_FONT_SIZE;
     
+    if (tester->state->fill_color == RGB(0, 0, 0)) {
+        ctx->theme = GUI_THEME(DARK);
+    } else {
+        ctx->theme = GUI_THEME(LIGHT);
+    }
+    
     nuklear_scene_config_t scene_cfg = NUKLEAR_SCENE_CONFIG();
-    scene_cfg.theme = &display_test_mod.theme;
+    scene_cfg.theme = &ctx->theme;
     scene_cfg.draw_handler = __font_test_draw;
     scene_cfg.update_handler = __font_test_update;
     
-    nuklear_scene_init(&__font_scene, &display_test_mod.nuke, "font_test", &scene_cfg);
+    try_fail(nuklear_scene_init(&__font_scene, &ctx->nuke, "font_test", &scene_cfg));
     // nuklear_scene_init(&__font_scene, &display_test_mod.nuke, "font_test", &display_test_mod.theme,
     //     __font_test_draw, __font_test_update, NULL, NULL, NULL);
-    gui_engine_set_scene(&display_test_mod.gui, &__font_scene.base.base);
+    try_fail(gui_engine_set_scene(&ctx->gui, &__font_scene.base.base));
 
     __font_test_rotate_font(&__font_scene);
 
     return CODE_SUCCESS;
 }
-
-
-#elif GUI_MODE_DEFAULT == GUI_MODE_RETAINED
 
 
 #endif

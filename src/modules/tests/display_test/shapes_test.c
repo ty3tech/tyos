@@ -2,8 +2,6 @@
 #include "t3/rand.h"
 #include "t3/gui/fonts/ascii.h"
 
-
-#define SHAPES_PROF_GRP "SHAPES_TEST"
 #define MAX_DURATION_TICKS TICKS_FROM_SEC(15)
 #define MAX_SHAPES 16
 
@@ -241,10 +239,6 @@ void shape_test_dispose(display_tester_t *tester) {
 }
 
 code_t shapes_test_init(display_tester_t *tester) {
-#if OS_CAPS(CORE_PERF)
-    perf_group_set_auto_print(SHAPES_PROF_GRP, time_convert(5, TIME_PREC_S, TIME_PREC_TICKS));
-#endif
-
     shapes_test_context_t *ctx = MALLOC0(sizeof(shapes_test_context_t));
     validate_alloc(ctx);
 
