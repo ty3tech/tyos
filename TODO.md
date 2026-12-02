@@ -687,23 +687,37 @@ Done in that rework:
 - rp2: disabling a DMA interrupt also clears the channel's enable bit; an abort masks
   and acknowledges the channel's interrupt around it (needed on the RP2040).
 
+Second round, same day: claims in one place, shared interrupt lines, aborted event.
+Checked with the same hook plus a second channel (4, which shares interrupt line 0 with the
+frame buffer's channel 0) doing RAM to RAM copies: 296 copies started, 296 completions, no
+data errors, 11 release and re-claim cycles of the second channel, while the frame buffer
+went through 9 rounds of reinit, abort, release and re-claim with no failures. The line
+went off in the NVIC only when neither channel was on it.
+
+- Claims: `board_claim_dma_ch` takes the framework's claim and tells the port
+  (`hal_dma_ch_claim`); `board_claim_available_dma_ch` finds a free channel itself and
+  skips any the port reports as taken outside the framework (`hal_dma_ch_is_available`);
+  `board_release_dma_ch` is `dma_ch_release`. The rp2 port no longer claims on its own,
+  and activating an unclaimed channel is an error.
+- Interrupts: a line (`irq_t`) is shared. Each channel has its own enable
+  (`hal_dma_ch_irq_set_enabled`), the line goes on with the first channel and off with the
+  last, and the rp2 handler services every pending channel. Channels map to lines as
+  `channel % NUM_DMA_IRQS`.
+- `frame_buf` has a `write_aborted` event. Its aborted handler only cleans up: no
+  `write_complete`, no restart of a pending or auto-update write.
+
 Open:
 
-- [ ] Not tested: a transfer that is really stuck (the abort path was only exercised on
-      healthy transfers), `auto_update_dma`, a second DMA user competing for channels,
-      I2C as the destination.
-- [ ] **One `irq_t` per DMA interrupt line, tied to one channel** (rp2). Channels map to
-      lines as `channel % 4`, but the reverse lookup is `irq - DMA_IRQ_0`, so only
-      channels 0 to 3 can have an interrupt, and two channels can't share a line:
-      enabling the second fails, and disabling one would silence the other. Needs the
-      line's handler to fan out to every channel enabled on it.
-- [ ] Two claim systems (the framework's `hw_claims` and the SDK's) are still updated in
-      different places: `board_claim_available_dma_ch` takes both, `board_claim_dma_ch`
-      and `board_release_dma_ch` only touch the framework's, and `hal_dma_ch_activate`
-      quietly claims in the SDK if it finds the channel unclaimed. `dma_ch_release` is
-      the one path that clears both.
-- [ ] An aborted frame is not reported to anyone: `on_finished` is not emitted (right for
-      an abort), but there is no "aborted" event either, and the drawing surface is
-      never told the draw ended.
+- [ ] Not tested: a transfer that is really stuck (aborts were on healthy transfers),
+      `auto_update_dma`, I2C as the destination, two channels completing in the same
+      handler pass (not observed for certain), the RP2040.
+- [ ] The interrupt line for a channel is fixed at `channel % NUM_DMA_IRQS`. Each line has
+      its own priority and can be enabled on a different core, so this could become a
+      per-channel setting.
+- [ ] The drawing surface is not told when a frame is aborted: there is
+      `drawing_surface_async_draw_completed` but nothing for "ended without being drawn".
+      Anything waiting on that surface event waits for the next frame.
+- [ ] The esp32 port still defines `hal_board_claim_available_dma_ch`, which nothing calls
+      now. It needs `hal_dma_ch_claim` / `hal_dma_ch_is_available` when it is revived.
 - [ ] `frame_buf_get_write_progress` reads 1.0 whenever a write is not marked in
       progress, which a caller can mistake for "finished".

@@ -170,7 +170,7 @@ Owning a channel and having it set up are separate, and each level has its own p
 
 | Level | Enter | Leave |
 | --- | --- | --- |
-| Owned | `board_claim_available_dma_ch` or `board_claim_dma_ch` | `dma_ch_release` |
+| Owned | `board_claim_available_dma_ch` or `board_claim_dma_ch` | `dma_ch_release` (or `board_release_dma_ch`, which is the same) |
 | Set up (source, destination, size) | `dma_ch_change_src` / `dma_ch_change_dst`, then `dma_ch_activate`, or `dma_ch_activate_periphs` | `dma_ch_deactivate` |
 | Transferring | `dma_ch_start` | the transfer finishes (`on_finished`), or `dma_ch_abort` |
 
@@ -188,12 +188,32 @@ A channel can be released and claimed again at any time while running. The frame
 does all of this for its own channel: see `frame_buf_config_dma` and
 `frame_buf_dma_reinit` in `src/os/ic/displays/frame_buf.c`.
 
+### Claims
+
+The framework's claim is the one that counts. It is taken in `board_claim_dma_ch` and given
+back in `dma_ch_release`, nowhere else. A port whose SDK keeps its own record is told
+through `hal_dma_ch_claim` and `hal_dma_ch_release`, and can keep a channel from being
+handed out at all with `hal_dma_ch_is_available` (the Pico SDK's own libraries claim DMA
+channels for themselves). Activating a channel that isn't claimed is an error.
+
+### Completion interrupts
+
+There are more channels than interrupt lines, so lines are shared. `dma_ch_irq_enable`
+turns on that channel's own request and, if it is the first channel on its line, the line
+itself; `dma_ch_irq_disable` does the reverse and switches the line off with the last
+channel. `dma->irq` is the line a channel is on, or NULL. Which line a channel uses is the
+port's choice (`hal_dma_ch_get_irq_inst_num`); on the rp2 it is `channel % NUM_DMA_IRQS`.
+The port's handler has to service every channel pending on the line.
+
+`on_finished` is emitted when a transfer completes, `on_aborted` when it is stopped with
+`dma_ch_abort`. Never both for one transfer.
+
 ### What a port provides for this
 
 - `hal_dma_ch_abort`: abort, then the same peripheral clean-up as its completion interrupt.
 - `hal_dma_ch_deactivate`: undo `hal_dma_ch_activate`. Must not give up any claim.
 - `hal_dma_ch_release` (optional): give up the SDK's own claim, if it has one.
+- `hal_dma_ch_claim`, `hal_dma_ch_is_available` (optional): see Claims.
+- `hal_dma_ch_get_irq_inst_num`, `hal_dma_ch_irq_set_enabled`: see Completion interrupts.
 
-Known limits are in [TODO.md](../../../TODO.md) §13, the main one being that on the rp2
-only channels 0 to 3 can have a completion interrupt and two channels can't share an
-interrupt line.
+Open items are in [TODO.md](../../../TODO.md) §13.

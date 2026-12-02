@@ -37,8 +37,6 @@ volatile static void __dma_irq3_handler();
 #define DMA_CH_IRQN(channel) \
 (channel % NUM_DMA_IRQS)
 
-#define DMA_IRQ_INST_TO_DMA_CH(_irq_inst_num) \
-    ((inst_num_t)(_irq_inst_num - DMA_IRQ_0))
 
 
 // rp2040 has 2 DMA IRQs
@@ -332,8 +330,9 @@ code_t hal_dma_ch_activate(dma_channel_t *dma) {
         }
     } else {
         if (!dma_channel_is_claimed(dma->channel)) {
-            warn("dma channel %i is not yet claimed, attempting to claim now", dma->channel);
-            dma_channel_claim(dma->channel);
+            // this used to claim it here with a warning, which hid a caller using a channel
+            // it had released. claim with board_claim_dma_ch / board_claim_available_dma_ch.
+            return error(CODE_INVALID_STATE, "dma channel %i is not claimed, it can't be activated", dma->channel);
         }
     }
 
@@ -509,14 +508,18 @@ code_t hal_dma_deinit(dma_channel_t *dma) {
     return CODE_UNIMPLEMENTED;
 }
 
-code_t hal_board_claim_available_dma_ch(board_t *self, inst_num_t *ch_out) {
-    int result = dma_claim_unused_channel(false);
-    if (result < 0) {
-        return error(CODE_CLAIM_FAIL, "failed to claim any unused dma channel");
-    } else {
-        *ch_out = result;
-    }
+// the SDK keeps its own record of claimed channels, which its libraries use too (the CYW43
+// driver and the SHA-256 code take channels for themselves). these keep it in step with
+// the framework's claims, and keep the framework off channels the SDK has given out.
+bool hal_dma_ch_is_available(dma_channel_t *dma) {
+    return !dma_channel_is_claimed(dma->channel);
+}
 
+code_t hal_dma_ch_claim(dma_channel_t *dma) {
+    if (dma_channel_is_claimed(dma->channel)) {
+        return error(CODE_CLAIM_FAIL, "dma channel %i is already claimed in the SDK", dma->channel);
+    }
+    dma_channel_claim(dma->channel);
     return CODE_SUCCESS;
 }
 
@@ -560,47 +563,48 @@ code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout) {
 static code_t(*__on_irq_transfer_finished)(dma_channel_t *self) = NULL;
 static event_t *__on_manual_transfer_finished = NULL;
 
+// One handler per DMA interrupt line. A line is shared by every channel routed to it
+// (channel % NUM_DMA_IRQS, see DMA_CH_IRQN), so this services every channel that is
+// pending on the line, not just the first. A channel that completes while this runs keeps
+// the line asserted and the handler is entered again, so nothing is missed.
 volatile static void __dma_irq_handler(uint8_t irqn) {
-    irq_t *irq = NULL;
+    irq_t *irq = board_get_irq(sys.board, DMA_IRQ_0 + irqn);
+    uint handled = 0;
+
+    if (irq != NULL) {
+        irq_begin_active(irq);
+    }
 
     for (int ch = 0; ch < sys.board->dma.channel_count; ch++) {
-        if (dma_irqn_get_channel_status(irqn, ch)) {
-            dma_irqn_acknowledge_channel(irqn, ch);
+        if (!dma_irqn_get_channel_status(irqn, ch)) {
+            continue;
+        }
 
-            dma_channel_t *dma = &sys.board->dma.channels[ch];
-            irq = dma->irq;
-            irq_begin_active(irq);
-            dma->status = DMA_CH_STATUS_IDLE;
+        dma_irqn_acknowledge_channel(irqn, ch);
+        handled++;
 
-            __dma_transfer_finished(dma);
+        dma_channel_t *dma = &sys.board->dma.channels[ch];
+        dma->status = DMA_CH_STATUS_IDLE;
 
-            // this is called in the base io/dma code i think the intent was
-            // to relieve the hal layer from having to implement this 
-            // but maybe it's confusing and too easy to double fire it?
-// #if OS_CAPS(CORE_EVENTS)
-//             event_emit(&dma->on_finished, dma, NULL);
-// #endif
+        __dma_transfer_finished(dma);
 
-            if (__on_irq_transfer_finished != NULL) {
-                // call back to parent code to inform it that the transfer is finished
-                __on_irq_transfer_finished(dma);
-            } else {
-                if (sys.board->dma.channels[ch].irq != NULL) {
-                    event_manager_emit(&sys.board->dma.channels[ch].irq->events, &IRQ_EVENT_DMA_FINISHED, 
-                        dma->irq, dma);
-                } else {
-                    error(CODE_NULL_REF, "dma channel %i has no irq callback", ch);
-                }
-            }
-            
-            goto cleanup; // assumes there is only 1 event per channel per irqn
+        if (__on_irq_transfer_finished != NULL) {
+            // call back to parent code to inform it that the transfer is finished
+            __on_irq_transfer_finished(dma);
+        } else if (irq != NULL) {
+            // the channel goes with the event: the line's subscribers are shared
+            event_manager_emit(&irq->events, &IRQ_EVENT_DMA_FINISHED, irq, dma);
+        } else {
+            error(CODE_NULL_REF, "dma channel %i has no irq callback", ch);
         }
     }
 
-    // if we reach here we didn't find a channel resonsible for the irq event...
-    error(CODE_NULL_REF, "unable to ack dma_irqn%u, no dma channel claimed status", irqn);
+    if (handled == 0) {
+        // can happen legitimately: an abort acknowledges a channel that was about to be
+        // serviced. anything else would keep the line asserted and bring us straight back.
+        warn("dma_irq%u: entered with no channel pending", irqn);
+    }
 
-cleanup:
     if (irq != NULL) {
         irq_end_active(irq);
     }
@@ -625,98 +629,59 @@ volatile static void __dma_irq3_handler() {
 #endif
 
 
+// the interrupt line this channel reports on. lines are shared: channel % NUM_DMA_IRQS.
 code_t hal_dma_ch_get_irq_inst_num(dma_channel_t *self, inst_num_t *out_irq_inst) {
     validatec(self != NULL && out_irq_inst != NULL, CODE_NULL_REF);
-    
-    if (self->irq == NULL) {
-        // uint irqn = DMA_CH_IRQN(self->channel);
-        // if (out_irq_inst == NULL) {
-        //     inst_num_t tmp;
-        //     out_irq_inst = &tmp;
-        // }
-        inst_num_t inst_num = DMA_CH_IRQ_INST(self->channel);
 
-        if (!board_irq_inst_num_is_valid(self->ctrl->board, inst_num)) {
-            return error(CODE_INVALID_INST, "hal_dma_ch_get_irq_inst_num: invalid irq inst %i for dma channel %i", 
-                inst_num, self->channel);
-        }
-        
-        // if we simply send the inst_num back to the io lib, it will call hal_irq_enable
-        // which will result in irq calling into rp2_dma_ch_irq_set_enabled().
-        // it may seem redundant, but this keeps the irq code in control of enabling/disabling the irq
-        // and keeps the hal dma code from having to know about the irq manager as much as possible
-        // so we just return the inst_num and let the io lib handle the rest
-        *out_irq_inst = inst_num;
+    inst_num_t inst_num = DMA_CH_IRQ_INST(self->channel);
 
-        return CODE_SUCCESS;
-        
-        // self->irq = board_get_irq(board_get_local(), inst_num);
-
-        // if (self->irq == NULL) {
-        //     return error(CODE_INVALID_INST, "hal_dma_ch_get_irq_inst_num: failed to get IRQ for inst %i", *out_irq_inst);
-        // }
-    } else {
-        return error(CODE_INVALID_STATE, "hal_dma_ch_get_irq_inst_num: dma channel %i already has an irq assigned to it", self->channel);
+    if (!board_irq_inst_num_is_valid(self->ctrl->board, inst_num)) {
+        return error(CODE_INVALID_INST, "hal_dma_ch_get_irq_inst_num: invalid irq inst %i for dma channel %i", 
+            inst_num, self->channel);
     }
 
-    // if (self->irq != NULL) {
-    //     // set the handler since the io lib can't know about it, otherwise we will set
-    //     // it inside rp2_dma_ch_irq_set_enabled when the irq is enabled
-    //     try_fail(irq_set_handler(self->irq, enabled ? DMA_IRQN_HANDLER(self->channel) : NULL));
-    // }
-
-    // if (enabled) {
-    //     return irq_enable(self->irq);
-    // } else {
-    //     return irq_disable(self->irq);
-    // }
-
-    // return CODE_UNHANDLED; // force the io lib to enable irq normally
-    
-    // dma_irqn_set_channel_enabled(irqn, self->channel, enabled);
-    // irq_set_exclusive_handler(*out_irq_inst, enabled ? DMA_IRQN_HANDLER(irqn) : NULL);
-    // irq_set_enabled(*out_irq_inst, enabled);
-
-    // return CODE_SUCCESS;
+    *out_irq_inst = inst_num;
+    return CODE_SUCCESS;
 }
 
-code_t rp2_dma_ch_irq_set_enabled(irq_t *irq, bool enabled, inst_num_t *out_dma_inst) {
-    // TODO: this path is from the irq manager, not the dma channel
-    // not sure if this routce can/should be supported? or if it should be handled in the dma channel
-    inst_num_t dma_inst = DMA_IRQ_INST_TO_DMA_CH(irq->inst_num);
-    dma_channel_t *dma = board_get_dma_ch(board_get_local(), dma_inst);
+// this channel's own enable bit (INTE) on its line. the line's handler and its NVIC
+// enable belong to the irq layer: see rp2_dma_irq_line_prepare and hal_irq_enable.
+code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
+    validatec(self != NULL, CODE_NULL_REF);
 
-    if (dma == NULL) {
-        return error(CODE_INVALID_INST, "hal_irq_enable: failed to get DMA channel for irq %i", irq->inst_num);
+    uint irqn = DMA_CH_IRQN(self->channel);
+
+    if (enabled) {
+        // drop anything latched from before this channel was ours to listen to
+        dma_irqn_acknowledge_channel(irqn, self->channel);
+    }
+    dma_irqn_set_channel_enabled(irqn, self->channel, enabled);
+    if (!enabled) {
+        dma_irqn_acknowledge_channel(irqn, self->channel);
     }
 
-    if (dma->irq != irq) {
-        return error(CODE_INVALID_STATE, "hal_irq_enable: dma channel %i is not assigned to irq %i", 
-            dma->channel, irq->inst_num);
+    return CODE_SUCCESS;
+}
+
+// called by hal_irq_enable for a DMA interrupt line, before it installs irq->handler and
+// enables the line: makes sure the irq_t has this line's handler. it does not touch any
+// channel. channels are switched with hal_dma_ch_irq_set_enabled.
+code_t rp2_dma_irq_line_prepare(irq_t *irq) {
+    validatec(irq != NULL, CODE_NULL_REF);
+
+    int line = (int)irq->inst_num - (int)DMA_IRQ_0;
+    if (line < 0 || line >= (int)NUM_DMA_IRQS) {
+        return error(CODE_INVALID_INST, "irq %i is not a DMA interrupt line", irq->inst_num);
     }
 
-    if (out_dma_inst != NULL) {
-        *out_dma_inst = dma_inst;
-    }
-
-    if (dma->irq->handler == NULL) {
-        // warn("dma channel %i irq handler is NULL, setting it now", dma->channel);
-        void (*handler)(void) = enabled ? DMA_IRQN_HANDLER(dma->channel) : NULL;
-
-        if (enabled && handler == NULL) {
-            return error(CODE_INVALID_STATE, "hal_irq_enable: failed to get handler for dma channel %i", dma->channel);
+    if (irq->handler == NULL) {
+        void (*handler)(void) = DMA_IRQN_HANDLER(line);
+        if (handler == NULL) {
+            return error(CODE_INVALID_STATE, "no handler for DMA interrupt line %i", line);
         }
-        
-        try_fail(irq_set_handler(dma->irq, handler));
+        try_fail(irq_set_handler(irq, handler));
     }
 
-    uint irqn = DMA_CH_IRQN(dma->channel);
-
-    // IMPORTANT: the irq_index here is NOT the same as the irq inst_num...
-    // irq_index is 0 for DMA_IRQ_0, 1 for DMA_IRQ_1, etc., it doesn't care the
-    // irq inst_num, just which irq it is in the sequence of dma irqs
-    dma_irqn_set_channel_enabled(irqn, dma->channel, enabled);
-    
     return CODE_SUCCESS;
 }
 

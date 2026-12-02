@@ -92,7 +92,8 @@ extern board_t BOARD_LOCAL;
 extern code_t hal_board_init(board_t *board);
 extern code_t hal_board_after_init(board_t *board);
 #if OS_CAPS(IO_DMA)
-extern code_t hal_board_claim_available_dma_ch(struct __board *self, inst_num_t *dma_ch_out);
+// hal_board_claim_available_dma_ch is gone: the board finds a free channel itself and asks
+// the port through hal_dma_ch_is_available and hal_dma_ch_claim (t3/hal/dma.h).
 #endif
 #if OS_CAPS(IO_CPU)
 extern cpu_core_t *hal_board_get_available_cpu_core(board_t *self);

@@ -154,7 +154,7 @@ static code_t __frame_buf_begin_write(frame_buf_t *self, uint8_t buf_index) {
     // buffered, they will be the same)
     code_t result = __frame_buf_lock(self, __frame_buf_current_write_index(self));
 
-    if (result == CODE_RESOURCE_UNAVAILABLE || self->is_dma_writing) {
+    if (result == CODE_RESOURCE_UNAVAILABLE || self->is_writing) {
         // is_write_pending indicates that when the frame buffer is unlocked, it should immediately
         // begin another write to the display
         self->is_write_pending = true;
@@ -188,7 +188,7 @@ static code_t __frame_buf_write_to_dbus(frame_buf_t *self, display_bus_t *dbus, 
             __frame_buf_unlock(self, __frame_buf_current_read_index(self));
             return error(_os_code, "__frame_buf_write_to_display_area: DMA channel not ready to start");
         }
-        self->is_dma_writing = true;
+        self->is_writing = true;
         display_bus_set_mode(dbus, DBUS_MODE_DATA);
         if_not_try(dma_ch_start(self->dma)) {
             __frame_buf_unlock(self, __frame_buf_current_read_index(self));
@@ -198,9 +198,12 @@ static code_t __frame_buf_write_to_dbus(frame_buf_t *self, display_bus_t *dbus, 
         return CODE_IN_PROGRESS;
     } else {
 #endif
+        self->is_writing = true;
         code_t result = display_bus_write_data(dbus, buf, buf_len);
-        __frame_buf_unlock(self, __frame_buf_current_read_index(self));
+        self->is_writing = false;
 
+        try(__frame_buf_unlock(self, __frame_buf_current_read_index(self)));
+        
         if (FAILURE) {
             return error(result, "__frame_buf_write_to_display_area: failed to write to display bus");
         } else {
@@ -599,7 +602,7 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
     self->is_locked[1] = false;
 #if OS_CAPS(IO_DMA)
     self->dma = NULL;
-    self->is_dma_writing = false;
+    self->is_writing = false;
     self->auto_update_dma = false;
     self->auto_update_func = NULL;
 #endif
@@ -616,6 +619,7 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
 
 #if OS_CAPS(CORE_EVENTS)
     event_init(&self->write_complete);
+    event_init(&self->write_aborted);
     event_init(&self->rotation_changed);
     event_init(&self->buffer_swapped);
 #endif
@@ -730,7 +734,7 @@ static code_t __frame_buf_unlock(frame_buf_t *self, sindex_t index) {
         self->is_locked[index] = false;
         return CODE_SUCCESS;
     } else {
-        return CODE_INVALID_ACTION;
+        return CODE_NO_CHANGE;
     }
 }
 
@@ -738,7 +742,7 @@ static code_t __frame_buf_unlock(frame_buf_t *self, sindex_t index) {
 
 static void __frame_buf_auto_update_handler(timed_func_t *timer) {
     frame_buf_t *self = (frame_buf_t *)timer->state;
-    self->is_dma_writing = false;
+    self->is_writing = false;
     __frame_buf_unlock(self, __frame_buf_dma_index(self));
 
 #if OS_CAPS(CORE_EVENTS)
@@ -757,7 +761,7 @@ static void __frame_buf_auto_update_handler(timed_func_t *timer) {
 static void __frame_buf_dma_finished(event_args_t *eargs) {
     frame_buf_t *self = (frame_buf_t *)eargs->state;
 
-    if (!self->is_dma_writing) {
+    if (!self->is_writing) {
         // TODO: this could be a legitimate case if the user calls frame_buf_update manually, that will
         // call this function if it catches the frame when the dma completes and somehow this event has
         // not been raised yet. need to consider further
@@ -776,7 +780,7 @@ static void __frame_buf_dma_finished(event_args_t *eargs) {
     } else {
         // TODO: this should probably just use the auto_update_func regardless. this introduces
         // a chance that the event handler does too much work on an IRQ context
-        self->is_dma_writing = false;
+        self->is_writing = false;
         sindex_t buf_index = __frame_buf_dma_index(self);
         if (__buf_index_is_invalid(self, buf_index)) {
             warn("frame_buf_dma_finished: no dma index found, cannot unlock frame buffer");
@@ -800,9 +804,34 @@ static void __frame_buf_dma_finished(event_args_t *eargs) {
     }
 }
 
+// The DMA transfer of a frame was stopped before it finished. An abort is an explicit
+// "stop", so this only cleans up and nothing restarts by itself:
+//  - the frame is not reported as written (no write_complete, no draw-completed on the
+//    surface). write_aborted is emitted instead.
+//  - a write that was waiting for this one to finish is dropped, and auto-update does not
+//    send another frame. the auto_update_dma setting itself is left alone: the next
+//    explicit write starts things again.
+//  - the buffers are unlocked, so that next write can happen.
 static void __frame_buf_dma_aborted(event_args_t *eargs) {
-    warn("frame_buf_dma_aborted: DMA transfer was aborted");
-    __frame_buf_dma_finished(eargs);
+    frame_buf_t *self = (frame_buf_t *)eargs->state;
+
+    if (self == NULL || !self->is_writing) {
+        return;
+    }
+
+    warn("frame_buf: the DMA transfer of a frame was aborted, the frame is lost");
+
+    self->is_writing = false;
+    self->is_write_pending = false;
+    for (sindex_t i = 0; i < 2; i++) {
+        if (self->buffers[i] != NULL && self->is_locked[i]) {
+            self->is_locked[i] = false;
+        }
+    }
+
+#if OS_CAPS(CORE_EVENTS)
+    event_emit(&self->write_aborted, self, NULL);
+#endif
 }
 
 // Stops using the DMA channel the frame buffer has, leaving the frame buffer in a state
@@ -828,7 +857,7 @@ static code_t __frame_buf_dma_detach(frame_buf_t *self, bool release) {
         result = _os_code;
     }
 
-    self->is_dma_writing = false;
+    self->is_writing = false;
     self->is_write_pending = false;
     for (sindex_t i = 0; i < 2; i++) {
         if (self->buffers[i] != NULL && self->is_locked[i]) {
@@ -1109,6 +1138,7 @@ code_t frame_buf_update(frame_buf_t *self) {
     validatec(self != NULL, CODE_NULL_REF);
     validatec(self->display != NULL, CODE_NULL_REF);
 
+#if OS_CAPS(IO_DMA)
     if (self->dma != NULL) {
         if (self->dma->irq != NULL) {
             if (self->dma->on_finished.subscriber_count > 0) {
@@ -1118,26 +1148,36 @@ code_t frame_buf_update(frame_buf_t *self) {
             }
         }
 
-        if (self->is_dma_writing) {
-            if (dma_ch_is_busy(self->dma)) {
-                return CODE_IN_PROGRESS;
-            } else {
-                // dma was writing and is no longer busy, manually trigger the write complete event
-                event_args_t eargs = {
-                    .event = &self->dma->on_finished,
-                    .sender = self,
-                    .args = NULL,
-                    .state = self,
-                    .return_code = CODE_SUCCESS,
-                    .result = NULL
-                };
-                __frame_buf_dma_finished(&eargs);
-            }
+        if (self->is_writing) {
+            if (self->dma != NULL) {
+                if (dma_ch_is_busy(self->dma)) {
+                    return CODE_IN_PROGRESS;
+                } else {
+                    // dma was writing and is no longer busy, manually trigger the write complete event
+                    event_args_t eargs = {
+                        .event = &self->dma->on_finished,
+                        .sender = self,
+                        .args = NULL,
+                        .state = self,
+                        .return_code = CODE_SUCCESS,
+                        .result = NULL
+                    };
+                    __frame_buf_dma_finished(&eargs);
+                }
+            } 
         }
         return CODE_SUCCESS;
+    } else
+#endif
+    if (self->is_writing) {
+        // The frame buffer is currently being written to, but should be synchronously updated,
+        // so if we reach this it indicates it came from another context attempting to update while a write is in progress?
+        // warn about this situation?
+        warn("frame_buf_update: attempted to update while a synchronous write is in progress");
+        return CODE_IN_PROGRESS;
+    } else {
+        return CODE_NO_CHANGE;
     }
-
-    return CODE_NO_CHANGE;
 }
 
 // Tears down and sets up again the DMA channel the frame buffer already has, keeping the
@@ -1148,7 +1188,7 @@ code_t frame_buf_update(frame_buf_t *self) {
 code_t frame_buf_dma_reinit(frame_buf_t *self) {
     validate_not_null(self, self->dma);
 
-    if (self->is_dma_writing) {
+    if (self->is_writing) {
         // the transfer may be done with only its completion missed: pick that up first
         try(frame_buf_update(self));
 
@@ -1173,16 +1213,22 @@ code_t frame_buf_dma_reinit(frame_buf_t *self) {
 float frame_buf_get_write_progress(frame_buf_t *self) {
     validatec(self != NULL, CODE_NULL_REF);
 
-    if (self->dma == NULL) {
-        return self->is_write_pending ? 0.0f : 1.0f;
-    } else {
-        if (self->is_dma_writing) {
+#if OS_CAPS(IO_DMA)
+    if (self->dma != NULL) {
+        if (self->is_writing) {
             len_t remaining = hal_dma_ch_get_transfer_remaining(self->dma);
             return 1.0f - ((float)remaining / (float)self->reader.data->size);
         } else {
             return 0.0f;
         }
     }
+#else
+    // TODO: shouldn't currently be reaching here without some sort of asynchronous write capability (i.e. DMA)
+    // if user code calls this function without DMA support, it will always return 0.0f as no progress can be tracked.
+    // we could in theory track/report progress on underlying the bin_writer, but that is not implemented yet
+    // and would only be useful from a separate core or execution context that could monitor the progress independently.
+    return 0.0f;
+#endif
 }
 
 code_t frame_buf_await(frame_buf_t *self, ticks_t timeout) {

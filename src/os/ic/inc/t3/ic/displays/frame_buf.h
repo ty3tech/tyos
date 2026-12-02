@@ -32,9 +32,13 @@ typedef struct __frame_buf {
     bool is_locked[2];
     // is_write_pending indicates that when the frame buffer is unlocked, it should immediately
     // begin another write to the display
+    bool is_writing;
     bool is_write_pending;
 #if OS_CAPS(CORE_EVENTS)
     event_t write_complete;
+    // a frame that was being sent was stopped before it finished (the DMA transfer was
+    // aborted). the frame is lost and write_complete is NOT emitted for it.
+    event_t write_aborted;
     event_t rotation_changed;
     event_t buffer_swapped;
 #endif
@@ -42,7 +46,6 @@ typedef struct __frame_buf {
     dma_channel_t *dma;
     timed_func_t *auto_update_func;
     bool auto_update_dma;
-    bool is_dma_writing;
 #endif
 } frame_buf_t;
 

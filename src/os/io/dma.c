@@ -289,6 +289,14 @@ WEAK code_t hal_dma_ch_release(dma_channel_t *self) {
     return CODE_SUCCESS;
 }
 
+WEAK code_t hal_dma_ch_claim(dma_channel_t *self) {
+    return CODE_SUCCESS;
+}
+
+WEAK bool hal_dma_ch_is_available(dma_channel_t *self) {
+    return true;
+}
+
 code_t dma_ch_abort(dma_channel_t *self) {
     validatec(self != NULL, CODE_NULL_REF);
 
@@ -477,14 +485,41 @@ bool dma_ch_has_dest(dma_channel_t *self) {
 }
 
 #if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
+// DMA interrupt lines are shared: a port may report several channels on one irq_t. So:
+//  - each channel has its own enable (hal_dma_ch_irq_set_enabled), and dma->irq says
+//    which line it is on, or NULL when its interrupt is off.
+//  - the line is enabled with the first channel on it and disabled with the last.
+//  - there is one event subscription per line, not per channel. the channel a completion
+//    belongs to comes with the event.
+
+// for ports that report completion through the irq's event manager. eargs->args is the
+// channel that finished. (the rp2 port calls __dma_ch_on_irq_transfer_finished directly.)
 static void __dma_irq_handler(event_args_t *eargs) {
-    dma_channel_t *self = (dma_channel_t*)eargs->state;
-    self->status = DMA_CH_STATUS_IDLE;
-    event_emit(&self->on_finished, self, NULL);
+    dma_channel_t *dma = (dma_channel_t *)eargs->args;
+    if (dma == NULL) {
+        error(CODE_NULL_REF, "dma irq event without a channel");
+        return;
+    }
+    __dma_ch_transfer_finished(dma);
+}
+
+// how many channels have their interrupt enabled on this line
+static len_t __dma_irq_user_count(dma_ctrl_t *ctrl, irq_t *irq) {
+    len_t count = 0;
+    for (int i = 0; i < ctrl->channel_count; i++) {
+        if (ctrl->channels[i].irq == irq) {
+            count++;
+        }
+    }
+    return count;
 }
 
 WEAK code_t hal_dma_ch_get_irq_inst_num(dma_channel_t *self, inst_num_t *out_irq_inst) {
     return CODE_UNHANDLED;
+}
+
+WEAK code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
+    return CODE_SUCCESS;
 }
 
 code_t dma_ch_irq_enable(dma_channel_t *self) {
@@ -493,35 +528,45 @@ code_t dma_ch_irq_enable(dma_channel_t *self) {
     validatecsf(!dma_ch_is_busy(self), CODE_INVALID_STATE, "dma_ch%u must be idle before setting irq", self->channel);
 
     if (self->irq != NULL) {
-        // irq is already set can verify if it's still viable and use it instead but we shouldn't be reaching this
-        if (self->irq->enabled) {
-            return CODE_NO_CHANGE;
-        } else {
-            // TODO: verify the irq is still valid for this dma channel?
-            try_fail(irq_enable(self->irq));
-            return CODE_SUCCESS;
-        }
+        return CODE_NO_CHANGE;
     }
 
+    irq_t *irq = NULL;
     inst_num_t irq_inst = INST_NUM_INVALID;
     try_fail(hal_dma_ch_get_irq_inst_num(self, &irq_inst));
 
     if (board_irq_inst_num_is_valid(self->ctrl->board, irq_inst)) {
-        self->irq = board_get_irq(self->ctrl->board, irq_inst);
+        irq = board_get_irq(self->ctrl->board, irq_inst);
     }
 
-    if (self->irq == NULL) {
-        self->irq = board_get_irq_type(self->ctrl->board, IRQ_TYPE_DMA, self->channel);
+    if (irq == NULL) {
+        irq = board_get_irq_type(self->ctrl->board, IRQ_TYPE_DMA, self->channel);
     }
 
-    if (self->irq == NULL) {
-        return error(CODE_NULL_REF, "dma_ch%u irq is NULL after hal_dma_ch_get_irq_inst_num returned inst_num: %d", self->channel, irq_inst);
+    if (irq == NULL) {
+        return error(CODE_NULL_REF, "dma_ch%u has no irq (hal_dma_ch_get_irq_inst_num returned inst_num %d)", self->channel, irq_inst);
     }
 
-    try_fail(irq_enable(self->irq));
+    // the line, if this is the first channel on it
+    bool first_user = __dma_irq_user_count(self->ctrl, irq) == 0;
+    if (first_user && !irq->enabled) {
+        try_fail(irq_enable(irq));
+        event_manager_set_supported_events(&irq->events, &SEQUENCE(&IRQ_EVENT_DMA_FINISHED));
+        event_manager_subscribe(&irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler, self->ctrl);
+    }
 
-    event_manager_set_supported_events(&self->irq->events, &SEQUENCE(&IRQ_EVENT_DMA_FINISHED));
-    event_manager_subscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler, self);
+    // then this channel on the line
+    self->irq = irq;
+    if_not_try(hal_dma_ch_irq_set_enabled(self, true)) {
+        code_t result = _os_code;
+        self->irq = NULL;
+        if (first_user) {
+            event_manager_unsubscribe(&irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler);
+            event_manager_clear_supported_events(&irq->events);
+            try(irq_disable(irq));
+        }
+        return error(result, "dma_ch%u: failed to enable its interrupt", self->channel);
+    }
 
     return CODE_SUCCESS;
 }
@@ -531,17 +576,22 @@ code_t dma_ch_irq_disable(dma_channel_t *self) {
     validatecsf(self->status > DMA_CH_STATUS_UNINITIALIZED, CODE_INVALID_STATE, "dma_ch%u must be initialized before setting irq", self->channel);
     validatecsf(!dma_ch_is_busy(self), CODE_INVALID_STATE, "dma_ch%u must be idle before setting irq", self->channel);
 
-    if (self->irq == NULL || !self->irq->enabled) {
-        // TODO: irq is already null/disabled, but we should verify if the hardware IRQ is still
-        // active for this DMA channel and take appropriate action if needed
+    if (self->irq == NULL) {
         return CODE_NO_CHANGE;
     }
-    
-    try_fail(irq_disable(self->irq));
 
-    event_manager_unsubscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler);
-    event_manager_clear_supported_events(&self->irq->events);
+    irq_t *irq = self->irq;
+
+    // this channel first, so that it can't raise the line again while it is going down
+    try_fail(hal_dma_ch_irq_set_enabled(self, false));
     self->irq = NULL;
+
+    // then the line, if no other channel is still on it
+    if (__dma_irq_user_count(self->ctrl, irq) == 0 && irq->enabled) {
+        event_manager_unsubscribe(&irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler);
+        event_manager_clear_supported_events(&irq->events);
+        try_fail(irq_disable(irq));
+    }
 
     return CODE_SUCCESS;
 }

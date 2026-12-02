@@ -113,6 +113,15 @@ extern code_t hal_dma_ch_init(dma_channel_t *self, code_t(*on_irq_transfer_finis
 // any HAL-specific activation steps for the DMA channel would go here, HW locks or claims released,
 // status bits reset, etc.
 extern code_t hal_dma_ch_activate(dma_channel_t *dma);
+// Claims. The framework's own claim (board_claim_dma_ch) is the one that counts. These two
+// let a port keep its SDK's bookkeeping in step with it, and are both optional.
+//
+// false when the port knows the channel is taken by something outside the framework (an
+// SDK library that claimed it for itself). such a channel is never handed out.
+extern bool hal_dma_ch_is_available(dma_channel_t *dma);
+// records the claim in the port's SDK. called by board_claim_dma_ch after the framework's
+// claim succeeded. the counterpart is hal_dma_ch_release.
+extern code_t hal_dma_ch_claim(dma_channel_t *dma);
 // puts the channel's hardware back to an unconfigured state. the channel stays claimed: the
 // opposite of hal_dma_ch_activate, not of claiming. see hal_dma_ch_release.
 extern code_t hal_dma_ch_deactivate(dma_channel_t *dma);
@@ -133,7 +142,14 @@ uint32_t hal_dma_ch_get_transfer_remaining(dma_channel_t *self);
 code_t hal_dma_ch_change_src(dma_channel_t *dma);
 code_t hal_dma_ch_change_dst(dma_channel_t *dma);
 #if OS_CAPS(IO_IRQ)
+// which of the board's interrupts this channel's completion is reported on. several
+// channels may get the same answer: DMA interrupt lines are shared.
 extern code_t hal_dma_ch_get_irq_inst_num(dma_channel_t *self, inst_num_t *out_irq_inst);
+// turns this one channel's completion request on that line on or off. the line itself (its
+// handler, and whether the CPU takes it) is switched by the irq layer: on when the first
+// channel is enabled on it, off when the last is disabled. optional: the default does
+// nothing, for ports whose DMA has no per-channel enable.
+extern code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled);
 #endif
 
 #endif

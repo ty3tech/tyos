@@ -219,17 +219,10 @@ code_t hal_irq_enable(irq_t *self) {
         //     return CODE_UNHANDLED;
         // }
 
-        inst_num_t dma_inst; // = DMA_IRQ_INST_TO_DMA_CH(self->inst_num);
-        result = rp2_dma_ch_irq_set_enabled(self, true, &dma_inst);
-
-        if (self->sub_inst_num != dma_inst) {
-            warn("hal_irq_enable: DMA IRQ inst %i does not match expected dma channel %i", self->inst_num, dma_inst);
-            self->sub_inst_num = dma_inst;
-        }
-        // // return error(CODE_INVALID_ACTION, "hal_irq_enable: DMA IRQ must be enabled using hal_dma_ch_get_irq_inst_num instead of hal_irq_enable");
-        // warn("hal_irq_enable: DMA IRQ must be enabled using hal_dma_ch_get_irq_inst_num instead of hal_irq_enable");
-        // // result = rp2_dma_ch_irq_set_enabled(self, true);
-        // return CODE_UNHANDLED;
+        // a DMA line is shared by several channels. only the line is set up here (its
+        // handler; the NVIC enable follows below). each channel's own enable bit is
+        // switched by the DMA layer through hal_dma_ch_irq_set_enabled.
+        result = rp2_dma_irq_line_prepare(self);
 #endif
     } else if (self->type == IRQ_TYPE_USER) {
         if (self->inst_num < RP2_USER_IRQ_MIN) {
@@ -286,11 +279,8 @@ code_t hal_irq_disable(irq_t *self) {
         result = rp2_gpio_irq_enable(self->sub_inst_num, self->event_types, false);
 #endif
     } else if (self->type == IRQ_TYPE_DMA) {
-#if OS_CAPS(IO_DMA)
-        // also clear the channel's own enable bit for this line (INTE). without this only
-        // the NVIC line was switched off below, and the channel kept raising the request.
-        result = rp2_dma_ch_irq_set_enabled(self, false, NULL);
-#endif
+        // nothing channel-specific: the DMA layer has already switched off the last
+        // channel on this line (hal_dma_ch_irq_set_enabled). the line goes off below.
     } else if (self->type == IRQ_TYPE_PIO) {
         
     } else {
