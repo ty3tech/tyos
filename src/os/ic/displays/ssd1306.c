@@ -3,6 +3,34 @@
 
 #if OS_CAPS(IC_DISPLAYS_SSD1306)
 
+
+static const byte_t __ssd1306_init_seq[] = {
+    DBUS_BEGIN_SEQ(),           /* enable chip, delay is part of the transfer start */
+    
+    DBUS_C(0xae),              /* display off */
+    DBUS_CA(0xd5, 0x80),		/* clock divide ratio (0x0=1) and oscillator frequency (0x8) */
+    DBUS_CA(0xa8, 0x3f),		/* multiplex ratio: self.height - 1 */
+    DBUS_CA(0xd3, 0x00),		/* display offset */
+    DBUS_C(0x40),		                /* set display start line to 0 */
+    DBUS_CA(0x8d, 0x14),		/* [2] charge pump setting (p62): 0x14 enable, 0x10 disable, SSD1306 only, should be removed for SH1106 */
+    DBUS_C(0xa1),				/* segment remap a0/a1*/
+    DBUS_C(0xc8 | 0x00),				/* c0: scan dir normal, c8: reverse */
+    DBUS_CA(0xda, 0x12),		/* com pin HW config, sequential com pin config (bit 4), disable left/right remap (bit 5) */
+    DBUS_CA(0x81, 0xff), 		/* [2] set contrast control */
+    DBUS_CA(0xd9, 0xf1), 		/* [2] pre-charge period 0x22/f1*/
+    DBUS_CA(0xdb, 0x30), 		/* vcomh deselect level */  
+    DBUS_C(0xa4),				/* output ram to display */
+    DBUS_C(0xa6),	
+    DBUS_DLY(100),			/* none inverted normal display mode */
+    DBUS_C(0xaf),		                /* display on */
+    DBUS_DLY(100),			/* none inverted normal display mode */
+    DBUS_CA(0x20, 0x00),		/* horizontal addressing mode */
+
+
+    DBUS_END_SEQ()             			/* end of sequence */
+};
+
+
 static len_t __calc_px_buf_size(display_t *display, size2_t area) {
     if (display == NULL) {
         error(CODE_NULL_REF, "display is NULL");
@@ -99,7 +127,7 @@ display_driver_t display_driver_ssd1306 = {
             .data_mode_byte = NULLABLE_EMPTY(uint8), // it is set in __ssd1306_set_addr_win_seq
         }
     },
-    .init_seq = __ssd1306_128x64_noname_init_seq_cpy,
+    .init_seq = __ssd1306_init_seq,
     .set_addr_win_seq = __ssd1306_set_addr_win_seq,
     // use default sequences for the rest
     .reset_seq = NULL,

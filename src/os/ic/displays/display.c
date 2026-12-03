@@ -62,8 +62,11 @@ static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_
     display_addressing_mode_t addr_mode = display_get_addressing_mode(self);
 
     if (bitdepth < 8) {
+        // several pixels share a byte, and the display addresses the bytes ("pages" on
+        // the SSD1306 family: 8 rows of pixels each). the window is every page that the
+        // rows y0 to y0 + h - 1 touch, so a window less than a page high is still one page.
+        row_end = (y0 + (h - 1)) / (8 / bitdepth);
         y0 /= (8 / bitdepth);
-        row_end = y0 + (((h / (8 / bitdepth))) - 1);
     } else {
         row_end = y0 + (h - 1);
     }
@@ -637,14 +640,15 @@ static code_t __display_alloc_px_data(display_t *self, dim_t w, dim_t h, byte_t 
     bool is_allocd = false; \
     try_fail(__display_alloc_px_data(self, w, h, &px_data, &px_data_start)); \
     is_allocd = px_data != NULL; \
-    if (px_data == NULL) { \
-        if (CFG_IC_DISPLAYS_PX_BUF_ALWAYS_ALLOC) { \
-            px_data = MALLOC0(__total_px); \
-            is_allocd = px_data != NULL; \
-        } else { \
-            byte_t tmp[__total_px]; \
-            px_data = tmp; \
-        } \
+    if (px_data == NULL && CFG_IC_DISPLAYS_PX_BUF_ALWAYS_ALLOC) { \
+        px_data = MALLOC0(__total_px); \
+        is_allocd = px_data != NULL; \
+    } \
+    /* declared here and not inside an if: it has to live until __DISPLAY_END_WRITE */ \
+    byte_t __px_stack[(px_data == NULL && !CFG_IC_DISPLAYS_PX_BUF_ALWAYS_ALLOC) ? __total_px : 1]; \
+    if (px_data == NULL && !CFG_IC_DISPLAYS_PX_BUF_ALWAYS_ALLOC) { \
+        memset(__px_stack, 0, sizeof(__px_stack)); \
+        px_data = __px_stack; \
     } \
     if (px_data == NULL) { \
         return error(CODE_ALLOC_FAIL, "failed to alloc px_data for fill_rect"); \
@@ -727,87 +731,47 @@ code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, 
 
             __DISPLAY_END_WRITE();
         } else {
-            // TODO: this makes big assumptions about the ram format of the display
-            // currently this assumes "Vertical Addressimg Mode" in the way that it works
-            // for the ssd1309. This may not be the case for all displays, and this will
-            // need to be adjusted and a parameter will need to be set to indicate
-            // the order of bits, i.e. COL_PAGE vs ROW_PAGE
-            divmodu32_result_t divmod = divmodu32(y, 8);
-            pt1_t ybyte_start = divmod.quotient;
-            pt1_t ybit_start = divmod.remainder;
-            divmod = divmodu32(y + h, 8);
-            pt1_t ybyte_end = divmod.quotient;
-            pt1_t ybit_end = divmod.remainder;
+            // The display RAM is 1 byte for 8 pixels on top of each other (a "page" is 8
+            // rows, bit 0 is the top one), and the window set above is whole pages. see
+            // "1-bit buffers" in frame_buf.c.
+            //
+            // The display can't be read back on SPI or I2C, so the pixels that share a
+            // byte with the rect but are outside of it can't be kept: they are cleared.
+            // use a frame buffer where that matters.
+            pt1_t y_last = y + h - 1;
+            pt1_t page_start = y / 8;
+            pt1_t page_end = y_last / 8;
+            pt1_t page, bx;
+            bool by_column = display_get_addressing_mode(self) == DISPLAY_ADDRESSING_MODE_VERTICAL;
 
-            pt1_t bit = 0, bit_start = 0, bit_end = 0;
-
-            byte_t px = 0;
-            pt1_t bx, by;
+            // the buffer holds one byte per column of every page the rect touches, which
+            // is what a rect of whole pages needs. __DISPLAY_BEGIN_WRITE sizes it from h.
+            h = ((page_end - page_start) + 1) * 8;
 
             __DISPLAY_BEGIN_WRITE();
-            // byte_t *px_data = NULL; \
-            // byte_t *px_data_start = NULL; \
-            // bool is_allocd = false; \
-            // try_fail(__display_alloc_px_data(self, w, h, &px_data, &px_data_start)); \
-            // is_allocd = px_data != NULL; \
-            // if (px_data == NULL) { \
-            //     byte_t tmp[__total_px]; \
-            //     px_data = tmp; \
-            // } \
-            // if (px_data == NULL) { \
-            //     return error(CODE_ALLOC_FAIL, "failed to alloc px_data for fill_rect"); \
-            // } else { \
-            //     if (self->driver->init_px_buf != NULL) { \
-            //         px_data_start = self->driver->init_px_buf(self, px_data, __total_px); \
-            //     } else { \
-            //         px_data_start = px_data; \
-            //     } \
-            // }
-            
-            // byte_t *px = px_data_start;
-            // pt1_t buf_index, y_start_index, x_start_index;
 
-            for (bx = x; bx < (x + w); bx++) {
-                for (by = ybyte_start; by <= ybyte_end; by++) {
-                    // buf_index = (bx * (self->height / 8)) + by;
-                    // px = &px_data_start[buf_index];
+            #define __PAGE_BYTE(_page) (is_color \
+                ? (byte_t)((0xff << ((_page) == page_start ? (y % 8) : 0)) \
+                    & (0xff >> (7 - ((_page) == page_end ? (y_last % 8) : 7)))) \
+                : 0x00)
 
-                    bit_start = by == ybyte_start ? ybit_start : 0;
-                    bit_end = by == ybyte_end ? ybit_end : 8;
-
-                    // TODO: SPI ssd1309 driver doesn't support read, so we have no way
-                    // to know the color data here...
-                    // start with the current data in the frame buffer to blend in the new color
-                    // px_data = px_data_start[buf_index];
-
-                    // px_data = 0;
-
-                    for (bit = bit_start; bit < bit_end; bit++) {
-                        if (is_color) {
-                            px |= (0x01 << bit);
-                        } else {
-                            px &= ~(0x01 << bit);
-                        }
+            // the bytes go out in the order the display walks its RAM
+            if (by_column) {
+                for (bx = 0; bx < w; bx++) {
+                    for (page = page_start; page <= page_end; page++) {
+                        *px_data_start++ = __PAGE_BYTE(page);
                     }
-
-                    *px_data_start = px;
-                    px_data_start++;
+                }
+            } else {
+                for (page = page_start; page <= page_end; page++) {
+                    for (bx = 0; bx < w; bx++) {
+                        *px_data_start++ = __PAGE_BYTE(page);
+                    }
                 }
             }
 
-            // if (px_data == px_data_start) {
-            //     return error(CODE_INVALID_STATE, "no pixel data written for fill_rect");
-            // }
+            #undef __PAGE_BYTE
 
-
-            // code_t result = display_bus_write_data(&self->bus, px_data, __total_px);
-
-            // BUG: for some reason, this code path does not work with a stack allocated px_data
-            // everything works fine up to this point, but the display_bus_write_data call
-            // does not recieve the correct data.
-            // mallocing the px_data works fine...
-            // the code path above (filling the entire screen) works fine with stack allocation....
-            // need to investigate further....
             __DISPLAY_END_WRITE();
         }
     } else {
@@ -874,31 +838,16 @@ code_t display_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1_t y, color
 
     self->set_addr_win(self, x, y, 1, 1);
 
-    // TODO: test bitdepth == 1
     if (bitdepth == 1) {
-        // TODO: this makes big assumptions about the ram format of the display
-        // currently this assumes "Vertical Addressimg Mode" in the way that it works
-        // for the ssd1309. This may not be the case for all displays, and this will
-        // need to be adjusted and a parameter will need to be set to indicate
-        // the order of bits, i.e. COL_PAGE vs ROW_PAGE
-        divmodu32_result_t divmod = divmodu32(y, 8);
-        // pt1_t buf_index = (x * (self->height / 8)) + divmod.quotient;
-
-        // TODO: SPI ssd1309 driver doesn't support read, so we have no way
-        // to know the color data here...
-        // start with the current data in the frame buffer to blend in the new color
-        // px_data = self->writer.data->buf[buf_index];
-        // byte_t px_data = self->writer.data->buf[buf_index];
-        // byte_t px_data = 0;
-
+        // the window is the one byte that holds the pixel: 8 pixels on top of each
+        // other, bit 0 the top one (see "1-bit buffers" in frame_buf.c).
+        //
+        // The display can't be read back on SPI or I2C, so the other 7 pixels of that
+        // byte can't be kept: they are cleared. use a frame buffer to draw pixel by pixel.
         dim_t w = 1, h = 1;
         __DISPLAY_BEGIN_WRITE();
 
-        if (color_meets_mono_threshold(color)) {
-            *px_data_start |= (0x01 << divmod.remainder);
-        } else {
-            *px_data_start &= ~(0x01 << divmod.remainder);
-        }
+        *px_data_start = color_meets_mono_threshold(color) ? (0x01 << (y % 8)) : 0x00;
 
         __DISPLAY_END_WRITE();
     } else if (bitdepth < 8) {

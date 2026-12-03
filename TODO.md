@@ -638,8 +638,20 @@ Open:
       - The font test's font rotation state and the shapes test's counters are still
         file-level and shared between displays. Harmless so far.
       - The I2C display's frame is a blocking write (§9d), so it slows the SPI display.
-      - What the SSD1306 shows has not been looked at by anyone yet: the checks were
-        the bytes sent, the acknowledgements and the status byte (display on).
+      - The SSD1306 renders, but the first look (2026-12-03) showed rows drawn as
+        vertical strokes: the frame buffer packed 1-bit pixels 8 per byte side by
+        side, and the controller has them on top of each other. Fixed in
+        `frame_buf.c` (`__frame_buf_mono_index`), see "1-bit displays" in
+        `src/os/ic/displays/README.md`. To confirm by eye: pixel flood fills row by
+        row from the top left, and the picture is not mirrored or upside down (if it
+        is, that is `0xa0`/`0xa1` and `0xc0`/`0xc8` in the init sequence).
+      - 1-bit drawing without a frame buffer (`display_draw_px`, `display_fill_rect`)
+        was corrected in the same change but has not been run: page range of the
+        address window, byte order per addressing mode, buffer size of a partial
+        fill, and a stack buffer that was used after its scope ended. No test
+        selects that path at the moment (`px_flood.c` has the line commented out).
+      - 1-bit frame buffers have not been checked with a rotation other than 0, and
+        page addressing mode is not implemented.
 - [ ] `managed_display_config_t` has `rotation`, `resolution` and `color_mode`, and so
       does the `display_config` inside it. The manager copies the outer ones over the
       inner ones. One set should go.

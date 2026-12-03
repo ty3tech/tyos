@@ -76,7 +76,8 @@ panel that is almost black but still shows a faint picture.
 
 > Checked on 2026-12-03 with a 128x64 SSD1306 module at address 0x3c on a Pico 2, with a
 > frame buffer and without DMA. The bytes below were read back from the firmware and
-> every transfer was acknowledged. Drawing without a frame buffer has not been checked.
+> every transfer was acknowledged. Drawing without a frame buffer has not been checked
+> (see "1-bit displays" below).
 
 An I2C display is an `i2c_slave_t` on a bus (see
 [src/os/io/README.md](../../io/README.md#i2c)). With the display manager:
@@ -115,6 +116,42 @@ mode, and the display bus (`__display_bus_write_bytes`) handles it:
 
 Before 2026-12-03 the bus put the *args* byte in front of every write, pixel data
 included, so a frame was sent as commands.
+
+## 1-bit displays: how pixels are stored
+
+> The frame buffer part was rewritten on 2026-12-03 after the SSD1306 showed every row
+> of pixels as short vertical strokes spread over the screen. It builds and runs; the
+> picture is being confirmed by eye. The part without a frame buffer was fixed by
+> reading the code and has not been run.
+
+The SSD1306 family (SSD1306, SSD1309, SH1106) stores 8 pixels per byte, and the 8 are
+**on top of each other**: one byte is a piece of a column, 8 rows high, with bit 0 at
+the top. 8 rows are a *page*. A 128x64 display has 8 pages of 128 bytes.
+
+So for a pixel at `(x, y)` the bit is always `y % 8` and the page is `y / 8`. The
+addressing mode (command `0x20`) does not change that. It only sets the order in which
+the display takes the bytes, and a frame buffer has to be in that order to be sent as
+it is:
+
+| Mode | Order | Index of the byte |
+| --- | --- | --- |
+| `DISPLAY_ADDRESSING_MODE_HORIZONTAL` (SSD1306 driver default) | page after page, each left to right | `page * width + x` |
+| `DISPLAY_ADDRESSING_MODE_VERTICAL` | column after column, each top to bottom | `x * (height / 8) + page` |
+| `DISPLAY_ADDRESSING_MODE_PAGE` | not implemented | |
+
+In the code this is `__frame_buf_mono_index` in [frame_buf.c](frame_buf.c), used by the
+frame buffer's pixel and rect functions. The horizontal case used to be
+`y * (width / 8) + x / 8` with bit `x % 8`: 8 pixels next to each other per byte, which
+is how a bitmap file is packed and not how this controller is.
+
+The address window follows from the same layout: columns are pixels, rows are pages.
+`__display_set_addr_win` turns rows `y0` to `y0 + h - 1` into the pages they touch.
+
+**Without a frame buffer** (`display_draw_px`, `display_fill_rect` on the display's own
+surface) a 1-bit display can only be written a byte at a time, and it can't be read
+back on SPI or I2C. Drawing one pixel therefore clears the other 7 in its byte, and a
+rect clears what shares its first and last page. Use a frame buffer for anything but
+whole-screen fills.
 
 ## Bringing up a panel that shows nothing
 

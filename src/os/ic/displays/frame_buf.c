@@ -297,6 +297,34 @@ code_t frame_buf_write(frame_buf_t *self) {
 }
 
 
+// ---- 1-bit buffers ----
+//
+// The buffer of a 1-bit frame_buf has the layout of the display RAM of the SSD1306
+// family (SSD1306, SSD1309, SH1106), so that it can be sent to the display as it is:
+//
+//  - one byte is 8 pixels on top of each other in one column. bit 0 is the top one.
+//  - 8 rows of pixels are a "page". a 128x64 display has 8 pages of 128 bytes.
+//
+// So the bit of a pixel is always y % 8, and its page is y / 8. The addressing mode
+// does not change that. It is the order in which the display takes the bytes, which
+// makes it the order they have in the buffer:
+//
+//  - DISPLAY_ADDRESSING_MODE_HORIZONTAL: page after page, each one left to right.
+//        index = page * width + x
+//  - DISPLAY_ADDRESSING_MODE_VERTICAL: column after column, each one top to bottom.
+//        index = x * (height / 8) + page
+//
+// Returns the index of the byte (not counting buffer_offset), or -1 when the
+// addressing mode is not supported (page mode: TODO).
+static sindex_t __frame_buf_mono_index(frame_buf_t *self, pt1_t x, pt1_t page) {
+    if (self->addressing_mode == DISPLAY_ADDRESSING_MODE_HORIZONTAL) {
+        return (page * self->width) + x;
+    } else if (self->addressing_mode == DISPLAY_ADDRESSING_MODE_VERTICAL) {
+        return (x * (self->height / 8)) + page;
+    }
+    return -1;
+}
+
 static code_t __frame_buf_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color, uint8_t alpha) {
     if (alpha == 0) {
         return CODE_SUCCESS;
@@ -310,35 +338,20 @@ static code_t __frame_buf_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1
     slen_t bitdepth = (slen_t)color_mode_bitdepth(surface->color_mode);
 
     if (bitdepth == 1) {
-        // TODO: this makes big assumptions about the ram format of the display
-        // currently this assumes "Vertical Addressimg Mode" in the way that it works
-        // for the ssd1309. This may not be the case for all displays, and this will
-        // need to be adjusted and a parameter will need to be set to indicate
-        // the order of bits, i.e. COL_PAGE vs ROW_PAGE
-        byte_t px_data = 0;
-        pt1_t buf_index = 0;
-        divmodu32_result_t divmod = {0};
+        // see "1-bit buffers" above for the layout
+        sindex_t buf_index = __frame_buf_mono_index(self, x, y / 8);
 
-        if (self->addressing_mode == DISPLAY_ADDRESSING_MODE_HORIZONTAL) {
-            divmod = divmodu32(x, 8);
-            buf_index = (y * (self->width / 8)) + divmod.quotient;
-            px_data = ((byte_t*)self->writer.data->buf)[self->buffer_offset + buf_index];
-        } else if (self->addressing_mode == DISPLAY_ADDRESSING_MODE_VERTICAL) {
-            divmod = divmodu32(y, 8);
-            buf_index = (x * (self->height / 8)) + divmod.quotient;
-            px_data = ((byte_t*)self->writer.data->buf)[self->buffer_offset + buf_index];
-        } else {
-            // TODO: PAGE_MODE
+        if (buf_index < 0) {
             return error(CODE_UNSUPPORTED, "frame_buf: unsupported addressing mode %u", self->addressing_mode);
         }
 
-        if (color_meets_mono_threshold(color)) {
-            px_data |= (0x01 << divmod.remainder);
-        } else {
-            px_data &= ~(0x01 << divmod.remainder);
-        }
+        byte_t *px_data = (byte_t*)self->writer.data->buf + self->buffer_offset + buf_index;
 
-        (((byte_t*)self->writer.data->buf + self->buffer_offset)[buf_index]) = px_data;
+        if (color_meets_mono_threshold(color)) {
+            *px_data |= (0x01 << (y % 8));
+        } else {
+            *px_data &= ~(0x01 << (y % 8));
+        }
     } else if (bitdepth < 8) {
         // TODO: COLOR_MODE_GRAY111
     } else {
@@ -415,44 +428,42 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
             return CODE_SUCCESS;
         }
         
-        // TODO: this makes big assumptions about the ram format of the display
-        // currently this assumes "Vertical Addressimg Mode" in the way that it works
-        // for the ssd1309. This may not be the case for all displays, and this will
-        // need to be adjusted and a parameter will need to be set to indicate
-        // the order of bits, i.e. COL_PAGE vs ROW_PAGE
-        divmodu32_result_t divmod = divmodu32(y, 8);
-        pt1_t ybyte_start = divmod.quotient;
-        pt1_t ybit_start = divmod.remainder;
-        divmod = divmodu32(y + h, 8);
-        pt1_t ybyte_end = divmod.quotient;
-        pt1_t ybit_end = divmod.remainder;
+        // see "1-bit buffers" above for the layout. clip to the buffer first: the
+        // loops below write whole bytes without checking again.
+        pt1_t x_end = x + w;
+        pt1_t y_end = y + h;
 
-        byte_t px_data = 0;
-        pt1_t bit = 0, bit_start = 0, bit_end = 0;
+        if (x < 0) { x = 0; }
+        if (y < 0) { y = 0; }
+        if (x_end > (pt1_t)self->width) { x_end = self->width; }
+        if (y_end > (pt1_t)self->height) { y_end = self->height; }
+
+        if (x >= x_end || y >= y_end) {
+            return CODE_SUCCESS;
+        }
+        if (__frame_buf_mono_index(self, 0, 0) < 0) {
+            return error(CODE_UNSUPPORTED, "frame_buf: unsupported addressing mode %u", self->addressing_mode);
+        }
+
         bool is_color = color_meets_mono_threshold(color);
+        byte_t *px_buf = (byte_t*)self->writer.data->buf + self->buffer_offset;
+        pt1_t page_start = y / 8;
+        pt1_t page_end = (y_end - 1) / 8;
 
-        pt1_t buf_index, y_start_index, x_start_index, bx, by;
+        for (pt1_t page = page_start; page <= page_end; page++) {
+            // the bits of this page that are inside the rect. only the first and the
+            // last page can be partial.
+            pt1_t bit_start = page == page_start ? (y % 8) : 0;
+            pt1_t bit_end = page == page_end ? ((y_end - 1) % 8) : 7;
+            byte_t mask = (byte_t)((0xff << bit_start) & (0xff >> (7 - bit_end)));
 
-        for (bx = x; bx < (x + w); bx++) {
-            for (by = ybyte_start; by <= ybyte_end; by++) {
-                buf_index = (bx * (self->height / 8)) + by;
-
-                bit_start = by == ybyte_start ? ybit_start : 0;
-                bit_end = by == ybyte_end ? ybit_end : 8;
-
-                // start with the current data in the frame buffer to blend in the new color
-                px_data = ((byte_t*)self->writer.data->buf + self->buffer_offset)[buf_index];
-
-                for (bit = bit_start; bit < bit_end; bit++) {
-                    if (is_color) {
-                        px_data |= (0x01 << bit);
-                    } else {
-                        px_data &= ~(0x01 << bit);
-                    }
+            for (pt1_t bx = x; bx < x_end; bx++) {
+                // blend into what the buffer already has in this byte
+                if (is_color) {
+                    px_buf[__frame_buf_mono_index(self, bx, page)] |= mask;
+                } else {
+                    px_buf[__frame_buf_mono_index(self, bx, page)] &= ~mask;
                 }
-                
-                // write the new color data back to the frame buffer
-                ((byte_t*)self->writer.data->buf + self->buffer_offset)[buf_index] = px_data;
             }
         }
     } else if (bitdepth < 8) {
