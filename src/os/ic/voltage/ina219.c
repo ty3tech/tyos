@@ -66,9 +66,17 @@ static code_t __ina219_update_config_reg(ina219_t *self) {
     return ina219_write_reg(self, INA219_REG_CONFIG, self->config_reg);
 }
 
-code_t ina219_init(ina219_t *self, i2c_t *i2c, i2c_addr_t addr, ina219_config_t *config) {
+// turns the byte count that the i2c_slave_ calls return into a code
+static code_t __ina219_io_result(int moved, len_t expected) {
+    if (moved < 0) {
+        return moved;
+    }
+    return (len_t)moved == expected ? CODE_SUCCESS : CODE_TRUNCATED;
+}
+
+code_t ina219_init(ina219_t *self, i2c_bus_t *i2c, i2c_addr_t addr, ina219_config_t *config) {
     validatec(self != NULL && i2c != NULL, CODE_NULL_REF);
-    validatecs(i2c->status == I2C_STATUS_ACTIVATED, CODE_INVALID_STATE, "i2c not activated");
+    validatecs(i2c_bus_is_active(i2c) && i2c_bus_is_master(i2c), CODE_INVALID_STATE, "i2c bus is not an active master");
 
     // TODO: addr validation (there is a list of valid addresses in the datasheet)
     
@@ -76,7 +84,12 @@ code_t ina219_init(ina219_t *self, i2c_t *i2c, i2c_addr_t addr, ina219_config_t 
         config = &INA219_CONFIG();
     }
     
-    try_fail(i2c_dev_init(&self->dev, i2c, addr, I2C_MODE_SLAVE, I2C_DEV_FLAG_NONE));
+    // the chip supports fast mode (400 kHz). its high-speed mode (up to 2.56 MHz) needs
+    // a master code first, which the I2C layer doesn't send.
+    try_fail(i2c_device_init(&self->device, i2c));
+    try_fail(i2c_slave_init(&self->dev, i2c, &self->device, addr, I2C_SLAVE_FLAG_NONE, "ina219",
+        &SERIAL_CONFIG(.baudrate = 400000)));
+    try_fail(i2c_master_add_slave(i2c->local_device.master, &self->dev));
     
     self->rshunt = config->rshunt_ohms;
     self->max_expected_current = config->max_expected_current_amps;
@@ -158,7 +171,9 @@ code_t ina219_calibrate(ina219_t *self) {
 }
 
 code_t select_reg(ina219_t *self, ina219_reg_t reg) {
-    code_t result = self->dev.stream.write_byte(&self->dev.stream, (byte_t *)&reg);
+    // writing only the register number sets the chip's register pointer
+    byte_t reg_num = (byte_t)reg;
+    code_t result = __ina219_io_result(i2c_slave_write(&self->dev, &reg_num, 1), 1);
 
     if (result == CODE_SUCCESS) {
         self->last_reg = reg;
@@ -171,7 +186,7 @@ code_t ina219_write_reg(ina219_t *self, ina219_reg_t reg, uint16_t value) {
     // register values are sent MSB first
 
     byte_t data[3] = { reg , (value >> 8) & 0xff, value & 0xFF };
-    code_t result = self->dev.stream.write(&self->dev.stream, &data, 3);
+    code_t result = __ina219_io_result(i2c_slave_write(&self->dev, data, 3), 3);
     if (result == CODE_SUCCESS) {
         self->last_reg = reg;
         sleep_us(4);
@@ -194,7 +209,7 @@ code_t ina219_read_reg(ina219_t *self, ina219_reg_t reg, uint16_t *out_val) {
     }
     
     byte_t buf[2];
-    code_t result = self->dev.stream.read(&self->dev.stream, buf, 2);
+    code_t result = __ina219_io_result(i2c_slave_read(&self->dev, buf, 2), 2);
     if (result == CODE_SUCCESS) {
         self->last_reg = reg;
         *out_val = (buf[0] << 8) | buf[1];

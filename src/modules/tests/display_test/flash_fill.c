@@ -69,64 +69,12 @@ code_t flash_fill_test_init(display_tester_t *tester) {
     int max_colors = 1 << bd;
     ctx->color_count = bd < 5 ? max_colors : MAX_COLORS;
     for (int i = 0; i < ctx->color_count; i++) {
-        ctx->colors[i] = color_random();
-        continue;
-
-        switch (bd) {
-            case BITDEPTH_1:
-                ctx->colors[i] = (i % 2) ? GRAYSCALE(255) : GRAYSCALE(0);
-                break;
-            case BITDEPTH_3:
-                {
-                    uint8_t v = (i * 255) / 7;
-                    ctx->colors[i] = RGB(v, v, v);
-                }
-                break;
-            case BITDEPTH_8:
-                {
-                    uint8_t v = (i * 255) / 255;
-                    ctx->colors[i] = RGB(v, v, v);
-                }
-                break;
-            case BITDEPTH_12:
-                {
-                    uint8_t r = ((i >> 8) & 0x0F) * 17;
-                    uint8_t g = ((i >> 4) & 0x0F) * 17;
-                    uint8_t b = (i & 0x0F) * 17;
-                    ctx->colors[i] = RGB(r, g, b);
-                }
-                break;
-            case BITDEPTH_16:
-                {
-                    uint8_t r = ((i >> 11) & 0x1F) * 255 / 31;
-                    uint8_t g = ((i >> 5) & 0x3F) * 255 / 63;
-                    uint8_t b = (i & 0x1F) * 255 / 31;
-                    ctx->colors[i] = RGB(r, g, b);
-                }
-                break;
-            case BITDEPTH_18:
-                {
-                    uint8_t r = ((i >> 12) & 0x3F) * 255 / 63;
-                    uint8_t g = ((i >> 6) & 0x3F) * 255 / 63;
-                    uint8_t b = (i & 0x3F) * 255 / 63;
-                    ctx->colors[i] = RGB(r, g, b);
-                }
-                break;
-            case BITDEPTH_24:
-            case BITDEPTH_32:
-                {
-                    uint8_t r = (i & 0xFF0000) >> 16;
-                    uint8_t g = (i & 0x00FF00) >> 8;
-                    uint8_t b = (i & 0x0000FF);
-                    ctx->colors[i] = RGB(r, g, b);
-                }
-                break;
-            default:
-                ctx->colors[i] = RGB(255, 0, 255); // magenta for unsupported
-                break;
+        if (bd == BITDEPTH_1) {
+            ctx->colors[i] = (i % 2) ? GRAYSCALE(255) : GRAYSCALE(0);
+        } else {
+            ctx->colors[i] = color_random();
         }
     }    
-
     
     canvas_fill(&tester->state->canvas, tester->state->fill_color);
     

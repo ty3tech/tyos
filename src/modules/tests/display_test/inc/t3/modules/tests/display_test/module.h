@@ -144,7 +144,7 @@ typedef enum {
 #define DISPLAY_I2C_ADDR(n) (n ? DISPLAY1_I2C_ADDR : DISPLAY0_I2C_ADDR)
 
 #define CFG_MOD_USE_FRAME_BUF 1
-#define CFG_MOD_USE_DMA 1
+#define CFG_MOD_USE_DMA 0
 // set to 1 to run the ST7789 bring-up check in st7789_diag.c instead of the tests.
 // it bypasses the display stack and uses the DISPLAY_ST7789_SPI0_* pins above.
 #define CFG_MOD_ST7789_DIAG 0
@@ -159,16 +159,16 @@ typedef enum {
 // any module that uses displays is likely to copy a lot of this logic
 
 #define DISPLAY_TESTS_AVAILABLE { \
+    DISPLAY_TEST_FLASH_FILL, \
+    DISPLAY_TEST_PIXEL_FLOOD, \
+    DISPLAY_TEST_SHAPES, \
+    DISPLAY_TEST_REL_SHAPES, \
     DISPLAY_TEST_GUI, \
     DISPLAY_TEST_FONTS, \
-    DISPLAY_TEST_SHAPES, \
-    DISPLAY_TEST_FLASH_FILL, \
-    DISPLAY_TEST_REL_SHAPES, \
-    DISPLAY_TEST_PIXEL_FLOOD, \
 }
 #define DISPLAY_DRIVERS_AVAILABLE { DISPLAY_DRIVER_ST7789v2, DISPLAY_DRIVER_SSD1306 }
 // max of 2 currently supported, but could be extended
-#define DISPLAY_COUNT 1
+#define DISPLAY_COUNT 2
 // when there are multiple displays to test on, this will offset which driver is used on
 // each concurrent display if you wish to test different drivers on each display
 // with only one display, this config will be ignored
@@ -235,11 +235,6 @@ extern float dps;
 extern len_t dpf;
 extern frame_t frame_count;
 extern float elapsed_total;
-extern prop_t *fps_prop;
-extern prop_t *dps_prop;
-extern prop_t *dpf_prop;
-extern prop_t *frame_count_prop;
-extern prop_t *elapsed_total_prop;
 extern color_t fill_color;
 
 

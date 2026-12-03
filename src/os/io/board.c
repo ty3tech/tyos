@@ -167,9 +167,8 @@ code_t board_init(board_t *self, bool init_gpio) {
     debug("  BOARD_I2C_COUNT: %i", BOARD_I2C_COUNT);
     self->i2c_bus_cnt = BOARD_I2C_COUNT;
     for (i = 0; i < BOARD_I2C_COUNT; i++) {
-        i2c_t *i2c = &self->i2c[i];
-        i2c->board = self;
-        i2c_init_inst(i2c, i);
+        self->i2c[i].board = self;
+        i2c_bus_init(&self->i2c[i], i);
     }
 #endif
 #if OS_CAPS(IO_UART)
@@ -728,7 +727,7 @@ irq_mask_tr board_get_irq_hardware_mask(board_t *self) {
 #endif
 
 #if OS_CAPS(IO_I2C)
-i2c_t *board_get_i2c(board_t *self, inst_num_t inst) {
+i2c_bus_t *board_get_i2c(board_t *self, inst_num_t inst) {
     if (!__validate_initialized(self)) return NULL;
 
     if (inst >= BOARD_I2C_COUNT) {

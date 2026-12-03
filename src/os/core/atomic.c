@@ -19,12 +19,13 @@ static code_t __atomic_op_init(atomic_op_t *op, atomic_op_flags_t flags);
 static component_log_t __atomic_ops_log = {0};
 static pool_t __transient_ops_pool = {0};
 static pool_t __locks_pool = {0};
-static atomic_op_t __transient_ops[MIN_TRANSIENT_OPS] = {0};
-static unsigned char __transient_op_index = 0;
 static idgen_t __atomic_op_idgen = { .__next_id = 1 };
 
-__attribute__((weak))
-id32_t hal_atomic_op_assign_id(atomic_op_t *op) {
+#if STATIC_TRANSIENT_OPS
+static atomic_op_t __transient_ops[MAX_TRANSIENT_OPS] = {0};
+#endif
+
+WEAK id32_t hal_atomic_op_assign_id(atomic_op_t *op) {
     return idgen_next(&__atomic_op_idgen);
 }
 
@@ -42,10 +43,17 @@ void __init_atomic_ops() {
     {
         pool_config_t pool_args = POOL_CONFIG();
         debug_name_set(&pool_args, "transient_ops_pool");
+#if STATIC_TRANSIENT_OPS
+        pool_args.auto_expand = false;
+        pool_args.init_capacity = MAX_TRANSIENT_OPS;
+        pool_args.max_capacity = MAX_TRANSIENT_OPS;
+        pool_args.item_init.values = (void **)__transient_ops;
+#else
         pool_args.auto_expand = MAX_TRANSIENT_OPS > MIN_TRANSIENT_OPS;
         pool_args.init_capacity = MIN_TRANSIENT_OPS;
         pool_args.max_capacity = MAX_TRANSIENT_OPS;
         pool_args.item_init.prealloc = true;
+#endif
         pool_args.preserve_returned_values = true;
         pool_args.item_type.datatype = DATATYPE_OBJECT;
         pool_args.item_type.size_hint = sizeof(atomic_op_t);
@@ -86,7 +94,7 @@ void __init_atomic_ops() {
 // STARTUP_TASK(__init_atomic_ops, SET_PRIORITY(PRIORITY_MAX, -1), NULL);
 
 static void __atomic_op_reset(atomic_op_t *self) {
-    self->id = 0;
+    self->id = ID_INVALID;
     self->impl = NULL;
     self->start = 0;
     self->wait_timeout = 0;
@@ -94,7 +102,7 @@ static void __atomic_op_reset(atomic_op_t *self) {
 }
 
 bool atomic_op_is_initialized(atomic_op_t *self) {
-    return self->impl != NULL && self->id != 0;
+    return self->impl != NULL && self->id != ID_INVALID;
 }
 
 static code_t __atomic_op_init(atomic_op_t *op, atomic_op_flags_t flags) {
@@ -104,13 +112,15 @@ static code_t __atomic_op_init(atomic_op_t *op, atomic_op_flags_t flags) {
     
     __atomic_op_reset(op);
     op->flags = flags;
-    try_fail(hal_atomic_op_init(op));
-    if (op->id == 0) {
+
+    if (op->id == ID_INVALID) {
         op->id = hal_atomic_op_assign_id(op);
     }
-    if (op->id == 0) {
+    if (op->id == ID_INVALID) {
         op->id = idgen_next(&__atomic_op_idgen);
     }
+
+    try_fail(hal_atomic_op_init(op));
     
     return CODE_SUCCESS;
 }

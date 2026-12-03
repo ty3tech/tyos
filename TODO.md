@@ -251,7 +251,7 @@ code-behind files implementing it. Caps are worked out automatically, never chos
 
 ---
 
-## 9. IO: SPI, IRQ and GPIO
+## 9. IO: SPI, I2C, IRQ and GPIO
 
 Found on 2026-11-17 and 18 while tracing `tests/spi_loopback` (slave never receives).
 Background and the full trace are in
@@ -374,6 +374,53 @@ Still open:
       `io_pin_toggle` calls a NULL function pointer.
 - [ ] `io_pin_config_in` takes a pull (`io_pull_t`) as its third argument. Some callers
       pass `IO_DRIVE_DEFAULT`, which only works because both are 0.
+
+### 9d. I2C
+
+Rewritten on 2026-12-03 to match the SPI layer: `i2c_bus_t`, `i2c_device_t`,
+`i2c_master_t`, `i2c_slave_t`, one stream per bus, one `hal_i2c_transfer` in the port.
+How it works is in [src/os/io/README.md](src/os/io/README.md#i2c) and
+[src/ports/rp2/README.md](src/ports/rp2/README.md#i2c). Master mode was checked on a
+Pico 2 with an SSD1306 at 400 kHz (`tests/display_test`).
+
+- [ ] **Slave mode.** `i2c_bus_activate_slave` and the local-slave form of `i2c_slave_t`
+      exist, but `hal_i2c_activate` on rp2 returns `CODE_UNIMPLEMENTED` for a slave and
+      `__i2c_transfer` does the same for a slave bus. It needs an interrupt handler in
+      the port that collects what the remote master sends (`RX_FULL`, `RD_REQ`,
+      `STOP_DET`), and HAL calls like SPI's `hal_spi_slave_rx_count`, `_take_rx` and
+      `_load_tx`. Write the handler in the port: the SDK's `pico_i2c_slave` library
+      exports `i2c_slave_init`, which clashes with ours.
+- [ ] **DMA to an I2C device does not work, and never has.** `DMA_PERIPH_I2C` (now with
+      an `i2c_slave_t *` as its id) points a byte-wide channel at the block's
+      `data_cmd` register. On the DW_apb_i2c block the STOP and RESTART requests are
+      bits 9 and 10 of that same register, so bytes written by DMA never end the
+      transaction, and nothing sets the target address first. Options to look at: a
+      16-bit channel fed from a buffer of command words, or DMA for all but the last
+      byte and the completion interrupt writing the last one with STOP. Until then an
+      SSD1306 frame is a blocking write of about 23 ms at 400 kHz, which also holds up
+      every other display in `display_test`. (Tye wants to look at this next.)
+- [ ] The timeout recovery in the rp2 port (`i2c_init` again after `PICO_ERROR_TIMEOUT`)
+      has never run. Test it by holding SCL low during a transfer.
+- [ ] No bus lock. SPI has `CFG_IO_SPI_ATOMIC_OPS` (which doesn't compile, §9a). Two
+      contexts using one I2C bus can interleave between the "set target" and the
+      transfer. Decide on one scheme for both buses.
+- [ ] `__i2c_bus_activate` only warns when a pin can't be claimed, like the SPI bus.
+      Decide for both whether that should fail the activation.
+- [ ] 10-bit addresses, and the master code that high-speed mode (3.4 MHz) needs, are
+      not supported. The rp2 port clamps the clock to 1 MHz.
+- [ ] **Drivers ported without being built or run:** `ic/io/mpu6050.c` (it did not
+      compile before this either: unbalanced `if_not_try(` from line 1791 on) and
+      `ic/displays/tm1637.h`. Its register read and write now send the register number,
+      which the old code left out. `ic/voltage/ina219.c` compiles against the new API
+      (checked with `-fsyntax-only`) but has not been run, and
+      `tests/rf_test/ina219_test` includes a `module.h` that doesn't exist.
+- [ ] Out-of-tree apps that used `i2c_t`, `i2c_dev_t`, `i2c_activate` or `i2c_dev_init`
+      need the same change as `display_mgr.c` got.
+- [ ] No other port implements `hal_i2c_*`.
+- [ ] `spi_device_init` (`src/os/io/spi.c`) calls `debug_name_setf` on a
+      `debug_name_ref()` field, which is a pointer, not a buffer: it prints into
+      whatever the pointer holds (address 0 for a fresh device, the master's or slave's
+      name for a reused one). `i2c_device_init` leaves the name alone instead.
 
 ---
 
@@ -580,7 +627,19 @@ Open:
       `DISPLAY_TESTS_AVAILABLE` are never reached. They also still use
       `display_test_mod.display`, which nothing initialises any more, and don't set
       `tester->update`. Untested since the tester structure was introduced.
-- [ ] Not tried with `DISPLAY_COUNT 2`.
+- [ ] **Two displays at once** (`DISPLAY_COUNT 2`, ST7789 on SPI0 and SSD1306 on I2C0)
+      ran through the whole test list repeatedly on 2026-12-03 without a fault. To get
+      there the GUI and font tests' scenes moved from file-level variables into their
+      contexts: the display that finished first disposed of the scene the other was
+      still drawing, which ended in a hard fault. Still open:
+      - Nuklear allows one context at a time (`nuklear_init` refuses a second), so the
+        font test can't run on two displays at once. The second one fails to start
+        and is skipped; later rounds are out of step, so it then runs.
+      - The font test's font rotation state and the shapes test's counters are still
+        file-level and shared between displays. Harmless so far.
+      - The I2C display's frame is a blocking write (§9d), so it slows the SPI display.
+      - What the SSD1306 shows has not been looked at by anyone yet: the checks were
+        the bytes sent, the acknowledgements and the status byte (display on).
 - [ ] `managed_display_config_t` has `rotation`, `resolution` and `color_mode`, and so
       does the `display_config` inside it. The manager copies the outer ones over the
       inner ones. One set should go.

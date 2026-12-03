@@ -38,17 +38,20 @@ typedef struct {
 
 static void __draw_layout(canvas_t *canvas) {
     color_t white = RGB(255, 255, 255);
+    bitdepth_t bd = color_mode_bitdepth(canvas->surface->color_mode);
 
-    canvas_fill_rectf(canvas, 0.0f, 0.0f, 0.5f, 0.5f, RGB(160, 0, 0));
-    canvas_fill_rectf(canvas, 0.5f, 0.0f, 0.5f, 0.5f, RGB(0, 160, 0));
-    canvas_fill_rectf(canvas, 0.0f, 0.5f, 0.5f, 0.5f, RGB(0, 0, 160));
-    canvas_fill_rectf(canvas, 0.5f, 0.5f, 0.5f, 0.5f, RGB(160, 160, 0));
+    if (bd > BITDEPTH_1) {
+        canvas_fill_rectf(canvas, 0.0f, 0.0f, 0.5f, 0.5f, RGB(160, 0, 0));
+        canvas_fill_rectf(canvas, 0.5f, 0.0f, 0.5f, 0.5f, RGB(0, 160, 0));
+        canvas_fill_rectf(canvas, 0.0f, 0.5f, 0.5f, 0.5f, RGB(0, 0, 160));
+        canvas_fill_rectf(canvas, 0.5f, 0.5f, 0.5f, 0.5f, RGB(160, 160, 0));
+        canvas_fill_ellipsef(canvas, 0.5f, 0.5f, 0.1f, 0.1f, white);
+    }
 
     canvas_draw_rectf(canvas, 0.0f, 0.0f, 1.0f, 1.0f, white, 1);
     canvas_draw_circlef(canvas, 0.5f, 0.5f, 0.5f, white, 1);
     // radii of half the surface each way: touches the middle of all four edges
     canvas_draw_ellipsef(canvas, 0.5f, 0.5f, 0.5f, 0.5f, white, 1);
-    canvas_fill_ellipsef(canvas, 0.5f, 0.5f, 0.1f, 0.1f, white);
     canvas_draw_linef(canvas, 0.0f, 0.0f, 1.0f, 1.0f, white, 1);
     canvas_draw_linef(canvas, 0.0f, 1.0f, 1.0f, 0.0f, white, 1);
 }
@@ -59,8 +62,9 @@ static vector2_t __rand_pt(void) {
 }
 
 static void __draw_random_shape(canvas_t *canvas) {
-    color_t color = color_random();
-    bool fill = (randu8() & 1) != 0;
+    bitdepth_t bd = color_mode_bitdepth(canvas->surface->color_mode);
+    color_t color = bd > BITDEPTH_1 ? color_random() : GRAYSCALE(255);
+    bool fill = bd > BITDEPTH_1 ?(randu8() & 1) != 0 : false;
     dim_t thickness = 1;
 
     // one of each float shape. only the one for `type` is filled in and drawn.

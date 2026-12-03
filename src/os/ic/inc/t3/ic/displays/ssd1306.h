@@ -312,7 +312,7 @@ static const byte_t __ssd1306_set_addr_win_seq[] = {
 extern display_driver_t display_driver_ssd1306;
 
 
-code_t ssd1306_init_i2c(display_t *self, i2c_dev_t *i2c_dev, display_config_t *params);
+code_t ssd1306_init_i2c(display_t *self, i2c_slave_t *i2c_slave, display_config_t *params);
 
 
 #endif

@@ -76,6 +76,7 @@ else if (n == 1) spi1_inst = inst
 // TODO: these seem consistent between rp2040 and rp2350, but if that ever
 // changes these should move into the controller specific implementation files
 #define SPI_GET_DEF_INST_NUM() PICO_DEFAULT_SPI
+#define SPI_GET_DEF_INST() PICO_DEFAULT_SPI_INSTANCE
 
 #define SPI_GET_DEF_SCK(n) \
 (n == 0 ? PICO_DEFAULT_SPI_SCK_PIN : \

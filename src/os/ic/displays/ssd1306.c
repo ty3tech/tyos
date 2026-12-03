@@ -166,19 +166,20 @@ static code_t __ssd1306_init_frame_buf(display_t *display, frame_buf_t *frame_bu
 }
 
 
-code_t ssd1306_init_i2c(display_t *self, i2c_dev_t *i2c_dev, display_config_t *params) {
+code_t ssd1306_init_i2c(display_t *self, i2c_slave_t *i2c_slave, display_config_t *params) {
     if (params == NULL) {
         params = &DISPLAY_CONFIG();
     }
         
     params->bus_params.interface = DISPLAY_BUS_INTERFACE_I2C;
-    params->bus_params.impl = i2c_dev;
+    params->bus_params.impl = i2c_slave;
 
     params->calc_frame_buf_size = __ssd1306_calc_frame_buf_size;
     params->alloc_frame_buf_bytes = __ssd1306_alloc_frame_buf_bytes;
     params->init_frame_buf = __ssd1306_init_frame_buf;
 
-    return display_init_i2c(self, &display_driver_ssd1306, i2c_dev, NULL, params);
+    // the reset pin, if the module has one, is in params->bus_params.pins[DBUS_PINS_RST]
+    return display_init_i2c(self, &display_driver_ssd1306, i2c_slave, NULL, params);
 }
 
 #endif

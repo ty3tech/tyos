@@ -148,8 +148,9 @@ static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int6
 #endif
 #if OS_CAPS(IO_I2C)
     } else if (periph->type == DMA_PERIPH_I2C) {
-        i2c_dev_t *i2c_dev = (i2c_dev_t*)periph->impl;
-        i2c_t *i2c = i2c_dev->i2c;
+        // NOTE: this is not enough to make DMA to an I2C device work, see TODO.md
+        i2c_slave_t *slave = (i2c_slave_t*)periph->impl;
+        i2c_bus_t *i2c = slave->bus;
         // WARNING: IN THESE xxxx_get_dreq FUNCTIONS, IS_TX IS ACTUALLY THE RX OF THE DMA, AND VICE-VERSA
         // IF THEY SEEM BACKWARDS, IT'S BECAUSE THEY INTENTIONALLY ARE
         *dreq_out = i2c_get_dreq(i2c->impl, periph->dir == DMA_DIR_RX);

@@ -26,7 +26,7 @@ glass or the module's board is set per display in `display_config_t`, not in the
 | Colour mode | `color_mode` | the driver's default | |
 | Inversion | `inversion` | `DISPLAY_INVERSION_DEFAULT` | See below. |
 | Backlight | `backlight` | no pin | See below. |
-| SPI clock | `bus_params.baudrate` | 0: the driver's rate, normally the controller's maximum | Lower it for long or noisy wiring. Capped at the driver's `max_speed_hz`. The port rounds down to a rate it can make (40 MHz becomes 37.5 MHz on the rp2). |
+| SPI or I2C clock | `bus_params.baudrate` | 0: the driver's rate, normally the controller's maximum | Lower it for long or noisy wiring. Capped at the driver's `max_speed_hz`. The port rounds down to a rate it can make (40 MHz becomes 37.5 MHz on the rp2). |
 | Whole serial config | `bus_params.serial_config` | what the driver sets on the SPI slave | Replaces the driver's mode, bit order and rate. Rarely needed. |
 
 ### Inversion
@@ -71,6 +71,50 @@ config, and then the pin handling above is skipped for the starting level.
 Check `active_mode` on the actual module. The Eastrising ER-TFTM2.25-1 (ST7789, 76x284)
 documents BLK as active high and is active low. The symptom of the wrong polarity is a
 panel that is almost black but still shows a faint picture.
+
+## Displays on I2C (SSD1306)
+
+> Checked on 2026-12-03 with a 128x64 SSD1306 module at address 0x3c on a Pico 2, with a
+> frame buffer and without DMA. The bytes below were read back from the firmware and
+> every transfer was acknowledged. Drawing without a frame buffer has not been checked.
+
+An I2C display is an `i2c_slave_t` on a bus (see
+[src/os/io/README.md](../../io/README.md#i2c)). With the display manager:
+
+```c
+cfg.driver_type = DISPLAY_DRIVER_SSD1306;
+cfg.bus_config.bus_type = DISPLAY_MGR_BUS_TYPE_I2C;
+// assign .i2c as a whole: it shares its storage with .spi, which holds the defaults
+cfg.bus_config.i2c = DISPLAY_MGR_I2C_CONFIG(.inst_num = 0, .addr = 0x3c, .scl = 21, .sda = 20);
+display_mgr_add_display(&mgr, &cfg);
+```
+
+`master`, `slave` and `slave_device` in that config are optional storage: what is left
+`NULL` is allocated, and a bus that is already running keeps its master. `rst` is for
+modules that bring the reset pin out. The manager probes the address before it starts
+the init sequence, so a display that isn't there is reported as such
+(`no display answered on i2c0 at address 0x3c`).
+
+**Clock.** The display asks for the controller's maximum (400 kHz for the SSD1306)
+unless `bus_params.baudrate` or `bus_params.serial_config` says otherwise. That is the
+display's own limit: the bus runs at the lowest limit among all devices on it.
+
+**No D/C pin.** The controller is told what the bytes are by a control byte that
+follows the address in every transfer: `0x00` for commands, `0x40` for pixel data. In
+the driver this is `mode_change_type = DBUS_MODE_CHANGE_TYPE_BYTE` with one byte per
+mode, and the display bus (`__display_bus_write_bytes`) handles it:
+
+- **A mode with a byte** (`cmd_mode_byte`, `args_mode_byte`): the bus puts it in front
+  of the bytes, by copying them. Each command byte and each argument byte goes out as a
+  transfer of its own, `[0x00, byte]`. Only short writes are copied
+  (`DBUS_MODE_BYTE_MAX_COPY`).
+- **A mode with an empty byte** (`data_mode_byte` on the SSD1306): nothing is added. The
+  buffer has to start with the control byte already. The SSD1306 driver reserves the
+  first byte of its frame buffer for it (`frame_buf_config_t.buffer_offset = 1`), so a
+  frame is sent as one transfer of 1025 bytes without being copied.
+
+Before 2026-12-03 the bus put the *args* byte in front of every write, pixel data
+included, so a frame was sent as commands.
 
 ## Bringing up a panel that shows nothing
 

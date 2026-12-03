@@ -200,7 +200,7 @@
 static code_t __validate_i2c(mpu6050_t *self)
 {
     validatec(self != NULL, CODE_NULL_REF);
-    validatecs(self->i2c_dev != NULL, CODE_UNINITIALIZED, "i2c_dev is NULL");
+    validatecs(self->i2c_slave != NULL, CODE_UNINITIALIZED, "i2c_slave is NULL");
     return CODE_SUCCESS;
 }
 
@@ -219,9 +219,12 @@ static code_t a_mpu6050_iic_read(mpu6050_t *self, uint8_t reg, uint8_t *buf, uin
 {
     try_fail(__validate_i2c(self));
 
-    len_t read = stream_read(&self->i2c_dev->stream, buf, len);
+    // one transaction: write the register number, then read from it without releasing the bus
+    int read = i2c_slave_write_read(self->i2c_slave, &reg, 1, buf, len);
 
-    if (read != len) {
+    if (read < 0) {
+        return read;
+    } else if (read != len) {
         return error(CODE_INSUFFICIENT_DATA, "mpu6050: iic read failed, expected %d bytes, got %d bytes.", len, read);
     }
 
@@ -243,7 +246,20 @@ static code_t a_mpu6050_iic_write(mpu6050_t *self, uint8_t reg, uint8_t *buf, ui
 {
     try_fail(__validate_i2c(self));
 
-    return stream_write(&self->i2c_dev->stream, buf, len);
+    // one transaction: the register number, followed by the data for it
+    uint8_t tmp[len + 1];
+    tmp[0] = reg;
+    memcpy(&tmp[1], buf, len);
+
+    int written = i2c_slave_write(self->i2c_slave, tmp, len + 1);
+
+    if (written < 0) {
+        return written;
+    } else if (written != len + 1) {
+        return error(CODE_TRUNCATED, "mpu6050: iic write failed, wrote %d of %d bytes.", written, len + 1);
+    }
+
+    return CODE_SUCCESS;
 }
 
 /**
@@ -3065,28 +3081,26 @@ code_t mpu6050_init(mpu6050_t *self, mpu6050_config_t *config)
     self->dmp_inited = false;                                                           /* flag closed */
     
     self->iic_addr = config->addr_pin;
-    self->i2c_dev = config->i2c_dev != NULL ? config->i2c_dev : MALLOC(sizeof(i2c_dev_t));
-    validate_alloc(self->i2c_dev);
+    // mpu6050_address_t holds the address as it goes over the wire, shifted left to make
+    // room for the read/write bit. the I2C layer wants the 7-bit address itself.
+    i2c_addr_t bus_addr = self->iic_addr >> 1;
 
-    if (self->i2c_dev->i2c == NULL) {
-        // i2c_dev is not yet initialized
-        if (config->i2c_bus == NULL) {
-            // we need an i2c bus in order to initialize the device
-            error(CODE_INVALID_ARGS, "i2c_dev is not initialized and i2c_bus is NULL");
-        } else {
-            i2c_dev_init(self->i2c_dev, config->i2c_bus, self->iic_addr, I2C_MODE_SLAVE, 0); /* initialize i2c device */
-        }
-    } else {
-        // i2c_dev is already initialized, we can use it directly
-        if (self->i2c_dev->addr != self->iic_addr) {
-            try_fail(i2c_dev_set_addr(self->i2c_dev, self->iic_addr)); /* set the i2c address */
-        }
-    }
-    
-    if (config->i2c_dev != NULL) {
-        self->i2c_dev = config->i2c_dev;
-    } else if (config->i2c_bus != NULL) {
-        i2c_dev_init(config->i2c_dev, config->i2c_bus, self->iic_addr, I2C_MODE_SLAVE, 0); /* initialize i2c device */
+    self->i2c_slave = config->i2c_slave != NULL ? config->i2c_slave : MALLOC0(sizeof(i2c_slave_t));
+    validate_alloc(self->i2c_slave);
+
+    if (self->i2c_slave->bus == NULL) {
+        // i2c_slave is not yet initialized, and we need an i2c bus in order to do that
+        validatecs(config->i2c_bus != NULL, CODE_INVALID_ARGS, "i2c_slave is not initialized and i2c_bus is NULL");
+        validatecs(i2c_bus_is_active(config->i2c_bus) && i2c_bus_is_master(config->i2c_bus), CODE_INVALID_STATE,
+            "i2c_bus is not an active master");
+
+        // the chip supports fast mode (400 kHz)
+        try_fail(i2c_slave_init(self->i2c_slave, config->i2c_bus, NULL, bus_addr, I2C_SLAVE_FLAG_NONE, "mpu6050",
+            &SERIAL_CONFIG(.baudrate = 400000)));
+        try_fail(i2c_master_add_slave(config->i2c_bus->local_device.master, self->i2c_slave));
+    } else if (self->i2c_slave->addr != bus_addr) {
+        // i2c_slave is already initialized, we can use it directly
+        try_fail(i2c_slave_set_addr(self->i2c_slave, bus_addr)); /* set the i2c address */
     }
     
     if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_WHO_AM_I, &prev, 1)) {               /* read who am I */
@@ -3154,10 +3168,10 @@ code_t mpu6050_dispose(mpu6050_t *self)
     try_fail(a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, &prev, 1));            /* write pwr mgmt 1 */
     sleep_ms(10);     
     
-    i2c_dev_dispose(self->i2c_dev);
+    i2c_slave_dispose(self->i2c_slave);
 
     self->iic_addr = 0;
-    self->i2c_dev = NULL;                                                           /* set i2c dev to NULL */
+    self->i2c_slave = NULL;                                                         /* set i2c slave to NULL */
     self->inited = 0;                                                             /* flag closed */
     self->dmp_inited = 0;                                                         /* flag closed */
 

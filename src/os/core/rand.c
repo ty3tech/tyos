@@ -175,10 +175,13 @@ float rand_rangef(float min_inc, float max_inc) {
     return min_inc + n;
 }
 
+bool rand_bool() {
+    return (byte_t)rand_range8(0, 1) > 0;
+}
+
 char rand_char(char min_inc, char max_inc) {
     return (char)rand_range32(min_inc, max_inc);
 }
-
 
 byte_t rand_byte(byte_t min_inc, byte_t max_inc) {
     return (byte_t)rand_range32(min_inc, max_inc);

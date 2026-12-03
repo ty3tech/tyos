@@ -208,8 +208,15 @@ code_t __create_shape(display_tester_t *tester, shape_context_t *ctx, int i) {
     ctx->shape.type = type;
     ctx->shape.precision = SHAPE_PRECISION_FLOAT32;
 
-    ctx->fill_color = color_random();
-    ctx->stroke_color = color_random();
+    bitdepth_t bd = color_mode_bitdepth(display_get_color_mode(tester->state->mgd_display->display));
+    
+    if (bd == BITDEPTH_1) {
+        ctx->fill_color = (rand_bool() ? GRAYSCALE(255) : GRAYSCALE(0));
+        ctx->stroke_color = ctx->fill_color > 0 ? GRAYSCALE(0) : GRAYSCALE(255);
+    } else {
+        ctx->fill_color = color_random();
+        ctx->stroke_color = color_random();
+    }
     ctx->speed = rand_rangef(.01f, .8f);
     ctx->dir.x = rand_rangef(-1.0f, 1.0f);
     ctx->dir.y = rand_rangef(-1.0f, 1.0f);

@@ -403,12 +403,14 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
     }
     
     if (bitdepth == 1) {
-        if ((__total_px / 8) == self->writer.data->size) {
+        // the pixels start buffer_offset bytes into the buffer (the SSD1306 keeps its I2C
+        // control byte in front of them), so that many bytes of it are not pixels
+        if ((__total_px / 8) == self->writer.data->size - self->buffer_offset) {
             // fill the entire frame buffer with the color
             if (color_meets_mono_threshold(color)) {
-                memset(self->writer.data->buf + self->buffer_offset, 0xff, self->writer.data->size);
+                memset(self->writer.data->buf + self->buffer_offset, 0xff, self->writer.data->size - self->buffer_offset);
             } else {
-                memset(self->writer.data->buf + self->buffer_offset, 0x00, self->writer.data->size);
+                memset(self->writer.data->buf + self->buffer_offset, 0x00, self->writer.data->size - self->buffer_offset);
             }
             return CODE_SUCCESS;
         }

@@ -12,6 +12,9 @@ typedef struct {
     gui_theme_t theme;
     nuklear_interface_t nuke;
     gui_interface_t *iface;
+    // per context, so that the test can run on several displays at the same time.
+    // (the font being shown, below, is still shared: all displays show the same one.)
+    nuklear_scene_t scene;
 } font_test_context_t;
 
 
@@ -20,7 +23,6 @@ font_size_t MIN_FONT_SIZE = 0;
 #define FONT_STEP 1
 #define ROTATE_INTERVAL 2.0
 
-static nuklear_scene_t __font_scene;
 volatile static time_base_t __font_test_elapsed = 0;
 static ticks_t __last_rotate_ticks = 0;
 static ticks_t __ticks_elapsed = 0;
@@ -209,12 +211,12 @@ code_t font_test_init(display_tester_t *tester) {
     scene_cfg.draw_handler = __font_test_draw;
     scene_cfg.update_handler = __font_test_update;
     
-    try_fail(nuklear_scene_init(&__font_scene, &ctx->nuke, "font_test", &scene_cfg));
+    try_fail(nuklear_scene_init(&ctx->scene, &ctx->nuke, "font_test", &scene_cfg));
     // nuklear_scene_init(&__font_scene, &display_test_mod.nuke, "font_test", &display_test_mod.theme,
     //     __font_test_draw, __font_test_update, NULL, NULL, NULL);
-    try_fail(gui_engine_set_scene(&ctx->gui, &__font_scene.base.base));
+    try_fail(gui_engine_set_scene(&ctx->gui, &ctx->scene.base.base));
 
-    __font_test_rotate_font(&__font_scene);
+    __font_test_rotate_font(&ctx->scene);
 
     return CODE_SUCCESS;
 }

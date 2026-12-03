@@ -114,3 +114,51 @@ None of these waits for the device at the other end:
 Tracked in [TODO.md](../../../TODO.md) §9: the slave to master direction is untested, a
 slave can only queue 8 bytes for sending at a time, and the receive buffer is still a
 flat array in this port.
+
+## I2C
+
+Source: [src/i2c.c](src/i2c.c). The chip has two identical I2C blocks (Synopsys
+DW_apb_i2c), I2C0 and I2C1. The generic layer is described in
+[src/os/io/README.md](../../os/io/README.md#i2c).
+
+> Written 2026-12-03. Master mode was checked on a Pico 2 the same day: an SSD1306
+> display on I2C0 (SCL GPIO21, SDA GPIO20) at 400 kHz, writes of up to 1025 bytes and a
+> one-byte read.
+
+### Pins
+
+Every GPIO can reach exactly one I2C signal, in a pattern that repeats every 4 pins:
+
+| GPIO % 4 | Signal |
+| --- | --- |
+| 0 | I2C0 SDA |
+| 1 | I2C0 SCL |
+| 2 | I2C1 SDA |
+| 3 | I2C1 SCL |
+
+`hal_i2c_activate` refuses pins that can't reach the instance. The default pins are
+the SDK's (`PICO_DEFAULT_I2C_SCL_PIN` and `_SDA_PIN`, GPIO5 and GPIO4 on a Pico) for the
+instance the board file names, and the lowest pair that fits for the other one.
+
+### What this port provides
+
+| Function | Notes |
+| --- | --- |
+| `hal_i2c_activate` | `i2c_init`: resets the block and leaves it an enabled master at `bus->config.baudrate`. The generic layer routes the pins afterwards. |
+| `hal_i2c_configure` | `i2c_set_baudrate`. Speeds above 1 MHz are clamped: the SDK always uses the block's "fast" speed setting. |
+| `hal_i2c_transfer` | One transaction with the SDK's blocking calls: a write (without a STOP if a read follows), then a read. |
+
+`hal_i2c_transfer` maps the SDK's results: `PICO_ERROR_GENERIC` becomes `CODE_NACK`, and
+`PICO_ERROR_TIMEOUT` becomes `CODE_TIMEOUT`. The SDK gives up on a timeout in the middle
+of the transaction and leaves the block as it was, so the port runs `i2c_init` again
+before it returns. That recovery has not been exercised on hardware.
+
+The SDK's write waits for each byte to leave the shift register before it queues the
+next, so a transfer blocks for its whole length: about 23 ms for a 1025-byte SSD1306
+frame at 400 kHz.
+
+### Known gaps
+
+Tracked in [TODO.md](../../../TODO.md) §9d: slave mode, DMA, and transfers that don't
+block. Do not link the SDK's `pico_i2c_slave` library to get slave mode: it exports
+`i2c_slave_init`, which is also the name of the generic layer's function.

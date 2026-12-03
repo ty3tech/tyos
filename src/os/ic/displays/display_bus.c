@@ -320,17 +320,38 @@ static code_t __display_bus_init_spi4(display_bus_t *self, display_bus_config_t 
 
 #if OS_CAPS(IO_I2C)
 static code_t __display_bus_init_i2c(display_bus_t *self, display_bus_config_t *params) {
-    if (params->pins != NULL) {
+    // most I2C display modules have no reset pin, so one that is missing is not worth a warning
+    if (params->pins[DBUS_PINS_RST] != NULL) {
         self->pins[DBUS_PINS_RST] = params->pins[DBUS_PINS_RST];
+        io_pin_config_out(self->pins[DBUS_PINS_RST], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, self->driver->rst_mode, !self->driver->rst_mode);
     }
 
     if (self->impl != NULL) {
-        // TODO: what about params->serial_config?
-        i2c_dev_t  *i2c_dev = (i2c_dev_t *)self->impl;
-        i2c_dev->i2c->config.baudrate = self->driver->max_speed_hz;
-        return i2c_reconfigure(i2c_dev->i2c);
+        i2c_slave_t *slave = (i2c_slave_t *)self->impl;
+        serial_config_t config = slave->config;
+
+        // the clock the display asks for: the controller's maximum, unless the caller
+        // set one. this is only the display's own limit. the bus runs at the lowest
+        // limit among all the devices on it (see i2c_master_update_config), so a slow
+        // device on the same bus slows the display down too.
+        if (self->driver->max_speed_hz != 0) {
+            config.baudrate = self->driver->max_speed_hz;
+        }
+        if (params->serial_config != NULL && params->serial_config->baudrate != 0) {
+            config.baudrate = params->serial_config->baudrate;
+        }
+        if (params->baudrate != 0) {
+            config.baudrate = params->baudrate;
+        }
+        if (self->driver->max_speed_hz != 0 && config.baudrate > self->driver->max_speed_hz) {
+            warn("display bus: %u Hz is above the %s limit, using %u Hz", (unsigned)config.baudrate,
+                debug_name_get(self->driver), (unsigned)self->driver->max_speed_hz);
+            config.baudrate = self->driver->max_speed_hz;
+        }
+
+        try_fail(i2c_slave_configure(slave, &config));
     } else if (self->custom_interface == NULL) {
-        return error(CODE_INVALID_ARGS, "display_bus_init_i2c: i2c_dev was not provided and no custom_interface is set.");
+        return error(CODE_INVALID_ARGS, "display_bus_init_i2c: i2c_slave was not provided and no custom_interface is set.");
     }
 
     return CODE_SUCCESS;
@@ -582,6 +603,10 @@ static code_t __display_bus_data_mode(display_bus_t *self) {
     return display_bus_set_mode(self, DBUS_MODE_DATA);
 }
 
+// the most bytes that __display_bus_write_bytes copies (onto the stack) to put a mode
+// byte in front of them
+#define DBUS_MODE_BYTE_MAX_COPY 64
+
 static code_t __display_bus_write_bytes(display_bus_t *self, dbus_mode_t mode, void *data, len_t len) {
     if (data == NULL || len == 0) {
         return CODE_NO_DATA;
@@ -609,26 +634,33 @@ static code_t __display_bus_write_bytes(display_bus_t *self, dbus_mode_t mode, v
         }
     }
 
-    if (self->driver->mode_change.mode_change_type == DBUS_MODE_CHANGE_TYPE_BYTE && 
-        self->driver->mode_change.bytes.args_mode_byte.has_value) {
-        // TODO: if this is meant to handle 3-line SPI, we need to ensure 
-        // the D/CX control bit is correctly set in the transmission byte.
-        // Also, it shouldn't be necessarty to inject it to the start of the cmd buffer
-        // if we immediately write the command byte after setting the mode, or
-        // assert CS high in-between. Not sure which display the tmp buffer was for...
+    // DBUS_MODE_CHANGE_TYPE_BYTE: the controller has no D/C pin. it is told what the
+    // bytes are by a mode byte in front of them, in the same transfer (on I2C: the
+    // "control byte" that follows the address, e.g. 0x00 = commands, 0x40 = data on the
+    // SSD1306). each mode has its own byte in the driver. a mode whose byte is empty
+    // gets no prefix: the caller's buffer starts with it already (the SSD1306 driver
+    // reserves the first byte of its pixel buffers for this, so that a whole frame
+    // doesn't have to be copied to make room for one byte). raw bytes never get one.
+    byte_t prefixed[DBUS_MODE_BYTE_MAX_COPY + 1];
 
-        if (len > 1) {
-            warn("__display_bus_write_args: len > 1 but mode_change_type is BYTE. only the first byte will be sent as the command byte.");
+    if (self->driver->mode_change.mode_change_type == DBUS_MODE_CHANGE_TYPE_BYTE && mode != DBUS_MODE_RAW) {
+        nullable_uint8_t mode_byte =
+            mode == DBUS_MODE_CMD ? self->driver->mode_change.bytes.cmd_mode_byte :
+            mode == DBUS_MODE_DATA ? self->driver->mode_change.bytes.data_mode_byte :
+            self->driver->mode_change.bytes.args_mode_byte;
+
+        if (mode_byte.has_value) {
+            // commands and their arguments are a few bytes. pixel data comes with its
+            // mode byte in place (see above), so this copy stays small.
+            if (len > DBUS_MODE_BYTE_MAX_COPY) {
+                return error(CODE_INVALID_SIZE, "display bus: %u bytes need a mode byte in front, but only up to %u are copied. reserve the first byte of the buffer for it instead", (unsigned)len, (unsigned)DBUS_MODE_BYTE_MAX_COPY);
+            }
+
+            prefixed[0] = mode_byte.value;
+            MEMCPY(&prefixed[1], data, len);
+            data = prefixed;
+            len++;
         }
-
-        // TODO: this is a potentially awful use of stack memory if this is a large data buffer
-        // There needs to be a better way to handle this scenario, if it is still valid. 
-        // The buffer should already be allocated and filled with this expectation.
-        byte_t tmp[len + 1];
-        tmp[0] = self->driver->mode_change.bytes.args_mode_byte.value;
-        MEMCPY(&tmp[1], data, len);
-        data = tmp;
-        len++;
     }
 
 #if CFG_IC_DISPLAYS_DBUS_SEQUENCE_LOG_LEVEL > 0
@@ -707,8 +739,18 @@ static code_t __display_bus_write_bytes(display_bus_t *self, dbus_mode_t mode, v
 #endif
 #if OS_CAPS(IO_I2C)
     } else if (self->interface == DISPLAY_BUS_INTERFACE_I2C) {
-        i2c_dev_t *i2c_dev = (i2c_dev_t *)self->impl;
-        try_fail(i2c_dev->stream.write(&i2c_dev->stream, data, len));
+        // one write is one I2C transaction, so the control byte that the controller
+        // expects after its address has to be the first byte of data (see above).
+        i2c_slave_t *slave = (i2c_slave_t *)self->impl;
+        int written = i2c_slave_write(slave, data, len);
+
+        if (written < 0) {
+            result = written;
+        } else if ((len_t)written < len) {
+            result = error(CODE_TRUNCATED, "display bus: the display stopped acknowledging after %i of %u bytes", written, (unsigned)len);
+        } else {
+            result = CODE_SUCCESS;
+        }
 #endif
     } else {
         result = error(CODE_UNIMPLEMENTED, "Unsupported display_bus_interface type: %u", self->interface);

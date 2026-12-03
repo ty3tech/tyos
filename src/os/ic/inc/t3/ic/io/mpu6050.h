@@ -437,12 +437,16 @@ typedef struct mpu6050_handle_s
     uint16_t orient;                                                                    /**< orient */
     uint16_t mask;                                                                      /**< mask */
     uint8_t buf[1024];                                                                  /**< inner buffer */
-    i2c_dev_t *i2c_dev;
+    // the chip as a device on its I2C bus
+    i2c_slave_t *i2c_slave;
 } mpu6050_t;
 
 typedef struct {
-    i2c_t *i2c_bus;
-    i2c_dev_t *i2c_dev;
+    // the bus the chip is on. it has to be active as a master already. only needed
+    // when i2c_slave is NULL or not initialized yet.
+    i2c_bus_t *i2c_bus;
+    // optional: storage for the chip as a device on the bus, or one that is set up already
+    i2c_slave_t *i2c_slave;
     mpu6050_address_t addr_pin;
     mpu6050_clock_source_t clock_source; /**< clock source */
     uint8_t sample_rate_divider;
@@ -469,7 +473,7 @@ typedef struct {
 } mpu6050_config_t;
 #define MPU6050_CONFIG_DEFAULT \
     .i2c_bus = NULL, \
-    .i2c_dev = NULL, \
+    .i2c_slave = NULL, \
     .addr_pin = MPU6050_ADDRESS_AD0_LOW, \
     .clock_source = MPU6050_CLOCK_SOURCE_PLL_X_GYRO, \
     .sample_rate_divider = 0, \

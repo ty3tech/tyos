@@ -114,7 +114,7 @@ typedef struct {
             io_pin_t *scl;
             io_pin_t *sda;
         } pins;
-        i2c_dev_t *i2c_dev;
+        i2c_slave_t *i2c_slave;
     };
 } tm1637_interface_t;
 

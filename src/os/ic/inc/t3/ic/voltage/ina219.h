@@ -226,7 +226,9 @@ typedef struct {
 
 
 typedef struct {
-    i2c_dev_t dev;
+    // the chip as a device on its I2C bus
+    i2c_slave_t dev;
+    i2c_device_t device;
     // ina219_config_t config;
     float max_current;
     ina219_config_reg_t config_reg;
@@ -243,7 +245,9 @@ typedef struct {
 } ina219_t;
 
 
-code_t ina219_init(ina219_t *self, i2c_t *i2c, i2c_addr_t addr, ina219_config_t *config);
+// i2c has to be a bus that is already active as a master (i2c_bus_activate_master).
+// the chip is added to it as a slave at addr.
+code_t ina219_init(ina219_t *self, i2c_bus_t *i2c, i2c_addr_t addr, ina219_config_t *config);
 code_t ina219_reset(ina219_t *self);
 
 code_t ina219_calibrate(ina219_t *self);

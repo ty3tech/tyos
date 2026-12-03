@@ -382,20 +382,22 @@ code_t display_init_spi4(display_t *self, display_driver_t *driver,
 
 #if OS_CAPS(IO_I2C)
 code_t display_init_i2c(display_t *self, display_driver_t *driver, 
-    i2c_dev_t *i2c_dev, io_pin_t *rst, display_config_t *params) {
+    i2c_slave_t *i2c_slave, io_pin_t *rst, display_config_t *params) {
+    validate_not_null(self, driver, i2c_slave, i2c_slave->bus);
+
+    // declared out here: params points at it for the rest of the function
+    display_config_t default_params = DISPLAY_CONFIG();
     if (params == NULL) {
-        display_config_t tmp = DISPLAY_CONFIG();
-        params = &tmp;
+        params = &default_params;
     }
 
     params->bus_params.interface = DISPLAY_BUS_INTERFACE_I2C;
-    params->bus_params.impl = i2c_dev;
+    params->bus_params.impl = i2c_slave;
 
+    // most I2C display modules have no reset pin. a caller that has one passes it here,
+    // or sets params->bus_params.pins[DBUS_PINS_RST] itself.
     if (rst != NULL) {
-        if (params->bus_params.pins == NULL) {
-            // params->bus_params.pins = (io_pin_t*[DBUS_PINS_I2C_COUNT]){0};
-            params->bus_params.pins[DBUS_PINS_RST] = rst;
-        }
+        params->bus_params.pins[DBUS_PINS_RST] = rst;
     }
 
     return display_init(self, driver, params);
@@ -528,7 +530,7 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
 
     // get init args as close to the init call as possible in case
     // something affects the outcome of them earlier in the function
-    if_validate_one(params->get_init_args != NULL, driver->get_init_args != NULL) {
+    if_one(params->get_init_args != NULL, driver->get_init_args != NULL) {
         byte_t _[DISPLAY_INIT_ARGS_LEN] = {0};
         init_args = _;
         try_fail(_OR_(params->get_init_args, driver->get_init_args)(self, init_args));
@@ -1014,7 +1016,16 @@ code_t display_reset(display_t *display, bool hard_reset) {
 }
 
 code_t display_reinit(display_t *self, byte_t *init_args) {
-    try_fail_seq(display_reset(self, false));
+    // TODO: it is not guaranteed that a display has a reset sequence or pins? so we shouldn't fail here 
+    // if it is not implemented...
+    code_t result = display_reset(self, false);
+
+    if (result == CODE_UNIMPLEMENTED) {
+        // allow for now unless all display drivers are able to implement a reset
+        result = CODE_SUCCESS; // treat unimplemented reset as success for now
+    } else if (IS_FAILURE(result)) {
+        return error(result, "Failed to reset display");
+    }
 
     if (init_args == NULL && self->driver->get_init_args != NULL) {
         byte_t _[DISPLAY_INIT_ARGS_LEN] = {0};

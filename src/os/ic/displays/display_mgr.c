@@ -201,33 +201,94 @@ static code_t __init_i2c(display_mgr_t *self, managed_display_config_t *config) 
 
     validatec(self != NULL && bus_config != NULL, CODE_NULL_REF);
     validatec(bus_config->bus_type == DISPLAY_MGR_BUS_TYPE_I2C, CODE_INVALID_STATE);
-    validatec(bus_config->i2c.inst_num != INST_NUM_INVALID &&
-        bus_config->i2c.scl != INST_NUM_INVALID && 
-        bus_config->i2c.sda != INST_NUM_INVALID, CODE_INVALID_INST);
+    display_mgr_i2c_config_t *i2c_config = &bus_config->i2c;
     board_t *board = board_get_local();
 
-    io_pin_t *scl = board_claim_pin(board, bus_config->i2c.scl, bus_config->pin_num_scheme);
-    validatec(scl != NULL, CODE_INVALID_INST);
-    io_pin_t *sda = board_claim_pin(board, bus_config->i2c.sda, bus_config->pin_num_scheme);
-    validatec(sda != NULL, CODE_INVALID_INST);
+    i2c_bus_t *bus = i2c_config->bus;
+    if (bus == NULL) {
+        validatec(i2c_config->inst_num != INST_NUM_INVALID, CODE_INVALID_INST);
+        bus = board_get_i2c(board, i2c_config->inst_num);
+    }
+    validatec(bus != NULL, CODE_INVALID_INST);
+    i2c_config->bus = bus;
 
-    i2c_t *i2c = board_get_i2c(board, bus_config->i2c.inst_num);
-    validatec(i2c != NULL, CODE_INVALID_INST);
+    // an I2C bus is often shared, so it may be running already. then its master is
+    // the one to use, whatever the config holds.
+    i2c_master_t *master = i2c_config->master;
+    bool master_allocd = false;
+    if (i2c_bus_is_master(bus)) {
+        if (master != NULL && master != bus->local_device.master) {
+            warn("i2c%u already has a master, the one in the display config is not used", bus->inst_num);
+        }
+        master = bus->local_device.master;
+    } else if (master == NULL) {
+        master = MALLOC0(sizeof(i2c_master_t));
+        validate_alloc(master);
+        master_allocd = true;
+    }
+    i2c_config->master = master;
 
-    if_not_try(i2c_activate(i2c, scl, sda)) {
-        board_release_pin(board, bus_config->i2c.scl, bus_config->pin_num_scheme);
-        board_release_pin(board, bus_config->i2c.sda, bus_config->pin_num_scheme);
-        return error(_os_code, "failed to initialized i2c bus: %d", bus_config->i2c.inst_num);
+    // pins that are not given are left to the bus: the ones it already has, or the
+    // port's defaults for the instance. the bus claims them when it is activated.
+    io_pin_t *scl = NULL;
+    io_pin_t *sda = NULL;
+    if (i2c_config->scl != INST_NUM_INVALID) {
+        scl = board_get_pin(board, i2c_config->scl, bus_config->pin_num_scheme);
+        validatec(scl != NULL, CODE_INVALID_INST);
+    }
+    if (i2c_config->sda != INST_NUM_INVALID) {
+        sda = board_get_pin(board, i2c_config->sda, bus_config->pin_num_scheme);
+        validatec(sda != NULL, CODE_INVALID_INST);
     }
 
-    __ensure_component(i2c_dev_t, bus_config->i2c.i2c_dev, i2c_dev_allocd);
+    __ensure_component(i2c_slave_t, i2c_config->slave, slave_allocd);
+    i2c_slave_t *slave = i2c_config->slave;
 
-    if_not_try(i2c_dev_init(bus_config->i2c.i2c_dev, i2c, bus_config->i2c.addr, I2C_MODE_SLAVE, I2C_DEV_FLAG_NONE)) {
-        i2c_dev_dispose(bus_config->i2c.i2c_dev);
-        __revert_component(bus_config->i2c.i2c_dev, i2c_dev_allocd);
-        return error(_os_code, "failed to initialized i2c_dev");
+    // the bus speed the display wants is set by the display bus (display_bus.c), once
+    // it knows the driver. until then the slave has the config given here, or the default.
+    if_not_try_seq(
+        i2c_bus_activate_master(bus, master, scl, sda, I2C_MASTER_FLAG_AUTO_SET_TARGET),
+        i2c_slave_init(slave, bus, i2c_config->slave_device, i2c_config->addr, i2c_config->flags,
+            "display_i2c_slave", config->display_config.bus_params.serial_config),
+        i2c_master_add_slave(master, slave)
+    ) {
+        code_t result = _os_code;
+        __revert_component(i2c_config->slave, slave_allocd);
+        if (slave_allocd) {
+            i2c_config->slave = NULL;
+        }
+        if (master_allocd && bus->local_device.master != master) {
+            FREE(master);
+            i2c_config->master = NULL;
+        }
+        return error(result, "failed to initialize i2c%u or the display's slave device on it", bus->inst_num);
     }
 
+    i2c_config->slave_device = slave->device;
+
+    // a display that doesn't answer is the most likely problem at this point (wrong
+    // address, wiring, no power), and it is much easier to read here than as a failed
+    // write in the middle of the init sequence.
+    if_not_try(i2c_slave_probe(slave)) {
+        code_t result = _os_code;
+        i2c_slave_dispose(slave);
+        __revert_component(i2c_config->slave, slave_allocd);
+        if (slave_allocd) {
+            i2c_config->slave = NULL;
+        }
+        return error(result, "no display answered on i2c%u at address 0x%02x (SCL=GPIO%u, SDA=GPIO%u)", bus->inst_num,
+            i2c_config->addr, bus->scl->pin_nums.gpio, bus->sda->pin_nums.gpio);
+    }
+
+    config->display_config.bus_params.interface = DISPLAY_BUS_INTERFACE_I2C;
+
+    if (i2c_config->rst != INST_NUM_INVALID) {
+        io_pin_t *rst = board_get_pin(board, i2c_config->rst, bus_config->pin_num_scheme);
+        validatec(rst != NULL, CODE_INVALID_INST);
+        config->display_config.bus_params.pins[DBUS_PINS_RST] = rst;
+    }
+
+#if OS_CAPS(IO_DMA)
     if (config->frame_buf.type != FRAME_BUF_INIT_TYPE_NONE && config->frame_buf.config.dma_config.use_dma) {
         if (config->frame_buf.config.dma_config.dest_type != DMA_PERIPH_I2C) {
             if (config->frame_buf.config.dma_config.dest_type != DMA_PERIPH_NONE &&
@@ -235,10 +296,11 @@ static code_t __init_i2c(display_mgr_t *self, managed_display_config_t *config) 
                 warn("DMA destination type for I2C display frame buffer is specified but not DMA_PERIPH_I2C, this may lead to unintended behavior");
             } else {
                 config->frame_buf.config.dma_config.dest_type = DMA_PERIPH_I2C;
-                config->frame_buf.config.dma_config.dest = bus_config->i2c.i2c_dev;
+                config->frame_buf.config.dma_config.dest = slave;
             }
         } 
     }
+#endif
 
     return CODE_SUCCESS;
 }
@@ -261,16 +323,12 @@ code_t display_mgr_add_ssd1306_i2c(display_mgr_t *self, managed_display_config_t
     board_t *board = board_get_local();
     config->bus_config.bus_type = DISPLAY_MGR_BUS_TYPE_I2C;
 
-    if (config->display_config.bus_params.serial_config == NULL) {
-        config->display_config.bus_params.serial_config = &display_driver_ssd1306.serial_config;
-    }
-    
     try_fail(__init_i2c(self, config));
 
     __ensure_component(display_t, config->display, display_allocd);
 
     if_not_try(ssd1306_init_i2c(config->display, 
-        config->bus_config.i2c.i2c_dev, &config->display_config)) {
+        config->bus_config.i2c.slave, &config->display_config)) {
         __revert_component(config->display, display_allocd);
         return error(_os_code, "failed to initialize ssd1306 i2c");
     }

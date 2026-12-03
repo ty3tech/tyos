@@ -9,6 +9,7 @@
 #if OS_CAPS(CORE_RAND)
 
 float randf();
+bool rand_bool();
 uint8_t randu8();
 int8_t rand8();
 uint16_t randu16();

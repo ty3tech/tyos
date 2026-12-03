@@ -119,18 +119,20 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
 #endif
 #if HAL_CAPS(I2C)
     } else if (periph->type == DMA_PERIPH_I2C) {
-        i2c_dev_t *i2c_dev = (i2c_dev_t*)id;
-        i2c_t *i2c = i2c_dev->i2c;
-        if (!__validate_inst_num(i2c->inst_num, board->i2c_bus_cnt)) {
-            return error(CODE_INVALID_PARAM, "invalid i2c inst_num: %i", i2c->inst_num);
+        // id is the i2c_slave_t the data is for.
+        // NOTE: DMA to an I2C device has not been made to work yet, see TODO.md.
+        i2c_slave_t *slave = (i2c_slave_t*)id;
+        i2c_bus_t *i2c = slave->bus;
+        if (i2c == NULL || !__validate_inst_num(i2c->inst_num, board->i2c_bus_cnt)) {
+            return error(CODE_INVALID_PARAM, "invalid i2c bus for dma periph");
         }
 
-        if (periph->impl == i2c_dev) {
+        if (periph->impl == slave) {
             return CODE_NO_CHANGE;
         }
         
-        periph->impl = i2c_dev;
-        periph->stream = &i2c_dev->stream;
+        periph->impl = slave;
+        periph->stream = &i2c->stream;
         periph->auto_increment = false;
 #endif
 #if HAL_CAPS(ADC)

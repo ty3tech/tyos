@@ -312,7 +312,6 @@ extern len_t len(void *parray, size_t item_size);
 #define validate_seq(...) do { CALL_MACRO_FOR_EACH(__validate_seq_member, ##__VA_ARGS__) } while(0)
 #define __validate_one_member(_cond) if_validate(_cond) { break; }
 #define validate_one(...) do { CALL_MACRO_FOR_EACH(__validate_one_member, ##__VA_ARGS__); return error(_os_code, "validate_one failed for all members."); } while(0)
-#define __if_validate_one_member(_cond) if_not_validate(_cond) { break; }
 #define if_validate_one(...) validate_one(__VA_ARGS__); if (_os_code >= CODE_SUCCESS)
 #define __if_not_validate_one_member(_cond) if_not_validate(_cond) { break; }
 #define if_not_validate_one(...) do { CALL_MACRO_FOR_EACH(__if_not_validate_one_member, ##__VA_ARGS__) break; } while(0); if (_os_code < CODE_SUCCESS)
@@ -320,6 +319,15 @@ extern len_t len(void *parray, size_t item_size);
 #define validate_one_not_null(...) do { CALL_MACRO_FOR_EACH(__validate_one_not_null_member, ##__VA_ARGS__); return error(_os_code, "validate_one_not_null failed for all members."); } while(0)
 #define __validate_one_null_member(_cond) if ((_cond) == NULL) { break; }
 #define validate_one_null(...) do { CALL_MACRO_FOR_EACH(__validate_one_null_member, ##__VA_ARGS__); return error(_os_code, "validate_one_null failed for all members."); } while(0)
+#define __if_one_member(_cond) if_validate(_cond) { break; }
+// if_one checks if at least one of the given conditions is true, and executes the following block if so.
+#define if_one(...) do { CALL_MACRO_FOR_EACH(__if_one_member, ##__VA_ARGS__); } while(0); if (_os_code >= CODE_SUCCESS)
+#define __if_none_member(_cond) if_not_validate(_cond) { break; }
+// if_none checks if none of the given conditions are true, and executes the following block if so.
+#define if_none(...) do { CALL_MACRO_FOR_EACH(__if_none_member, ##__VA_ARGS__); } while(0); if (_os_code < CODE_SUCCESS)
+#define __if_all_member(_cond) if_not_validate(_cond) { break; }
+// if_all checks if all of the given conditions are true, and executes the following block if so.
+#define if_all(...) do { CALL_MACRO_FOR_EACH(__if_all_member, ##__VA_ARGS__); } while(0); if (_os_code >= CODE_SUCCESS)
 
 
 // check macros work like validation macros, but return true/false instead of setting _os_code 

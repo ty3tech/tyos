@@ -1,7 +1,8 @@
 # io layer (`src/os/io`)
 
 Generic drivers for on-chip peripherals. They call the port through the `hal_*` functions
-declared in `src/os/hal`. This is a stub: only SPI is described so far.
+declared in `src/os/hal`. This is a stub: only SPI, I2C and the DMA channel lifecycle are
+described so far.
 
 ## SPI
 
@@ -158,6 +159,102 @@ interrupt-safe critical section that generic code can use, and the framework doe
 have a working one yet (TODO.md §9a and §9b).
 
 Open work is in [TODO.md](../../../TODO.md) §9a.
+
+## I2C
+
+Source: [i2c.c](i2c.c), API in [inc/t3/io/i2c.h](inc/t3/io/i2c.h). The hardware side is in
+the port (`hal_i2c_*`). For the rp2 port see
+[src/ports/rp2/README.md](../../ports/rp2/README.md#i2c).
+
+> Rewritten on 2026-12-03 to match the SPI layer. Master mode was checked on a Pico 2 the
+> same day with an SSD1306 display at 400 kHz (`tests/display_test`). **Slave mode is not
+> implemented**: the objects and `i2c_bus_activate_slave` exist, but no port can
+> activate a bus as a slave yet, and a transfer on a slave bus returns
+> `CODE_UNIMPLEMENTED` (TODO.md §9d).
+
+### Objects
+
+The same four as SPI, with the same roles:
+
+| Object | What it is |
+| --- | --- |
+| `i2c_bus_t` | One hardware I2C instance. Owns the SCL and SDA pins, a stream, the bus config (clock speed) and a `local_device`. |
+| `i2c_device_t` | Says whether a device is a master or a slave, and points to it. |
+| `i2c_master_t` | The local instance running as a master. Has a list of slaves and one current `target`. |
+| `i2c_slave_t` | A remote peripheral that the local master talks to, with its address. (Or the local instance running as a slave, once that exists.) |
+
+### Setting up a master with one peripheral
+
+```c
+i2c_bus_t *bus = board_get_i2c(board, 0);
+
+// scl and sda may be NULL: the bus then uses the port's default pins for the instance
+i2c_bus_activate_master(bus, &master, scl, sda, I2C_MASTER_FLAG_AUTO_SET_TARGET);
+// NULL device: one is allocated. NULL config: standard mode, 100 kHz
+i2c_slave_init(&sensor, bus, NULL, 0x40, I2C_SLAVE_FLAG_NONE, "my_sensor", NULL);
+i2c_master_add_slave(&master, &sensor);
+
+i2c_slave_write(&sensor, data, len);                 // START, address, data, STOP
+i2c_slave_write_read(&sensor, &reg, 1, value, 2);    // read a register (repeated START)
+```
+
+An I2C bus is usually shared by several devices. `i2c_bus_activate_master` on a bus
+that the same master already runs returns `CODE_NO_CHANGE`, so each driver can ask for
+the bus without knowing who came first. A driver that is handed a running bus adds its
+slave to `bus->local_device.master`.
+
+`i2c_slave_probe(&sensor)` says whether anything answers at the slave's address, and
+`i2c_bus_scan(bus, found, max)` lists every address that answers. Both work by reading
+one byte, because the hardware can't send an address with nothing after it.
+
+### Where it differs from SPI, and why
+
+| | SPI | I2C |
+| --- | --- | --- |
+| What identifies a slave | Its CS pin | Its 7-bit address (`i2c_slave_t.addr`) |
+| Selecting | `spi_slave_select`, and the `AUTO_SELECT` and `AUTO_DESELECT` flags | Nothing to select. The address is part of every transfer. |
+| Clock speed | Per slave. The bus is reconfigured when the target changes. | Per bus (`i2c_bus_t.config`): the lowest `config.baudrate` among the master's slaves. |
+| Changing target | Reconfigures the bus, and has to mind CS | Only changes which address the next transfer uses |
+| A transfer | Full duplex: `read_write` | A write, a read, or a write followed by a read (`write_read`) |
+| Can a master's transfer fail? | No. It owns the clock. | Yes: `CODE_NACK` (no device at the address) or `CODE_TIMEOUT` |
+| Chunking (`write_chunk_size`) | Splits a transfer | Not done, see below |
+
+**Why the speed belongs to the bus.** Every device on an I2C bus listens to every
+transfer to see whether it is being addressed, so the clock may never be faster than
+the slowest device can follow. `i2c_master_add_slave`, `i2c_master_remove_slave` and
+`i2c_slave_configure` recalculate it (`i2c_master_update_config`). A slave's
+`config.baudrate` is that device's own limit, and defaults to 100 kHz. A driver that
+knows its chip is faster says so in the config it passes to `i2c_slave_init`.
+
+**Why a transfer is never split.** Each call is one transaction from START to STOP. Many
+devices give the first byte after the address its own meaning (a register number, or
+the SSD1306's control byte), so a write cut in two would be read as two messages.
+
+### Moving data: one path, and the timeout
+
+All of these end up in `__i2c_transfer`, which does one transaction through the port's
+`hal_i2c_transfer`:
+
+| Entry point | Talks to |
+| --- | --- |
+| `i2c_slave_write`, `i2c_slave_read`, `i2c_slave_write_read` | That slave. It is made the master's target first if it isn't, when the master has `I2C_MASTER_FLAG_AUTO_SET_TARGET`. Without the flag the call fails. |
+| `i2c_bus_write`, `i2c_bus_read`, `i2c_bus_write_read`, and `bus->stream` | The master's current target. With no target set, and the flag set, a master with exactly one slave uses that one. |
+
+They return the number of bytes moved, or a negative code. A count below what was asked
+for means the device stopped acknowledging part way. The stream's `write` returns a
+code, so there a short write is `CODE_TRUNCATED`.
+
+A master can't decide not to wait, so the stream's `read_behavior` and `write_behavior`
+change nothing except for one case: `STREAM_BEHAVIOR_BLOCK_WAIT` means no timeout.
+Otherwise a transaction is given up after `bus->stream.cfg.timeout` (default
+`I2C_DEF_TIMEOUT_MS`, 1 second) and returns `CODE_TIMEOUT`. That happens when a device
+holds the clock low for too long, or when a line is stuck low or has no pull-up.
+
+**Pull-ups.** Both lines are open drain and need pull-up resistors. The bus switches the
+pins' internal pull-ups on when it is activated, as a fallback: they are weak, so a bus
+that relies on them only works at low speed and with short wires.
+
+Open work is in [TODO.md](../../../TODO.md) §9d.
 
 ## DMA channels
 

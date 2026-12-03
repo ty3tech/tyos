@@ -62,7 +62,7 @@ typedef struct __board {
 #endif
 #if OS_CAPS(IO_I2C)
     inst_num_t i2c_bus_cnt;
-    i2c_t i2c[BOARD_I2C_COUNT];
+    i2c_bus_t i2c[BOARD_I2C_COUNT];
 #endif
 #if OS_CAPS(IO_UART)
     inst_num_t uart_cnt;

@@ -213,7 +213,7 @@ typedef struct {
 
 #if OS_CAPS(IO_I2C)
 code_t display_init_i2c(display_t *self, display_driver_t *driver, 
-    i2c_dev_t *i2c_dev, io_pin_t *rst, display_config_t *params);
+    i2c_slave_t *i2c_slave, io_pin_t *rst, display_config_t *params);
 #endif
 
 #if OS_CAPS(IO_SPI)

@@ -365,6 +365,8 @@ typedef enum {
     CODE_TEST_ERROR,
     CODE_DISPOSED,
     CODE_CORRUPT,
+    // the device at the other end did not acknowledge (I2C: no device at that address)
+    CODE_NACK,
     CODE_ERROR = -1,
 
     // success codes
