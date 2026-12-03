@@ -650,8 +650,15 @@ Open:
         address window, byte order per addressing mode, buffer size of a partial
         fill, and a stack buffer that was used after its scope ended. No test
         selects that path at the moment (`px_flood.c` has the line commented out).
-      - 1-bit frame buffers have not been checked with a rotation other than 0, and
-        page addressing mode is not implemented.
+      - Page addressing mode is not implemented for 1-bit frame buffers.
+- [ ] **Software rotation for 1-bit displays (90/270).** The SSD1306 family can flip
+      columns and rows (0/180, done in `ssd1306.c`, `__ssd1306_set_rotation`; 180 not
+      yet tried on hardware) but can't swap them. For 90/270 the frame buffer has to
+      do it: the surface becomes height x width, and `__frame_buf_draw_px_alpha` and
+      `__frame_buf_fill_rect` map the logical `(x, y)` to the physical one before
+      `__frame_buf_mono_index` (a rect maps to a rect, so the page masks still work).
+      The SSD1309 and SH1106 would use the same code. Drawing without a frame buffer
+      would stay 0/180.
 - [ ] `managed_display_config_t` has `rotation`, `resolution` and `color_mode`, and so
       does the `display_config` inside it. The manager copies the outer ones over the
       inner ones. One set should go.

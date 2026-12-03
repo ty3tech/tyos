@@ -327,6 +327,8 @@ code_t display_mgr_add_ssd1306_i2c(display_mgr_t *self, managed_display_config_t
 
     __ensure_component(display_t, config->display, display_allocd);
 
+    config->display_config.rotation = config->rotation;
+
     if_not_try(ssd1306_init_i2c(config->display, 
         config->bus_config.i2c.slave, &config->display_config)) {
         __revert_component(config->display, display_allocd);

@@ -4,6 +4,19 @@
 #if OS_CAPS(IC_DISPLAYS_SSD1306)
 
 
+// Which way up the picture is, is two settings of the controller:
+//  - segment remap (0xa0 / 0xa1): the order of the columns, left to right
+//  - COM scan direction (0xc0 / 0xc8): the order of the rows, top to bottom
+// Changing both turns the picture by 180 degrees. Changing one mirrors it.
+//
+// Rotation 0 is 0xa1 + 0xc8, which is upright on the common 0.96" 128x64 module with
+// its pin header at the top. A module that is built the other way round needs
+// DRAWING_SURFACE_ROTATION_180 (or these two swapped, if that turns out to be common).
+#define SSD1306_SEG_REMAP_ROT0   0xa1
+#define SSD1306_COM_SCAN_ROT0    0xc8
+#define SSD1306_SEG_REMAP_ROT180 0xa0
+#define SSD1306_COM_SCAN_ROT180  0xc0
+
 static const byte_t __ssd1306_init_seq[] = {
     DBUS_BEGIN_SEQ(),           /* enable chip, delay is part of the transfer start */
     
@@ -13,8 +26,9 @@ static const byte_t __ssd1306_init_seq[] = {
     DBUS_CA(0xd3, 0x00),		/* display offset */
     DBUS_C(0x40),		                /* set display start line to 0 */
     DBUS_CA(0x8d, 0x14),		/* [2] charge pump setting (p62): 0x14 enable, 0x10 disable, SSD1306 only, should be removed for SH1106 */
-    DBUS_C(0xa1),				/* segment remap a0/a1*/
-    DBUS_C(0xc8 | 0x00),				/* c0: scan dir normal, c8: reverse */
+    /* these two are rotation 0. __ssd1306_set_rotation sends the other pair for 180. */
+    DBUS_C(SSD1306_SEG_REMAP_ROT0),		/* segment remap a0/a1 */
+    DBUS_C(SSD1306_COM_SCAN_ROT0),		/* c0: scan dir normal, c8: reverse */
     DBUS_CA(0xda, 0x12),		/* com pin HW config, sequential com pin config (bit 4), disable left/right remap (bit 5) */
     DBUS_CA(0x81, 0xff), 		/* [2] set contrast control */
     DBUS_CA(0xd9, 0xf1), 		/* [2] pre-charge period 0x22/f1*/
@@ -194,6 +208,34 @@ static code_t __ssd1306_init_frame_buf(display_t *display, frame_buf_t *frame_bu
 }
 
 
+// 0 and 180 only: the controller can reverse its columns and its rows, but it can't
+// swap them, so 90 and 270 would have to be done by whoever fills the buffer (TODO.md).
+//
+// Can be called at any time, no re-init needed. The two commands don't act alike: the
+// scan direction turns what is on the glass over at once, the segment remap only
+// applies to bytes written after it. So the picture is right again with the next full
+// frame, and until then it is mirrored. With a frame buffer that is the next frame.
+static code_t __ssd1306_set_rotation(display_t *display, drawing_surface_rotation_t rotation) {
+    validate_not_null(display);
+
+    if (rotation != DRAWING_SURFACE_ROTATION_0 && rotation != DRAWING_SURFACE_ROTATION_180) {
+        return error(CODE_UNSUPPORTED, "ssd1306: only rotation 0 and 180 are supported");
+    }
+
+    bool flip = rotation == DRAWING_SURFACE_ROTATION_180;
+
+    try_fail(display_bus_run_seq(&display->bus, (byte_t[]) {
+        DBUS_BEGIN_SEQ(),
+        DBUS_C(flip ? SSD1306_SEG_REMAP_ROT180 : SSD1306_SEG_REMAP_ROT0),
+        DBUS_C(flip ? SSD1306_COM_SCAN_ROT180 : SSD1306_COM_SCAN_ROT0),
+        DBUS_END_SEQ()
+    }, NULL));
+
+    // the controller does the turning, so pixels keep their place in the buffer. this
+    // only records the rotation (the size of the surface is the same at 0 and 180).
+    return drawing_surface_rotate(&display->surface, rotation);
+}
+
 code_t ssd1306_init_i2c(display_t *self, i2c_slave_t *i2c_slave, display_config_t *params) {
     if (params == NULL) {
         params = &DISPLAY_CONFIG();
@@ -205,6 +247,8 @@ code_t ssd1306_init_i2c(display_t *self, i2c_slave_t *i2c_slave, display_config_
     params->calc_frame_buf_size = __ssd1306_calc_frame_buf_size;
     params->alloc_frame_buf_bytes = __ssd1306_alloc_frame_buf_bytes;
     params->init_frame_buf = __ssd1306_init_frame_buf;
+    // display_init calls it after the init sequence when params->rotation is not 0
+    params->set_rotation = __ssd1306_set_rotation;
 
     // the reset pin, if the module has one, is in params->bus_params.pins[DBUS_PINS_RST]
     return display_init_i2c(self, &display_driver_ssd1306, i2c_slave, NULL, params);

@@ -99,6 +99,7 @@ static void __next_frame(event_args_t *eargs);
         .slave = &__i2c_slave[__i2c_display_index], \
         .slave_device = &__i2c_slave_device[__i2c_display_index] \
     ); \
+    (_cfg)->rotation = DISPLAY_SSD1306_ROTATION; \
     (_cfg)->display_config.bus_params.log = &__dbus_log; \
     (_cfg)->frame_buf.type = FRAME_BUF_TYPE; \
     (_cfg)->frame_buf.config = FRAME_BUF_CONFIG_ARGS; \

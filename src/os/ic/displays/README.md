@@ -117,6 +117,15 @@ mode, and the display bus (`__display_bus_write_bytes`) handles it:
 Before 2026-12-03 the bus put the *args* byte in front of every write, pixel data
 included, so a frame was sent as commands.
 
+**Rotation.** 0 and 180 only, set with the manager's `rotation` field or
+`display_set_rotation` at any time (no re-init). The driver sends the segment remap
+(`0xa0`/`0xa1`) and COM scan direction (`0xc0`/`0xc8`) pair; rotation 0 is `0xa1` +
+`0xc8`, upright on the 0.96" 128x64 module with the header at the top. After a change at
+runtime the picture is mirrored until the next full frame, because the segment remap only
+applies to bytes written after it. 90 and 270 are refused: the controller can't swap rows
+and columns, so that has to be done in the frame buffer (planned, TODO §10c). Added on
+2026-12-03; rotation 0 is what was checked by eye, 180 has not been tried yet.
+
 ## 1-bit displays: how pixels are stored
 
 > The frame buffer part was rewritten on 2026-12-03 after the SSD1306 showed every row
