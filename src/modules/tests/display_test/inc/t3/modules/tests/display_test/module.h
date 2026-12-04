@@ -146,7 +146,7 @@ typedef enum {
 #define DISPLAY_SSD1306_ROTATION DRAWING_SURFACE_ROTATION_0
 
 #define CFG_MOD_USE_FRAME_BUF 1
-#define CFG_MOD_USE_DMA 0
+#define CFG_MOD_USE_DMA 1
 // set to 1 to run the ST7789 bring-up check in st7789_diag.c instead of the tests.
 // it bypasses the display stack and uses the DISPLAY_ST7789_SPI0_* pins above.
 #define CFG_MOD_ST7789_DIAG 0
@@ -161,12 +161,12 @@ typedef enum {
 // any module that uses displays is likely to copy a lot of this logic
 
 #define DISPLAY_TESTS_AVAILABLE { \
+    DISPLAY_TEST_FONTS, \
     DISPLAY_TEST_FLASH_FILL, \
     DISPLAY_TEST_PIXEL_FLOOD, \
     DISPLAY_TEST_SHAPES, \
     DISPLAY_TEST_REL_SHAPES, \
     DISPLAY_TEST_GUI, \
-    DISPLAY_TEST_FONTS, \
 }
 #define DISPLAY_DRIVERS_AVAILABLE { DISPLAY_DRIVER_ST7789v2, DISPLAY_DRIVER_SSD1306 }
 // max of 2 currently supported, but could be extended
@@ -218,6 +218,7 @@ typedef struct __display_tester {
     event_t on_completed;
     void *context; 
     bool hide_draw_stats;
+    bool is_enabled;
 } display_tester_t;
 
 

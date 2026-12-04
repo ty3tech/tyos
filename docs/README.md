@@ -20,6 +20,7 @@ more detailed documentation.
 | Guide | Status |
 | --- | --- |
 | [Build system internals](build-system.md) | ✅ Describes the current build |
+| [Result codes (`code_t`)](result-codes.md) | Stub: where the codes are defined, adding one, their names, the error trace, and what the `try` macros log |
 | Architecture: namespaces, layering rules, `common` vs `core` | Planned. See README "Framework layers" and TODO §2 |
 | Port guide: what a port provides, hooks, board yaml, adding a board | Planned. See README "Ports", TODO §3 and build-system §7 |
 | Module guide and `t3_mod.yaml` reference | Planned. See README "Modules" and TODO §6 |

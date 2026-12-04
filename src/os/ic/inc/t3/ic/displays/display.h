@@ -123,6 +123,11 @@ typedef struct __display {
     display_addressing_mode_t addressing_mode;
     display_inversion_t inversion;
     display_backlight_t backlight;
+    // the display stopped answering and has not been set up again yet. only ever set on
+    // a bus that can tell (display_bus_can_probe). see display_is_connected.
+    bool is_lost;
+    // when a lost display was last looked for (ticks)
+    ticks_t lost_probe_at;
     code_t (*set_addr_win)(display_t *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h);
 #if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
     size_t (*calc_frame_buf_size)(display_t *display);
@@ -246,6 +251,28 @@ code_t display_set_rotation(display_t *display, drawing_surface_rotation_t rotat
 display_addressing_mode_t display_get_addressing_mode(display_t *self);
 code_t display_reset(display_t *display, bool hard_reset);
 code_t display_reinit(display_t *self, byte_t *init_args);
+
+// ---- a display that is unplugged while running ----
+//
+// On a bus where the display acknowledges what it is sent (I2C), a display that stops
+// answering is noticed when the next address window is set. From then on nothing is
+// sent to it: setting the window returns CODE_NOT_CONNECTED, without logging, and every
+// DISPLAY_RECOVER_INTERVAL_MS the display is looked for again. When it answers it is
+// set up from scratch (display_recover) and drawing carries on, so a caller only has
+// to keep sending frames and treat CODE_NOT_CONNECTED as "not now".
+//
+// SPI and parallel displays never answer, so none of this applies to them: writes to a
+// display that isn't there succeed, and it has to be set up again by hand
+// (display_recover) when it is back.
+#ifndef DISPLAY_RECOVER_INTERVAL_MS
+#define DISPLAY_RECOVER_INTERVAL_MS 250
+#endif
+// false while a display is known to be gone. always true on a bus that can't tell.
+bool display_is_connected(display_t *self);
+// sets the controller up again as display_init did: reset, init sequence, inversion,
+// colour mode, rotation, backlight level. for a display that lost power. what was on
+// the screen is gone: send a frame afterwards.
+code_t display_recover(display_t *self);
 void display_dispose(display_t *self);
 
 #endif

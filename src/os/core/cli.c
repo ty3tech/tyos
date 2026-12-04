@@ -34,7 +34,7 @@ cli_heading_t cli_heading2 = {
     .open = __heading_eq,
     .close = __heading_eq,
     .walls = "||",
-    .newline_before = true,
+    .newline_before = false,
     .newline_after = false
 };
 
@@ -43,7 +43,7 @@ cli_heading_t cli_heading3 = {
     .close = __heading_dash,
     .walls = "|",
     .newline_before = true,
-    .newline_after = false
+    .newline_after = true
 };
 
 

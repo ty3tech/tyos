@@ -515,6 +515,36 @@ static len_t __i2c_stream_read_to_end(stream_t *stream, ibuf_t *dest) {
     return 0;
 }
 
+WEAK len_t hal_i2c_dma_buf_size(i2c_bus_t *self, len_t len) {
+    // a port whose I2C hardware takes plain bytes from DMA needs no working memory
+    return 0;
+}
+
+len_t i2c_bus_dma_buf_size(i2c_bus_t *self, len_t len) {
+    if (self == NULL) {
+        return 0;
+    }
+    return hal_i2c_dma_buf_size(self, len);
+}
+
+code_t i2c_bus_set_dma_buf(i2c_bus_t *self, void *buf, len_t size) {
+    validate_not_null(self);
+
+    if (buf != NULL && (size == 0 || ((uintptr_t)buf % 4) != 0)) {
+        return error(CODE_INVALID_PARAM, "i2c%u: a dma buffer needs a size and 32-bit alignment", self->inst_num);
+    }
+
+    if (self->dma_buf_owned && self->dma_buf != NULL) {
+        FREE(self->dma_buf);
+    }
+
+    self->dma_buf = buf;
+    self->dma_buf_size = buf != NULL ? size : 0;
+    self->dma_buf_owned = false;
+
+    return CODE_SUCCESS;
+}
+
 void i2c_bus_dispose(i2c_bus_t *self) {
     if (self == NULL) {
         return;

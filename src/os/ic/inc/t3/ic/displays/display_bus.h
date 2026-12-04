@@ -261,6 +261,13 @@ code_t display_bus_init(display_bus_t *self, display_driver_t *driver, display_b
 code_t display_bus_set_mode(display_bus_t *self, dbus_mode_t mode);
 code_t display_bus_write_data(display_bus_t *self, void *data, len_t len);
 code_t display_bus_reset(display_bus_t *self);
+// true when the bus can tell whether the display is there (display_bus_probe). I2C
+// can, because a device acknowledges its address. SPI and parallel displays only
+// listen, so there is nothing to ask.
+bool display_bus_can_probe(display_bus_t *self);
+// asks the display whether it is there, without sending it anything. CODE_SUCCESS if
+// it answers, CODE_NOT_CONNECTED if not, CODE_UNSUPPORTED on a bus that can't tell.
+code_t display_bus_probe(display_bus_t *self);
 code_t display_bus_run_seq(display_bus_t *self, display_bus_seq_t seq, byte_t *data_args);
 
 #endif

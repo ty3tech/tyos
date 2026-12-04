@@ -24,7 +24,8 @@
 
 
 static void __on_test_completed(event_args_t *eargs);
-
+static code_t __start_test(uint8_t display_index, index_t test_index);
+static code_t __end_test(display_tester_t *tester);
 
 
 
@@ -60,6 +61,8 @@ static index_t __display_driver_indices[MAX_DISPLAY_COUNT] = {0};
 #define FRAME_BUF_CONFIG_ARGS FRAME_BUF_CONFIG(.dma_config = { .use_dma = CFG_MOD_USE_DMA })
 
 static bool __use_perf_counters = false;
+static bool __is_enabled = true;
+static bool __is_stopped = false;
 
 #if HAL_CAPS(PIO) && __RP2__
 static bool __test_pio = CFG_MOD_TEST_PIO;
@@ -145,7 +148,6 @@ static void __next_frame(event_args_t *eargs);
 
 
 static void __reset_tester(display_tester_t *tester) {
-    
     tester->test_type = DISPLAY_TEST_NONE;
     tester->update = NULL;
     tester->dispose = NULL;
@@ -256,45 +258,65 @@ static code_t __start_test(uint8_t display_index, index_t test_index) {
         return error(CODE_INDEX_OUT_OF_RANGE, "test index %d is past the end of DISPLAY_TESTS_AVAILABLE", (int)test_index);
     }
 
-    tester->state->test_index = test_index;
+    code_t result = CODE_NONE;
 
-    display_test_type_t test_type = __test_types[test_index];
-    tester->test_type = test_type;
-    
-    switch (test_type) {
-        case DISPLAY_TEST_FLASH_FILL:
-            info(">>>> starting flash fill test for display %d", tester->state->display_index);
-            try_fail(flash_fill_test_init(tester));
-            break;
-        case DISPLAY_TEST_PIXEL_FLOOD:
-            info(">>>> starting pixel flood test for display %d", tester->state->display_index);
-            try_fail(px_flood_test_init(tester));
-            break;
-        case DISPLAY_TEST_SHAPES:
-            info(">>>> starting shapes test for display %d", tester->state->display_index);
-            try_fail(shapes_test_init(tester));
-            break;
-        case DISPLAY_TEST_GUI:
-            info(">>>> starting GUI test for display %d", tester->state->display_index);
-            try_fail(gui_test_init(tester));
-            break;
-        case DISPLAY_TEST_FONTS:
-            info(">>>> starting font test for display %d", tester->state->display_index);
-            try_fail(font_test_init(tester));
-            break;
-        case DISPLAY_TEST_REL_SHAPES:
-            info(">>>> starting relative shapes test for display %d", tester->state->display_index);
-            try_fail(rel_shapes_test_init(tester));
-            break;
-        default:
-            tester->test_type = DISPLAY_TEST_NONE;
-            return error(CODE_INVALID_TYPE, "invalid test type: %d", test_type);
+    // loop through all available tests and attempt to start the one at test_index
+    for (int t = 0; t < DISPLAY_TEST_COUNT; t++) {
+        index_t next_test = (test_index + t) % DISPLAY_TEST_COUNT;
+        display_test_type_t test_type = __test_types[next_test];
+        tester->state->test_index = next_test;
+        tester->test_type = test_type;
+        
+        switch (test_type) {
+            case DISPLAY_TEST_FLASH_FILL:
+                info(">>>> starting flash fill test for display %d", tester->state->display_index);
+                result = flash_fill_test_init(tester);
+                break;
+            case DISPLAY_TEST_PIXEL_FLOOD:
+                info(">>>> starting pixel flood test for display %d", tester->state->display_index);
+                result = px_flood_test_init(tester);
+                break;
+            case DISPLAY_TEST_SHAPES:
+                info(">>>> starting shapes test for display %d", tester->state->display_index);
+                result = shapes_test_init(tester);
+                break;
+            case DISPLAY_TEST_GUI:
+                info(">>>> starting GUI test for display %d", tester->state->display_index);
+                result = gui_test_init(tester);
+                break;
+            case DISPLAY_TEST_FONTS:
+                info(">>>> starting font test for display %d", tester->state->display_index);
+                result = font_test_init(tester);
+                break;
+            case DISPLAY_TEST_REL_SHAPES:
+                info(">>>> starting relative shapes test for display %d", tester->state->display_index);
+                result = rel_shapes_test_init(tester);
+                break;
+            default:
+                tester->test_type = DISPLAY_TEST_NONE;
+                result = error(CODE_INVALID_TYPE, "invalid test type: %d", test_type);
+        }
+
+        if (IS_FAILURE(result)) {
+            warn("display %d: test %d failed to start with code %d. ", tester->state->display_index, test_type, result);
+
+            // end will cleanup any resources from the failed test
+            tester->is_enabled = false;
+            // disabled tester will not attempt to start any more tests within __end_test.
+            try(__end_test(tester));
+        } else {
+            tester->state->canvas.clear_color = tester->state->fill_color;
+            tester->is_enabled = true;
+
+            return result;
+        }
     }
 
-    tester->state->canvas.clear_color = tester->state->fill_color;
-
-
-    return CODE_SUCCESS;
+    // we have looped through all tests and none could start successfully, disable the tester
+    tester->is_enabled = false;
+    // disabled tester will not attempt to start any more tests within __end_test.
+    try(__end_test(tester));
+    return error(CODE_INIT_FAIL , "display %d: all tests failed to start! display tester will be disabled.", tester->state->display_index);
 }
 
 static code_t __end_test(display_tester_t *tester) {
@@ -310,12 +332,18 @@ static code_t __end_test(display_tester_t *tester) {
         tester->dispose(tester);
     }
 
+    // grab next_index before we reset the tester
     index_t next_index = (state->test_index + 1) % DISPLAY_TEST_COUNT;
     __reset_tester(tester);
 
-    // after the last test, go round again
-    if_not_try(__start_test(state->display_index, next_index)) {
-        return error(_os_code, "display %d: test %d did not start", state->display_index, (int)next_index);
+    if (tester->is_enabled) {
+        // only start the next test if the tester was previously enabled,
+        // otherwise this may have only been called for cleanup.
+
+        // after the last test, go round again
+        if_not_try(__start_test(state->display_index, next_index)) {
+            return error(_os_code, "display %d: test %d did not start", state->display_index, (int)next_index);
+        }
     }
 
     return CODE_SUCCESS;
@@ -343,11 +371,23 @@ code_t display_test_start() {
     }
 #endif
 
+    int failed_starts = 0;
+
     for (int i = 0; i < DISPLAY_COUNT; i++) {
-        try_fail(__start_test(i, display_test_mod.display_state[i].test_index));
+        if_not_try(__start_test(i, display_test_mod.display_state[i].test_index)) {
+            failed_starts++;
+        }
     }
 
-    return CODE_SUCCESS;
+    if (failed_starts == DISPLAY_COUNT) {
+        return fatal(_os_code, "all display tests failed to start");
+    } else if (failed_starts > 0) {
+        warn("some display tests failed to start");
+        return CODE_PARTIAL_SUCCESS;
+    } else {
+        info("all display tests started successfully");
+        return CODE_SUCCESS;
+    }
 }
 
 code_t display_test_get_streams(stream_t **send, stream_t **recv) {
@@ -361,89 +401,103 @@ code_t display_test_get_streams(stream_t **send, stream_t **recv) {
 static char __label_text_buf[32];
 
 code_t display_test_update() {
+    if (!__is_enabled || __is_stopped) {
+        return CODE_SUCCESS;
+    }
 #if CFG_MOD_ST7789_DIAG
     return st7789_diag_cycle();
 #endif
 
     for (int i = 0; i < DISPLAY_COUNT; i++) {
-        display_tester_t *test = &display_test_mod.display_tests[i];
-        test->state->frame_count++;
-        test->state->frame_elapsed += sys.clk.elapsed;
-        test->state->test_elapsed += sys.clk.elapsed;
-
-        if (test->state->frame_elapsed >= 1.0) {
-            test->state->fps = (float)test->state->frame_count / test->state->frame_elapsed;
-            test->state->dps = (float)test->state->draw_count / test->state->frame_elapsed;
-            test->state->frame_elapsed -= 1.0;
-            test->state->frame_count = 0;
-            test->state->draw_count = 0;
+        display_tester_t *tester = &display_test_mod.display_tests[i];
+        if (!tester->is_enabled) {
+            continue;
         }
-        test->state->frame_count++;
+        tester->state->frame_count++;
+        tester->state->frame_elapsed += sys.clk.elapsed;
+        tester->state->test_elapsed += sys.clk.elapsed;
+
+        if (tester->state->frame_elapsed >= 1.0) {
+            tester->state->fps = (float)tester->state->frame_count / tester->state->frame_elapsed;
+            tester->state->dps = (float)tester->state->draw_count / tester->state->frame_elapsed;
+            tester->state->frame_elapsed -= 1.0;
+            tester->state->frame_count = 0;
+            tester->state->draw_count = 0;
+        }
+        tester->state->frame_count++;
         
-        if (test->state->mgd_display->frame_buf != NULL && frame_buf_is_locked(test->state->mgd_display->frame_buf)) {
-            float prev_progress = test->state->fb_progress;
-            test->state->fb_progress = frame_buf_get_write_progress(test->state->mgd_display->frame_buf);
-            if (test->state->fb_progress >= 1.0) {
-                test->state->fb_finished_frames++;
+        if (tester->state->mgd_display->frame_buf != NULL && frame_buf_is_locked(tester->state->mgd_display->frame_buf)) {
+            float prev_progress = tester->state->fb_progress;
+            tester->state->fb_progress = frame_buf_get_write_progress(tester->state->mgd_display->frame_buf);
+            if (tester->state->fb_progress >= 1.0) {
+                tester->state->fb_finished_frames++;
                 // info("Display test: %s frame buffer write progress: %.2f", DISPLAY_TEST_NAME(test->test_type), test->state->fb_progress);
-            } else if (test->state->fb_progress != prev_progress) {
+            } else if (tester->state->fb_progress != prev_progress) {
                 // info("Display test: %s frame buffer write progress: %.2f", DISPLAY_TEST_NAME(test->test_type), test->state->fb_progress);
             } else {
-                warn("Display test: %s frame buffer is locked but write progress has not changed.", DISPLAY_TEST_NAME(test->test_type));
+                warn("Display test: %s frame buffer is locked but write progress has not changed.", DISPLAY_TEST_NAME(tester->test_type));
             }
 
-            if (test->state->fb_finished_frames >= 20) {
+            if (tester->state->fb_finished_frames >= 20) {
                 // we've reached at least 20 frames with dma at 100% and fb still locked... try to reinit dma?
-                warn("Display test: %s frame buffer write progress has reached 100%% for over 20 frames but frame buffer is still locked. attempting to reinit DMA.", DISPLAY_TEST_NAME(test->test_type));
+                warn("Display test: %s frame buffer write progress has reached 100%% for over 20 frames but frame buffer is still locked. attempting to reinit DMA.", DISPLAY_TEST_NAME(tester->test_type));
                 // try(frame_buf_update(test->state->mgd_display->frame_buf));
                 // try(frame_buf_dma_reinit(test->state->mgd_display->frame_buf));
-            } else if (test->state->fb_finished_frames == 10) {
-                warn("Display test: %s frame buffer write progress has reached 100%% for 10 frames but frame buffer is still locked. attempting to unlock it now.", DISPLAY_TEST_NAME(test->test_type));
+            } else if (tester->state->fb_finished_frames == 10) {
+                warn("Display test: %s frame buffer write progress has reached 100%% for 10 frames but frame buffer is still locked. attempting to unlock it now.", DISPLAY_TEST_NAME(tester->test_type));
                 // try(frame_buf_update(test->state->mgd_display->frame_buf));
             }
             
             continue;
         }
 
-        test->state->fb_finished_frames = 0;
+        tester->state->fb_finished_frames = 0;
 
-        if (test->state->test_elapsed >= MAX_TEST_DURATION_SECONDS) {
-            warn("Display test: %s has exceeded the maximum test duration and will be ended.", DISPLAY_TEST_NAME(test->test_type));
-            try(__end_test(test));
+        if (tester->state->test_elapsed >= MAX_TEST_DURATION_SECONDS) {
+            warn("Display test: %s has exceeded the maximum test duration and will be ended.", DISPLAY_TEST_NAME(tester->test_type));
+            try(__end_test(tester));
             continue;
         }
         
-        if (test->update != NULL) {
-            code_t result = test->update(test);
+        if (tester->update != NULL) {
+            code_t result = tester->update(tester);
             if (IS_FAILURE(result)) {
-                error(_os_code, "Display test: %s failed during update, skipping to next test.", DISPLAY_TEST_NAME(test->test_type));
-                try(__end_test(test));
+                error(_os_code, "Display test: %s failed during update, skipping to next test.", DISPLAY_TEST_NAME(tester->test_type));
+                try(__end_test(tester));
                 continue;
             } else if (result == CODE_COMPLETED) {
-                info("Display test: %s completed successfully.", DISPLAY_TEST_NAME(test->test_type));
-                try(__end_test(test));
+                info("Display test: %s completed successfully.", DISPLAY_TEST_NAME(tester->test_type));
+                try(__end_test(tester));
                 continue;
             }
         }
         
-        if (test->test_type == DISPLAY_TEST_NONE) {
+        if (tester->test_type == DISPLAY_TEST_NONE) {
             // test has finished, don't continue drawing it
             continue;
         }
 
-        test->state->draw_count++;
-        test->state->dpf = test->state->canvas.draw_count;
-        test->state->canvas.draw_count = 0;
+        tester->state->draw_count++;
+        tester->state->dpf = tester->state->canvas.draw_count;
+        tester->state->canvas.draw_count = 0;
 
 #if CFG_SHOW_FRAME_STATS
-        snprintf(__label_text_buf, sizeof(__label_text_buf), "FPS: %.2f  DPS: %.2f DPF: %d", test->state->fps, test->state->dps, test->state->dpf);
-        canvas_draw_text(&test->state->canvas, 0, 0, __label_text_buf, test->state->stroke_color, NULL, &ascii_font, 1, NULL);
+        snprintf(__label_text_buf, sizeof(__label_text_buf), "FPS: %.2f  DPS: %.2f DPF: %d", tester->state->fps, tester->state->dps, tester->state->dpf);
+        canvas_draw_text(&tester->state->canvas, 0, 0, __label_text_buf, tester->state->stroke_color, NULL, &ascii_font, 1, NULL);
 #endif
 
-        if (test->state->mgd_display->frame_buf != NULL) {
-            if_not_try(frame_buf_write_to_display(test->state->mgd_display->frame_buf, test ->state->mgd_display->display)) {
-                error(_os_code, "Display test: %s failed to write frame buffer to display.", DISPLAY_TEST_NAME(test->test_type));
-                try(__end_test(test));
+        if (tester->state->mgd_display->frame_buf != NULL) {
+            // not through try(): it logs every failure, and CODE_NOT_CONNECTED is expected
+            // on every frame while a display is unplugged
+            code_t write_result = frame_buf_write_to_display(tester->state->mgd_display->frame_buf, tester->state->mgd_display->display);
+            if (write_result == CODE_NOT_CONNECTED) {
+                // the display layer sets it up again when it is back, so keep the test
+                // going and keep sending frames
+                continue;
+            }
+            if (IS_FAILURE(write_result)) {
+                error(write_result, "Display test: %s failed to write frame buffer to display.", DISPLAY_TEST_NAME(tester->test_type));
+                try(__end_test(tester));
                 continue;
             }
         }
@@ -454,10 +508,20 @@ code_t display_test_update() {
 
 code_t display_test_enable(bool enabled) {
     // TODO: display_test_enable
+    __is_enabled = enabled;
     return CODE_SUCCESS;
 }
 
 code_t display_test_stop() {
     // TODO: called before the module is unloaded, used to clean up any used resources
+    __is_stopped = true;
+
+    for (int i = 0; i < DISPLAY_COUNT; i++) {
+        display_tester_t *tester = &display_test_mod.display_tests[i];
+        if (tester != NULL) {
+            try(__end_test(tester));
+        }
+    }
+
     return CODE_SUCCESS;
 }

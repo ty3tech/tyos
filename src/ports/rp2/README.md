@@ -155,10 +155,61 @@ before it returns. That recovery has not been exercised on hardware.
 
 The SDK's write waits for each byte to leave the shift register before it queues the
 next, so a transfer blocks for its whole length: about 23 ms for a 1025-byte SSD1306
-frame at 400 kHz.
+frame at 400 kHz. DMA (below) takes the same time on the wire but does not hold the CPU.
+
+### DMA to an I2C device
+
+> Written 2026-12-03. Running on a Pico 2 with SSD1306 frames (1025 bytes, I2C0), and
+> checked with a logic analyzer on 2026-12-04: one transaction and one STOP per frame,
+> every byte acknowledged, no clock stretching, 24.8 ms per frame at 400 kHz. The abort
+> and NACK paths have not run. Open items are in [TODO.md](../../../TODO.md) §9d.
+
+A DMA channel with a `DMA_PERIPH_I2C` destination (its id is the `i2c_slave_t`) sends a
+buffer of bytes from RAM as one transaction. It can't simply point the channel at the
+bytes, because the block has no "send N bytes" setting. Every entry of its transmit
+FIFO is a command word, written to the `data_cmd` register:
+
+| Bits | Meaning |
+| --- | --- |
+| 0-7 | the data byte |
+| 8 | 0 = write that byte, 1 = read a byte instead |
+| 9 | send a STOP after this byte |
+| 10 | send a repeated START before this byte |
+
+START and the address (the `tar` register) go out by themselves with the first word. A
+STOP only happens when bit 9 is set on the last word; if the FIFO runs empty without
+it the block holds SCL low and waits. And a byte-wide DMA write would not even leave
+those bits alone: the chip treats every register write as 32 bits and repeats the byte
+in every byte lane, so `0x03` would arrive as `0x0303` ("read, then STOP").
+
+So for each transfer (`hal_dma_ch_start` → `rp2_i2c_dma_begin` in `src/i2c.c`):
+
+1. Wait for the previous transaction on the bus to be over.
+2. Expand the bytes into 16-bit words in the bus's working buffer and set the STOP bit
+   on the last one. The caller's buffer is not read after this point.
+3. Disable the block, write the slave's address to `tar`, enable it.
+4. Run the channel with 16-bit transfers from the working buffer to `data_cmd`.
+
+**The working buffer** is 2 bytes per byte sent (`i2c_bus_dma_buf_size`): 2050 bytes for
+an SSD1306 frame. By default the port allocates it on the first transfer, keeps it for
+the life of the bus (it only grows if a longer transfer comes along) and frees it in
+`hal_i2c_deinit`. Nothing is allocated per frame. To supply the memory yourself, call
+`i2c_bus_set_dma_buf(bus, buf, size)` before the first transfer; a transfer that needs
+more than that then fails instead of allocating.
+
+**The end of a transfer.** The channel is finished when the last word is in the FIFO,
+which is up to 16 bytes (0.4 ms at 400 kHz) before the STOP. The completion interrupt
+does not wait for that. Instead everything that starts a transaction, blocking or DMA,
+first waits for the bus to be idle (`__i2c_wait_idle`). A transfer the device did not
+acknowledge is noticed there too and logged; the block has thrown the rest of the
+words away by then. An aborted channel (`dma_ch_abort`) uses the block's own abort
+request, which sends a STOP.
+
+A blocking transfer that is started while a DMA transfer is running waits for it, up to
+its own timeout.
 
 ### Known gaps
 
-Tracked in [TODO.md](../../../TODO.md) §9d: slave mode, DMA, and transfers that don't
-block. Do not link the SDK's `pico_i2c_slave` library to get slave mode: it exports
+Tracked in [TODO.md](../../../TODO.md) §9d: slave mode, transfers driven by interrupts,
+and what is left of DMA. Do not link the SDK's `pico_i2c_slave` library to get slave mode: it exports
 `i2c_slave_init`, which is also the name of the generic layer's function.

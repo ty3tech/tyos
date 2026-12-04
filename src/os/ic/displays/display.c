@@ -43,7 +43,45 @@ display_orientation_t display_get_native_orientation(display_t *display) {
     }
 }
 
+static code_t __display_send_addr_win(display_t *self, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h);
+
+// Every draw starts by setting the address window, so this is where a display that
+// went away is noticed, and where it is brought back. see display_is_connected in
+// display.h.
 static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h) {
+    if (self->is_lost) {
+        // looking for it costs a transfer, and setting it up again blocks for the
+        // delays in its init sequence: not on every frame
+        if ((ticks_t)(get_ticks() - self->lost_probe_at) < (ticks_t)time_convert(DISPLAY_RECOVER_INTERVAL_MS, TIME_PREC_MS, TIME_PREC_TICKS)) {
+            return CODE_NOT_CONNECTED;
+        }
+        self->lost_probe_at = get_ticks();
+
+        if (display_bus_probe(&self->bus) != CODE_SUCCESS) {
+            return CODE_NOT_CONNECTED;
+        }
+
+        info("display %s is answering again, setting it up", debug_name_get(self->driver));
+        if_not_try(display_recover(self)) {
+            // it went away again half way, or it is not the display it was
+            return CODE_NOT_CONNECTED;
+        }
+    }
+
+    code_t result = __display_send_addr_win(self, x0, y0, w, h);
+
+    if (IS_FAILURE(result) && result != CODE_INVALID_PARAM && result != CODE_OUT_OF_BOUNDS
+        && display_bus_can_probe(&self->bus) && display_bus_probe(&self->bus) != CODE_SUCCESS) {
+        warn("display %s stopped answering. it is set up again when it is back", debug_name_get(self->driver));
+        self->is_lost = true;
+        self->lost_probe_at = get_ticks();
+        return CODE_NOT_CONNECTED;
+    }
+
+    return result;
+}
+
+static code_t __display_send_addr_win(display_t *self, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h) {
     // most displays have 8-bit address fields (since the resolution is <= 256), 
     // but for some reason a few (st7735) have 16-bit address fields. so, we need
     // to determine that here and adjust the address window command accordingly.
@@ -151,10 +189,13 @@ code_t display_draw(display_t *self, rect2_t *area, byte_t *px_map) {
 
     len_t total_bytes = (area_size.width * area_size.height) * bpp;
 
-    try_fail_seq(
-        __display_set_addr_win(self, area->tl.x, area->tl.y, area_size.width, area_size.height),
-        display_bus_write_data(&self->bus, px_map, total_bytes)
-    );
+    // not through try(): CODE_NOT_CONNECTED (display unplugged) is returned on every
+    // draw until the display is back, and is not one to log
+    code_t win_result = __display_set_addr_win(self, area->tl.x, area->tl.y, area_size.width, area_size.height);
+    if (IS_FAILURE(win_result)) {
+        return win_result;
+    }
+    try_fail(display_bus_write_data(&self->bus, px_map, total_bytes));
 
     return drawing_surface_async_draw_completed(&self->surface);
 }
@@ -440,6 +481,8 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     }
 
     self->set_addr_win = __display_set_addr_win;
+    self->is_lost = false;
+    self->lost_probe_at = 0;
     self->reset = __display_reset;
 
     self->impl = params->display_impl;
@@ -672,7 +715,11 @@ code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, 
     display_t *self = surface->impl;
     bitdepth_t bitdepth = color_mode_bitdepth(surface->color_mode);
 
-    self->set_addr_win(self, x, y, w, h);
+    // a display that is unplugged gets nothing sent to it (display_is_connected)
+    code_t win_result = self->set_addr_win(self, x, y, w, h);
+    if (IS_FAILURE(win_result)) {
+        return win_result;
+    }
 
     // display_bus_data_mode(&self->bus);
     // display_bus_select(&self->bus, true);
@@ -836,7 +883,11 @@ code_t display_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1_t y, color
     // TODO: any way to support alpha blending? would need a display driver with read enabled...
     bitdepth_t bitdepth = color_mode_bitdepth(surface->color_mode);
 
-    self->set_addr_win(self, x, y, 1, 1);
+    // a display that is unplugged gets nothing sent to it (display_is_connected)
+    code_t win_result = self->set_addr_win(self, x, y, 1, 1);
+    if (IS_FAILURE(win_result)) {
+        return win_result;
+    }
 
     if (bitdepth == 1) {
         // the window is the one byte that holds the pixel: 8 pixels on top of each
@@ -993,6 +1044,40 @@ code_t display_reinit(display_t *self, byte_t *init_args) {
     // the reset above put the controller's inversion back to its default
     if (self->inversion != DISPLAY_INVERSION_DEFAULT) {
         try_fail(display_set_inversion(self, self->inversion));
+    }
+
+    return CODE_SUCCESS;
+}
+
+bool display_is_connected(display_t *self) {
+    return self != NULL && !self->is_lost;
+}
+
+code_t display_recover(display_t *self) {
+    validate_not_null(self, self->driver);
+
+    // cleared first: the steps below go through the same code that checks it
+    self->is_lost = false;
+
+    code_t result = display_reinit(self, NULL);
+
+    // the same steps, in the same order, as display_init after its init sequence
+    if (!FAILURE && self->set_color_mode != NULL) {
+        result = self->set_color_mode(self, self->surface.color_mode);
+    }
+    if (!FAILURE && self->set_rotation != NULL) {
+        result = self->set_rotation(self, self->surface.rotation);
+    }
+    if (!FAILURE && self->set_backlight != NULL && self->backlight.pin != NULL) {
+        result = self->set_backlight(self, self->backlight.level);
+    }
+
+    if (FAILURE) {
+        if (display_bus_can_probe(&self->bus)) {
+            // still not usable. __display_set_addr_win tries again later.
+            self->is_lost = true;
+        }
+        return error(result, "display %s could not be set up again", debug_name_get(self->driver));
     }
 
     return CODE_SUCCESS;

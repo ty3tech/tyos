@@ -829,6 +829,26 @@ static code_t __display_bus_write_arg(display_bus_t *self, byte_t arg) {
     return __display_bus_write_args(self, &arg, 1);
 }
 
+bool display_bus_can_probe(display_bus_t *self) {
+#if OS_CAPS(IO_I2C)
+    return self != NULL && self->interface == DISPLAY_BUS_INTERFACE_I2C && self->impl != NULL;
+#else
+    return false;
+#endif
+}
+
+code_t display_bus_probe(display_bus_t *self) {
+    if (!display_bus_can_probe(self)) {
+        return CODE_UNSUPPORTED;
+    }
+#if OS_CAPS(IO_I2C)
+    // not logged: an address that doesn't answer is one of the two expected results
+    return i2c_slave_probe((i2c_slave_t *)self->impl) == CODE_SUCCESS ? CODE_SUCCESS : CODE_NOT_CONNECTED;
+#else
+    return CODE_UNSUPPORTED;
+#endif
+}
+
 code_t display_bus_reset(display_bus_t *self) {
     if (self->custom_interface != NULL && self->custom_interface->reset != NULL) {
         if (self->custom_interface->reset(self) == CODE_SUCCESS) {

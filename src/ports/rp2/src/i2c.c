@@ -1,4 +1,5 @@
 #include "t3/rp2/core.h"
+#include "t3/rp2/i2c.h"
 #include "t3/io/board.h"
 #include "t3/io/i2c.h"
 #include "t3/hal/i2c.h"
@@ -144,6 +145,66 @@ code_t hal_i2c_configure(i2c_bus_t *self, serial_config_t *config) {
     return CODE_SUCCESS;
 }
 
+// ---- the state of the block between transactions ----
+//
+// A blocking transfer (hal_i2c_transfer) returns after its STOP. A DMA transfer does
+// not: the channel is finished when the last word is in the block's FIFO, with up to 16
+// bytes still to go out. And both start by disabling the block to set the address,
+// which would cut off whatever is still being sent. So everything that starts a
+// transaction first waits here for the previous one to be over.
+
+typedef struct {
+    // a DMA channel is writing to the block's FIFO
+    volatile bool dma_active;
+    // the last DMA transfer was not acknowledged. kept for the log only.
+    volatile bool dma_nack;
+} rp2_i2c_state_t;
+
+static rp2_i2c_state_t __i2c_state[NUM_I2CS];
+
+// the block gave up on a transaction: nothing answered at the address, or the device
+// stopped acknowledging data. it empties its FIFO and throws away everything written
+// to it until the flag is read, which is what clears it.
+static bool __i2c_take_abort(i2c_bus_t *self) {
+    i2c_hw_t *hw = i2c_get_hw((i2c_inst_t *)self->impl);
+
+    if (hw->raw_intr_stat & I2C_IC_RAW_INTR_STAT_TX_ABRT_BITS) {
+        (void)hw->clr_tx_abrt;
+        return true;
+    }
+    return false;
+}
+
+// waits until no DMA channel is feeding the block and it has sent everything it was
+// given, STOP included. until is an absolute time.
+static code_t __i2c_wait_idle(i2c_bus_t *self, absolute_time_t until) {
+    rp2_i2c_state_t *state = &__i2c_state[self->inst_num];
+    i2c_hw_t *hw = i2c_get_hw((i2c_inst_t *)self->impl);
+
+    while (state->dma_active
+        || !(hw->status & I2C_IC_STATUS_TFE_BITS)
+        || (hw->status & I2C_IC_STATUS_MST_ACTIVITY_BITS)) {
+        if (!state->dma_active && (hw->raw_intr_stat & I2C_IC_RAW_INTR_STAT_TX_ABRT_BITS)) {
+            // an aborted transaction leaves nothing to wait for
+            break;
+        }
+        if (time_reached(until)) {
+            return CODE_TIMEOUT;
+        }
+        tight_loop_contents();
+    }
+
+    if (__i2c_take_abort(self)) {
+        state->dma_nack = true;
+    }
+    if (state->dma_nack) {
+        state->dma_nack = false;
+        warn("i2c%u: the last DMA transfer was not acknowledged by the device", self->inst_num);
+    }
+
+    return CODE_SUCCESS;
+}
+
 // turns an SDK error into one of ours, and makes sure the next transaction can run
 static int __i2c_transfer_failed(i2c_bus_t *self, int sdk_result) {
     i2c_inst_t *impl = self->impl;
@@ -171,6 +232,11 @@ int hal_i2c_transfer(i2c_bus_t *self, i2c_addr_t addr, byte_t *tx, len_t tx_len,
 
     if (timeout > 0) {
         until = make_timeout_time_us((uint64_t)time_convert(timeout, TIME_PREC_TICKS, TIME_PREC_US));
+    }
+
+    // a DMA transfer may still be running, or its last bytes may still be going out
+    if (__i2c_wait_idle(self, until) != CODE_SUCCESS) {
+        return CODE_TIMEOUT;
     }
 
     if (tx_len > 0) {
@@ -209,7 +275,160 @@ code_t hal_i2c_deinit(i2c_bus_t *self) {
     if (self != NULL && self->impl != NULL) {
         i2c_deinit((i2c_inst_t *)self->impl);
     }
+    if (self != NULL && self->dma_buf_owned && self->dma_buf != NULL) {
+        FREE(self->dma_buf);
+        self->dma_buf = NULL;
+        self->dma_buf_size = 0;
+        self->dma_buf_owned = false;
+    }
     return CODE_SUCCESS;
+}
+
+
+// ---- DMA ----
+//
+// The block has no "send N bytes" setting. Every entry of its transmit FIFO is a
+// command word, written to the data_cmd register:
+//
+//     bits 0-7   the data byte
+//     bit  8     0 = write that byte, 1 = read a byte instead
+//     bit  9     send a STOP after this byte
+//     bit  10    send a repeated START before this byte
+//
+// START and the address (the tar register) go out by themselves with the first word.
+// A STOP only happens when bit 9 is set on the last one: if the FIFO runs empty without
+// it, the block holds SCL low and waits for more.
+//
+// So a DMA channel can't be pointed at the caller's bytes:
+//  - nothing would set bit 9, and the transaction would never end.
+//  - the chip treats every register write as 32 bits wide, and a byte-wide DMA write
+//    repeats the byte in all four byte lanes. the byte 0x03 would arrive as 0x0303:
+//    "read a byte, then STOP".
+//
+// Instead the bytes are expanded into 16-bit words in a buffer of our own (the bus's
+// dma_buf: 2 bytes per byte sent), the last word gets the STOP bit, and the channel
+// moves 16-bit words from there. The caller's buffer is not used after
+// rp2_i2c_dma_begin returns.
+
+len_t hal_i2c_dma_buf_size(i2c_bus_t *self, len_t len) {
+    return len * sizeof(uint16_t);
+}
+
+static code_t __i2c_dma_buf_ensure(i2c_bus_t *self, len_t size) {
+    if (self->dma_buf != NULL && self->dma_buf_size >= size) {
+        return CODE_SUCCESS;
+    }
+
+    if (self->dma_buf != NULL && !self->dma_buf_owned) {
+        // it was set with i2c_bus_set_dma_buf. whoever did that decides where this
+        // memory comes from, so don't allocate behind their back.
+        return error(CODE_INVALID_SIZE, "i2c%u: the dma buffer is %u bytes, this transfer needs %u",
+            self->inst_num, (unsigned)self->dma_buf_size, (unsigned)size);
+    }
+
+    // ours: allocated once and kept, since a display sends the same length every frame.
+    // it only grows if a longer transfer comes along.
+    if (self->dma_buf != NULL) {
+        FREE(self->dma_buf);
+        self->dma_buf = NULL;
+        self->dma_buf_size = 0;
+    }
+
+    self->dma_buf = MALLOC(size);
+    if (self->dma_buf == NULL) {
+        self->dma_buf_owned = false;
+        return error(CODE_ALLOC_FAIL, "i2c%u: no memory for a dma buffer of %u bytes", self->inst_num, (unsigned)size);
+    }
+    self->dma_buf_size = size;
+    self->dma_buf_owned = true;
+
+    return CODE_SUCCESS;
+}
+
+code_t rp2_i2c_dma_begin(i2c_slave_t *slave, const byte_t *src, len_t len,
+    const volatile void **words, volatile void **data_cmd, uint *dreq) {
+    validate_not_null(slave, slave->bus, src, words, data_cmd, dreq);
+
+    i2c_bus_t *self = slave->bus;
+    validate_not_null(self->impl);
+
+    if (!self->is_active || self->local_device.mode != I2C_MODE_MASTER) {
+        return error(CODE_INVALID_STATE, "i2c%u is not an active master", self->inst_num);
+    }
+    if (len == 0) {
+        return error(CODE_INVALID_SIZE, "i2c%u: nothing to send", self->inst_num);
+    }
+
+    i2c_inst_t *impl = self->impl;
+    i2c_hw_t *hw = i2c_get_hw(impl);
+    rp2_i2c_state_t *state = &__i2c_state[self->inst_num];
+
+    try_fail(__i2c_dma_buf_ensure(self, hal_i2c_dma_buf_size(self, len)));
+
+    // the previous transaction has to be over before the block is disabled below
+    ticks_t timeout = self->stream.cfg.timeout;
+    absolute_time_t until = timeout > 0
+        ? make_timeout_time_us((uint64_t)time_convert(timeout, TIME_PREC_TICKS, TIME_PREC_US))
+        : at_the_end_of_time;
+    if (__i2c_wait_idle(self, until) != CODE_SUCCESS) {
+        return error(CODE_TIMEOUT, "i2c%u is still busy, the dma transfer was not started", self->inst_num);
+    }
+
+    uint16_t *cmd = self->dma_buf;
+    for (len_t i = 0; i < len; i++) {
+        cmd[i] = src[i];
+    }
+    cmd[len - 1] |= I2C_IC_DATA_CMD_STOP_BITS;
+
+    // the address can only be changed while the block is disabled (same as the SDK's
+    // blocking calls). no transaction is open: every one we start ends with a STOP.
+    impl->restart_on_next = false;
+    hw->enable = 0;
+    hw->tar = slave->addr;
+    hw->enable = 1;
+
+    state->dma_nack = false;
+    state->dma_active = true;
+
+    *words = cmd;
+    *data_cmd = &hw->data_cmd;
+    *dreq = i2c_get_dreq(impl, true);
+
+    return CODE_SUCCESS;
+}
+
+void rp2_i2c_dma_end(i2c_slave_t *slave, bool aborted) {
+    if (slave == NULL || slave->bus == NULL || slave->bus->impl == NULL) {
+        return;
+    }
+
+    i2c_bus_t *self = slave->bus;
+    i2c_hw_t *hw = i2c_get_hw((i2c_inst_t *)self->impl);
+    rp2_i2c_state_t *state = &__i2c_state[self->inst_num];
+
+    if (!state->dma_active) {
+        return;
+    }
+
+    if (aborted) {
+        // the channel was stopped before the word with the STOP bit: the block is
+        // waiting, with SCL held low, for words that are not coming. its abort request
+        // sends a STOP, empties the FIFO and raises TX_ABRT. the bit clears itself.
+        hw->enable |= I2C_IC_ENABLE_ABORT_BITS;
+        for (uint i = 0; i < 100000 && (hw->enable & I2C_IC_ENABLE_ABORT_BITS); i++) {
+            tight_loop_contents();
+        }
+        (void)hw->clr_tx_abrt;
+    } else if (__i2c_take_abort(self)) {
+        // the device did not answer, or stopped acknowledging. the block threw the
+        // rest of the words away, which is why the channel got here so quickly.
+        // reported by __i2c_wait_idle, outside of the interrupt.
+        state->dma_nack = true;
+    }
+
+    // the last bytes may still be going out. whoever uses the bus next waits for
+    // them (__i2c_wait_idle), so that this doesn't have to, in an interrupt.
+    state->dma_active = false;
 }
 
 #endif

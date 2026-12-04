@@ -40,15 +40,16 @@ static code_t __update(display_tester_t *tester) {
 }
 
 static void __dispose(display_tester_t *tester) {
+    if (tester == NULL || tester->context == NULL) {
+        return;
+    }
     flash_fill_test_context_t *ctx = (flash_fill_test_context_t *)tester->context;
     // restore the original surface in case it was changed
     if (ctx->revert_surface != NULL) {
         canvas_set_surface(&tester->state->canvas, ctx->revert_surface);
     }
 
-    if (tester->context) {
-        FREE(tester->context);
-    }
+    FREE(tester->context);
 }
 
 code_t flash_fill_test_init(display_tester_t *tester) {

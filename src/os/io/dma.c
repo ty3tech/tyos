@@ -120,7 +120,8 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
 #if HAL_CAPS(I2C)
     } else if (periph->type == DMA_PERIPH_I2C) {
         // id is the i2c_slave_t the data is for.
-        // NOTE: DMA to an I2C device has not been made to work yet, see TODO.md.
+        // the data has to come from RAM, as bytes. the port may convert it before it is
+        // sent (i2c_bus_dma_buf_size in t3/io/i2c.h).
         i2c_slave_t *slave = (i2c_slave_t*)id;
         i2c_bus_t *i2c = slave->bus;
         if (i2c == NULL || !__validate_inst_num(i2c->inst_num, board->i2c_bus_cnt)) {

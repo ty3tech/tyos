@@ -152,6 +152,9 @@ static code_t __update(display_tester_t *tester) {
 }
 
 static void __dispose(display_tester_t *tester) {
+    if (tester == NULL || tester->context == NULL) {
+        return;
+    }
     font_test_context_t *ctx = tester->context;
     gui_engine_dispose(&ctx->gui);
     FREE(ctx);

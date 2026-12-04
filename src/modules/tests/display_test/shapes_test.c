@@ -231,8 +231,10 @@ code_t __create_shape(display_tester_t *tester, shape_context_t *ctx, int i) {
 }
 
 void shape_test_dispose(display_tester_t *tester) {
+    if (tester == NULL || tester->context == NULL) {
+        return;
+    }
     shapes_test_context_t *ctx = (shapes_test_context_t *)tester->context;
-
     for (int i = 0; i < MAX_SHAPES; i++) {
         if (ctx->shapes[i].shape.data != NULL) {
             FREE(ctx->shapes[i].shape.data);
@@ -240,9 +242,7 @@ void shape_test_dispose(display_tester_t *tester) {
         }
     }
 
-    if (tester->context) {
-        FREE(tester->context);
-    }
+    FREE(tester->context);
 }
 
 code_t shapes_test_init(display_tester_t *tester) {

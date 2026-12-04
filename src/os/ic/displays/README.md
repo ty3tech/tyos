@@ -75,7 +75,8 @@ panel that is almost black but still shows a faint picture.
 ## Displays on I2C (SSD1306)
 
 > Checked on 2026-12-03 with a 128x64 SSD1306 module at address 0x3c on a Pico 2, with a
-> frame buffer and without DMA. The bytes below were read back from the firmware and
+> frame buffer, first without DMA and then with it (rp2: see the port README's I2C
+> section for how a frame goes out by DMA). The bytes below were read back from the firmware and
 > every transfer was acknowledged. Drawing without a frame buffer has not been checked
 > (see "1-bit displays" below).
 
@@ -125,6 +126,39 @@ runtime the picture is mirrored until the next full frame, because the segment r
 applies to bytes written after it. 90 and 270 are refused: the controller can't swap rows
 and columns, so that has to be done in the frame buffer (planned, TODO §10c). Added on
 2026-12-03; rotation 0 is what was checked by eye, 180 has not been tried yet.
+
+## Unplugging a display while running
+
+An I2C display acknowledges what it is sent, so the code can tell when it is gone.
+SPI and parallel displays only listen, so none of this applies to them.
+
+- **Noticed** when the address window is set at the start of a draw
+  (`__display_set_addr_win` in [display.c](display.c)): the commands fail and a probe of
+  the address gets no answer. One warning is logged and `display->is_lost` is set.
+- **While it is gone** nothing is sent to it. Setting the window returns
+  `CODE_NOT_CONNECTED` without logging, and so does `frame_buf_write_to_display`. A
+  caller keeps sending frames and treats that code as "not now"
+  (`display_is_connected` tells the same).
+- **Looking for it:** every `DISPLAY_RECOVER_INTERVAL_MS` (250) one of those calls
+  probes the address, which costs a 2-byte transfer.
+- **When it answers** it is set up from scratch with `display_recover`: reset, init
+  sequence, inversion, colour mode, rotation, backlight level. A display that lost
+  power comes back with its controller off, which is why a probe alone isn't enough.
+  This blocks for the delays in the init sequence (about 0.2 s for the SSD1306), once.
+  The frame that triggered it is then sent.
+
+`display_recover` can also be called by hand, for an SPI display that is known to have
+been power-cycled.
+
+`CODE_NOT_CONNECTED` comes back on every draw while the display is gone, so don't wrap
+those calls in `try()`, `if_not_try()` or `try_fail()`: the macros log every failure
+with a full error block. Take the result into a variable and test it, as
+`__frame_buf_write_to_display_area` and `display_test_update` do.
+
+A driver that replaces `display->set_addr_win` with its own bypasses the check.
+
+Tried on 2026-12-04 with the SSD1306: unplug and replug are both detected, mid-DMA
+frame included, and the test carries on where it was.
 
 ## 1-bit displays: how pixels are stored
 

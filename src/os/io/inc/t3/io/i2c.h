@@ -94,6 +94,18 @@ int i2c_bus_scan(i2c_bus_t *self, i2c_addr_t *found, len_t max);
 // reconfigures the bus. this happens automatically when the master's list of slaves
 // changes (see i2c_master_add_slave), and normally does not need to be called directly.
 code_t i2c_bus_configure(i2c_bus_t *self, serial_config_t *config);
+// DMA transfers to a device on this bus (a DMA channel with a DMA_PERIPH_I2C
+// destination) may need working memory, depending on the port: i2c_bus_dma_buf_size
+// returns how many bytes it takes to send len bytes, or 0 if the port needs none.
+//
+// By default the port allocates that memory the first time it is needed, keeps it, and
+// frees it when the bus is disposed. To decide where it comes from (a static array,
+// say), hand it over here before the first transfer. buf has to be aligned for 32-bit
+// access and stay valid for as long as the bus is used. a transfer that needs more than
+// size bytes fails: it is not replaced by an allocation behind your back.
+// passing NULL goes back to the default. not while a DMA transfer is running.
+len_t i2c_bus_dma_buf_size(i2c_bus_t *self, len_t len);
+code_t i2c_bus_set_dma_buf(i2c_bus_t *self, void *buf, len_t size);
 void i2c_bus_dispose(i2c_bus_t *self);
 
 

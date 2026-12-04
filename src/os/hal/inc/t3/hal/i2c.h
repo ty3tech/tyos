@@ -125,6 +125,13 @@ typedef struct __i2c_bus {
     serial_config_t config;
     baudrate_t actual_baudrate;
     bool is_active;
+    // working memory for DMA transfers to a device on this bus, on ports that need any
+    // (see hal_i2c_dma_buf_size). set with i2c_bus_set_dma_buf, or left NULL for the
+    // port to allocate on the first transfer. dma_buf_owned: the port allocated it and
+    // frees it in hal_i2c_deinit.
+    void *dma_buf;
+    len_t dma_buf_size;
+    bool dma_buf_owned;
     void *impl;
 } i2c_bus_t;
 
@@ -171,3 +178,14 @@ extern code_t hal_i2c_configure(i2c_bus_t *self, serial_config_t *config);
 // a count below tx_len + rx_len means the device stopped acknowledging data part way.
 extern int hal_i2c_transfer(i2c_bus_t *self, i2c_addr_t addr, byte_t *tx, len_t tx_len, byte_t *rx, len_t rx_len, ticks_t timeout);
 extern code_t hal_i2c_deinit(i2c_bus_t *self);
+
+// ---- DMA ----
+//
+// A DMA channel with a DMA_PERIPH_I2C destination sends a buffer to an I2C device as
+// one transaction (t3/io/dma.h). Some I2C hardware can't take the caller's bytes as
+// they are and needs them converted into a buffer of its own first. On rp2 every byte
+// becomes a 16-bit command word.
+//
+// how many bytes of working memory the port needs to send len bytes by DMA. 0 when it
+// needs none. optional: the default returns 0.
+extern len_t hal_i2c_dma_buf_size(i2c_bus_t *self, len_t len);

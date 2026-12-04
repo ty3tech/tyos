@@ -17,6 +17,7 @@
 #endif
 #if OS_CAPS(IO_I2C)
 #include "hardware/i2c.h"
+#include "t3/rp2/i2c.h"
 #endif
 #if OS_CAPS(IO_UART)
 #include "hardware/uart.h"
@@ -148,7 +149,16 @@ static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int6
 #endif
 #if OS_CAPS(IO_I2C)
     } else if (periph->type == DMA_PERIPH_I2C) {
-        // NOTE: this is not enough to make DMA to an I2C device work, see TODO.md
+        // only as a destination: sending to a device. the block's FIFO takes command
+        // words and not bytes, so hal_dma_ch_start sets most of this transfer up again
+        // through rp2_i2c_dma_begin (see "DMA" in i2c.c). reading by DMA would need a
+        // second channel writing a "read" command word per byte, and is not implemented.
+        if (periph->dir != DMA_DIR_RX) {
+            return error(CODE_UNIMPLEMENTED, "dma from an i2c device (reading) is not implemented on rp2");
+        }
+        if (dma->size != DMA_WORD_SIZE_8) {
+            return error(CODE_INVALID_PARAM, "dma to an i2c device takes bytes (DMA_WORD_SIZE_8)");
+        }
         i2c_slave_t *slave = (i2c_slave_t*)periph->impl;
         i2c_bus_t *i2c = slave->bus;
         // WARNING: IN THESE xxxx_get_dreq FUNCTIONS, IS_TX IS ACTUALLY THE RX OF THE DMA, AND VICE-VERSA
@@ -195,7 +205,7 @@ static code_t __dma_periph_pre_start(dma_periph_t *periph) {
 #endif
 #if OS_CAPS(IO_I2C)
     } else if (periph->type == DMA_PERIPH_I2C) {
-        // TODO: anything?
+        // handled in hal_dma_ch_start and __dma_periph_finished (rp2_i2c_dma_begin/_end)
 #endif
 #if HAL_CAPS(PIO)
     } else if (periph->type == DMA_PERIPH_PIO) {
@@ -223,7 +233,7 @@ static code_t __dma_periph_post_start(dma_periph_t *periph) {
 #endif
 #if OS_CAPS(IO_I2C)
     } else if (periph->type == DMA_PERIPH_I2C) {
-        // TODO: anything?
+        // handled in hal_dma_ch_start and __dma_periph_finished (rp2_i2c_dma_begin/_end)
 #endif
 #if HAL_CAPS(PIO)
     } else if (periph->type == DMA_PERIPH_PIO) {
@@ -252,7 +262,7 @@ static code_t __dma_periph_finish(dma_periph_t *periph) {
 #endif
 #if OS_CAPS(IO_I2C)
     } else if (periph->type == DMA_PERIPH_I2C) {
-        // TODO: anything?
+        // handled in hal_dma_ch_start and __dma_periph_finished (rp2_i2c_dma_begin/_end)
 #endif
 #if HAL_CAPS(PIO)
     } else if (periph->type == DMA_PERIPH_PIO) {
@@ -403,8 +413,30 @@ code_t hal_dma_ch_start(dma_channel_t *dma) {
     try_fail(__dma_periph_pre_start(&dma->dst));
     try_fail(__dma_periph_pre_start(&dma->src));
 
+    dma_channel_config hw_cfg = rp2_dma->hw_cfg;
+    const volatile void *read_addr = dma->src.read_addr;
+    volatile void *write_addr = dma->dst.write_addr;
+
+#if OS_CAPS(IO_I2C)
+    if (dma->dst.type == DMA_PERIPH_I2C) {
+        // the bytes at src are turned into 16-bit command words in the bus's own
+        // buffer, and the channel sends those instead (see "DMA" in i2c.c). the count
+        // stays the same: one word per byte.
+        if (dma->src.type != DMA_PERIPH_RAM) {
+            return error(CODE_INVALID_PARAM, "dma to an i2c device has to come from RAM");
+        }
+        uint dreq;
+        try_fail(rp2_i2c_dma_begin((i2c_slave_t *)dma->dst.impl, (const byte_t *)dma->src.read_addr,
+            dma->len, &read_addr, &write_addr, &dreq));
+        channel_config_set_transfer_data_size(&hw_cfg, DMA_SIZE_16);
+        channel_config_set_read_increment(&hw_cfg, true);
+        channel_config_set_write_increment(&hw_cfg, false);
+        channel_config_set_dreq(&hw_cfg, dreq);
+    }
+#endif
+
     // configure here instead of init to reset read/write addresses each time start is called
-    dma_channel_configure(dma->channel, &rp2_dma->hw_cfg, dma->dst.write_addr, dma->src.read_addr, dma->len, true);
+    dma_channel_configure(dma->channel, &hw_cfg, write_addr, read_addr, dma->len, true);
 
     // dma_channel_start(dma->channel);
 
@@ -425,7 +457,12 @@ code_t hal_dma_ch_start(dma_channel_t *dma) {
 }
 
 // what each peripheral needs once a transfer is over, whether it finished or was aborted
-static void __dma_periph_finished(dma_periph_t *self) {
+static void __dma_periph_finished(dma_periph_t *self, bool aborted) {
+#if OS_CAPS(IO_I2C)
+    if (self->type == DMA_PERIPH_I2C && self->dir == DMA_DIR_RX) {
+        rp2_i2c_dma_end((i2c_slave_t *)self->impl, aborted);
+    }
+#endif
 #if HAL_CAPS(SPI)
     // the type is DMA_PERIPH_SPI_SLAVE by the time a transfer runs (io/dma.c resolves
     // SPI_DEVICE and SPI_SLAVE_INST_NUM to it), and that is what __dma_periph_pre_start
@@ -458,9 +495,9 @@ static void __dma_periph_finished(dma_periph_t *self) {
 #endif
 }
 
-static void __dma_transfer_finished(dma_channel_t *dma) {
-    __dma_periph_finished(&dma->src);
-    __dma_periph_finished(&dma->dst);
+static void __dma_transfer_finished(dma_channel_t *dma, bool aborted) {
+    __dma_periph_finished(&dma->src, aborted);
+    __dma_periph_finished(&dma->dst, aborted);
 }
 
 code_t hal_dma_ch_abort(dma_channel_t *dma) {
@@ -484,7 +521,7 @@ code_t hal_dma_ch_abort(dma_channel_t *dma) {
 
     // the same clean-up as a transfer that ran to the end: an SPI slave's CS is released
     // here, after the bytes already in the SPI's FIFO have gone out
-    __dma_transfer_finished(dma);
+    __dma_transfer_finished(dma, true);
 
     return CODE_SUCCESS;
 }
@@ -587,7 +624,7 @@ volatile static void __dma_irq_handler(uint8_t irqn) {
         dma_channel_t *dma = &sys.board->dma.channels[ch];
         dma->status = DMA_CH_STATUS_IDLE;
 
-        __dma_transfer_finished(dma);
+        __dma_transfer_finished(dma, false);
 
         if (__on_irq_transfer_finished != NULL) {
             // call back to parent code to inform it that the transfer is finished
@@ -688,7 +725,7 @@ code_t rp2_dma_irq_line_prepare(irq_t *irq) {
 
 static void __on_dma_finished_manually(event_args_t *eargs) {
     dma_channel_t *self = (dma_channel_t*)eargs->sender;
-    __dma_transfer_finished(self);
+    __dma_transfer_finished(self, false);
 }
 
 code_t hal_dma_ch_init(dma_channel_t *self, code_t(*on_irq_transfer_finished)(dma_channel_t *self), 

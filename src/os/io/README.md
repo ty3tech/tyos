@@ -172,6 +172,23 @@ the port (`hal_i2c_*`). For the rp2 port see
 > activate a bus as a slave yet, and a transfer on a slave bus returns
 > `CODE_UNIMPLEMENTED` (TODO.md §9d).
 
+### DMA
+
+A DMA channel can send a buffer to an I2C device as one transaction: give the channel
+a `DMA_PERIPH_I2C` destination with the `i2c_slave_t` as its id, a RAM source and
+`DMA_WORD_SIZE_8`. The frame buffer does this for an I2C display when DMA is on in its
+config. Only sending is supported.
+
+Some ports can't feed the caller's bytes to their I2C hardware as they are and convert
+them into working memory first (rp2: 2 bytes per byte, see the port's README).
+`i2c_bus_dma_buf_size(bus, len)` says how much that takes, 0 if none. The port
+allocates it once on first use and frees it with the bus, or the caller supplies it
+with `i2c_bus_set_dma_buf(bus, buf, size)` before the first transfer.
+
+A blocking call on a bus that has a DMA transfer running waits for it to finish, within
+its own timeout. Checked on rp2 on 2026-12-04 with a logic analyzer (SSD1306 frames); see TODO.md §9d for
+what is open.
+
 ### Objects
 
 The same four as SPI, with the same roles:

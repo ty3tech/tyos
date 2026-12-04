@@ -237,14 +237,20 @@ static code_t __frame_buf_write_to_display_area(frame_buf_t *self, display_t *di
     
     // __frame_buf_begin_write has locked the buffer. if the window can't be set nothing
     // is going to be sent, so nothing would ever unlock it again.
-    if_not_try(display->set_addr_win(display, 
-        area->tl.x, 
-        area->tl.y, 
-        rect2_width(area), 
-        rect2_height(area))) {
-        code_t result = _os_code;
+    //
+    // called without try(): that macro logs every failure, and CODE_NOT_CONNECTED is
+    // not one to log. it means the display is unplugged (display_is_connected), and it
+    // comes back on every frame until the display has returned. this call has to keep
+    // being made while it is gone: it is also what looks for the display.
+    code_t win_result = display->set_addr_win(display, area->tl.x, area->tl.y,
+        rect2_width(area), rect2_height(area));
+
+    if (IS_FAILURE(win_result)) {
         __frame_buf_unlock(self, __frame_buf_current_read_index(self));
-        return error(result, "frame_buf: failed to set the display window, frame not sent");
+        if (win_result == CODE_NOT_CONNECTED) {
+            return win_result;
+        }
+        return error(win_result, "frame_buf: failed to set the display window, frame not sent");
     }
 
     return __frame_buf_write_to_dbus(self, &display->bus, buf, buf_len);
@@ -812,7 +818,9 @@ static void __frame_buf_dma_finished(event_args_t *eargs) {
             // to ensure the frame buffer is in a consistent state when the dma is triggered
             // __frame_buf_write_to_display(self, self->display, !buf_index);
             rect2_t rect = drawing_surface_get_rect(&self->surface, true);
-            try(__frame_buf_write_to_display_area(self, self->display, __frame_buf_next_write_index(self), &rect, self->writer.data->buf, self->writer.data->size));
+            // not through try(): it logs, and an unplugged display (CODE_NOT_CONNECTED)
+            // is not an error. anything else was logged where it happened.
+            (void)__frame_buf_write_to_display_area(self, self->display, __frame_buf_next_write_index(self), &rect, self->writer.data->buf, self->writer.data->size);
         }
     }
 }

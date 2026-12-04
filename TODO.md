@@ -142,6 +142,14 @@ Workaround for now: build everything as one binary.
       SDKs both ship. It covers context switch/PendSV, fault decoding, NVIC, SysTick,
       critical sections, barriers/WFI and the cycle counter. Candidates to move:
       `rp2/src/thread.c`, `print_exception.c`, the NVIC code in `rp2040_irq.c`.
+- [ ] **Real stack unwind for error reports and faults** (idea, not started). The
+      error trace in `handle_error_code` (docs/result-codes.md) only shows functions
+      that pass an error on through a `try` macro. For every frame: build with
+      `-funwind-tables` (the image has none today, `.ARM.exidx` is 8 bytes), walk
+      them with libgcc's `_Unwind_Backtrace`, print the addresses, and resolve them
+      on the host with `addr2line` against the ELF (a script the VSCode extension
+      can call too). Belongs in the arch layer above; behind a config flag because of
+      the flash it costs (not measured). Most useful for hard faults.
 - [ ] Peripherals stay in the vendor port. On-chip radios belong to the port; drivers we
       write ourselves for external radio chips go in `os/ic`.
 - [ ] `DIVIDER` is listed as a cap for RP2350 (`rp2xxx.yaml`, `t3_board_rp2350.yaml`),
@@ -390,15 +398,31 @@ Pico 2 with an SSD1306 at 400 kHz (`tests/display_test`).
       `STOP_DET`), and HAL calls like SPI's `hal_spi_slave_rx_count`, `_take_rx` and
       `_load_tx`. Write the handler in the port: the SDK's `pico_i2c_slave` library
       exports `i2c_slave_init`, which clashes with ours.
-- [ ] **DMA to an I2C device does not work, and never has.** `DMA_PERIPH_I2C` (now with
-      an `i2c_slave_t *` as its id) points a byte-wide channel at the block's
-      `data_cmd` register. On the DW_apb_i2c block the STOP and RESTART requests are
-      bits 9 and 10 of that same register, so bytes written by DMA never end the
-      transaction, and nothing sets the target address first. Options to look at: a
-      16-bit channel fed from a buffer of command words, or DMA for all but the last
-      byte and the completion interrupt writing the last one with STOP. Until then an
-      SSD1306 frame is a blocking write of about 23 ms at 400 kHz, which also holds up
-      every other display in `display_test`. (Tye wants to look at this next.)
+- [ ] **Interrupt-driven transfers** (wanted, not started). A handler in the port that
+      refills the block's 16-entry FIFO on `TX_EMPTY` and reports `STOP_DET` and
+      `TX_ABRT`: a transfer that doesn't block, needs no second buffer and no DMA
+      channel (about 65 to 130 interrupts for an SSD1306 frame). The same handler is
+      what slave mode needs (item above), so do the two together. Then offer it to
+      the frame buffer as an alternative to DMA.
+- [ ] **DMA to an I2C device: what is left.** Written on 2026-12-03 and running on a
+      Pico 2 (SSD1306 frames of 1025 bytes on I2C0 next to an ST7789 on SPI0 by DMA,
+      no errors). Checked on the wire on 2026-12-04, 59 frames in a 3 s capture: each
+      is one transaction of address + 1025 bytes with one STOP, every byte
+      acknowledged, no clock stretching between bytes, 24.8 ms per frame. How it works is in
+      [src/ports/rp2/README.md](src/ports/rp2/README.md#i2c). Not done or not tried:
+      - The abort path (`rp2_i2c_dma_end` with `aborted`, the block's ABORT request)
+        has never run. Try `dma_ch_abort` mid-frame. (The NACK report has: unplugging
+        the display mid-frame logs it, 2026-12-04.)
+      - `i2c_bus_set_dma_buf` (caller-supplied working buffer) has not been used.
+      - A NACK is only logged, by the next user of the bus. The DMA channel still
+        reports the transfer as finished, so the frame buffer counts the frame as
+        drawn. Needs an error path from the port's "finished" to `dma_channel_t`.
+      - `dma_tdlr` is left at 0, so the channel refills the FIFO one word at a time.
+        That keeps up at 400 kHz. A higher level would only matter at higher speeds.
+      - Reading by DMA is refused (`CODE_UNIMPLEMENTED`): it needs a second channel
+        that writes one "read" command word per byte.
+      - Other ports: esp32 and stm32 take plain bytes with a byte count, so they
+        should need no working buffer (`hal_i2c_dma_buf_size` returns 0 by default).
 - [ ] The timeout recovery in the rp2 port (`i2c_init` again after `PICO_ERROR_TIMEOUT`)
       has never run. Test it by holding SCL low during a transfer.
 - [ ] No bus lock. SPI has `CFG_IO_SPI_ATOMIC_OPS` (which doesn't compile, §9a). Two
@@ -633,11 +657,21 @@ Open:
       contexts: the display that finished first disposed of the scene the other was
       still drawing, which ended in a hard fault. Still open:
       - Nuklear allows one context at a time (`nuklear_init` refuses a second), so the
-        font test can't run on two displays at once. The second one fails to start
-        and is skipped; later rounds are out of step, so it then runs.
+        font test can't run on two displays at once. Measured on 2026-12-04 over 7
+        minutes with DMA on: the two displays reach the font test within a second or
+        two of each other on every round, so one of them is refused every time (8 of
+        16 starts, the loser alternating). It is not a leak: the context is released
+        each time the test that got it finishes (`__nuklear_dispose`). Options: have
+        the tester wait and retry the same test when the start fails with
+        `CODE_ALREADY_INITIALIZED`, or let nuklear hold one context per interface
+        (`__nk_ctx` in `src/os/gui/nuklear.c` is a single global).
+      - A font test that fails to start still has its `__dispose` run, which calls
+        `gui_engine_dispose` on an engine that was never set up (one
+        `scene is already set to (none)` warning each time). Harmless.
       - The font test's font rotation state and the shapes test's counters are still
         file-level and shared between displays. Harmless so far.
-      - The I2C display's frame is a blocking write (§9d), so it slows the SPI display.
+      - Without DMA the I2C display's frame is a blocking write of about 23 ms, which
+        slows the SPI display too. With DMA (`CFG_MOD_USE_DMA 1`, §9d) it is not.
       - The SSD1306 renders, but the first look (2026-12-03) showed rows drawn as
         vertical strokes: the frame buffer packed 1-bit pixels 8 per byte side by
         side, and the controller has them on top of each other. Fixed in
@@ -651,6 +685,13 @@ Open:
         fill, and a stack buffer that was used after its scope ended. No test
         selects that path at the moment (`px_flood.c` has the line commented out).
       - Page addressing mode is not implemented for 1-bit frame buffers.
+- [ ] **I2C display plug and play: what is left.** Unplug and replug while running
+      works (`display_is_connected`, `display_recover`, tried on the SSD1306 on
+      2026-12-04, see `src/os/ic/displays/README.md`). Not covered: a display that is
+      absent at boot (`display_mgr_add_display` fails when the probe at init gets no
+      answer; it should add the display as lost instead), telling a different display
+      at the same address from the one that was there, and unplugging only SDA or
+      only SCL (may end in a timeout, see §9d).
 - [ ] **Software rotation for 1-bit displays (90/270).** The SSD1306 family can flip
       columns and rows (0/180, done in `ssd1306.c`, `__ssd1306_set_rotation`; 180 not
       yet tried on hardware) but can't swap them. For 90/270 the frame buffer has to

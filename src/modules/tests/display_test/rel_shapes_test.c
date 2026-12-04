@@ -174,9 +174,10 @@ static code_t __update(display_tester_t *tester) {
 }
 
 static void __dispose(display_tester_t *tester) {
-    if (tester->context) {
-        FREE(tester->context);
+    if (tester == NULL || tester->context == NULL) {
+        return;
     }
+    FREE(tester->context);
 }
 
 code_t rel_shapes_test_init(display_tester_t *tester) {
