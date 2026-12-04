@@ -552,9 +552,28 @@ Open:
       - The build has all compiler warnings off. `-Wreturn-type` over io, displays, gui,
         sys, core, the rp2 port and display_test finds one more missing return, at
         `src/os/sys/scheduler.c:164`. Worth turning on as an error.
-- [ ] The other SPI drivers (SSD1309, SSD1351, ST7735) relied on the removed default.
-      They now run at the SPI default (115200) until each sets its slave's config the
-      way `st7789v2_spi4_init` does.
+- [ ] The other SPI drivers (SSD1351, ST7735) relied on the removed default. They now
+      run at the SPI default (115200) until each sets its slave's config the way
+      `st7789v2_spi4_init` does. The SSD1309 is done (2026-12-04):
+      `display_mgr_add_ssd1309_spi` passes the driver's `max_speed_hz` when the caller
+      sets no clock. The generic fix would be for the SPI path in `display_bus.c` to
+      default to `max_speed_hz` the way its I2C path does.
+- [ ] SSD1309 on SPI (Waveshare 2.42" OLED, SPI1, pins `DISPLAY_SPI1_*`): never seen
+      showing a picture. Parked on 2026-12-04 until a second, known-good module is at
+      hand, because the one on the bench is probably damaged:
+      - D/C was shorted to ground by loose wire strands (fixed).
+      - After that the wire is correct at 3.95 MHz: reset pulse, init sequence with D/C
+        low, window commands, 1024-byte frames with D/C high.
+      - The panel stays dark on 3.3 V and on 5 V from a lab supply, at low and full
+        contrast, with both interface resistors in the SPI position.
+      - It also stays dark in `ssd1309_diag.c`, which bit-bangs a reset, "display on"
+        and "all pixels on" at 50 kHz with no display code at all (reported by the
+        user; the diag's wire output was not captured).
+      With a working module: run the diag first (`CFG_MOD_SSD1309_DIAG`), then the
+      normal tests. Then check the orientation (`0xa1` + `0xc8` in the init sequence),
+      add `set_rotation` like the SSD1306's, and tidy the init sequence (it turns all
+      pixels on with `0xa5` at the start and leaves multiplex ratio and offset at
+      their reset values). See "SSD1309 on SPI" in `src/os/ic/displays/README.md`.
 - [ ] The `serial_config.byteorder` check in `__display_set_addr_win` still reads the
       driver's static config. The order is fixed by the controller, so it may not belong
       in the serial config at all.

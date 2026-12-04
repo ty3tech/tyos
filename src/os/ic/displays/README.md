@@ -196,7 +196,53 @@ back on SPI or I2C. Drawing one pixel therefore clears the other 7 in its byte, 
 rect clears what shares its first and last page. Use a frame buffer for anything but
 whole-screen fills.
 
+## SSD1309 on SPI
+
+`ssd1309.c` and `ssd1309.h`, added through `display_mgr_add_ssd1309_spi`. Not yet seen
+working on a panel (see TODO §10b). It shares the SSD1306's pixel layout, so the frame
+buffer code is the same.
+
+- **D/C pin.** `pins_cad = DBUS_CAD_001`: low for a command and for its arguments, high
+  only for pixel data. (The ST77xx controllers take arguments with D/C high.) If the
+  line stays low the controller reads every frame as commands, and the panel flickers,
+  goes blank or lights fully at random.
+- **Addressing mode.** The init sequence sets horizontal mode (`0x20 0x00`), and the
+  driver's `default_addressing_mode` says the same. The two must agree, because the
+  frame buffer orders its bytes for the mode the display reports.
+- **Clock.** The driver's `max_speed_hz` (4 MHz) is used unless the caller sets
+  `bus_params.baudrate` or a `serial_config`. The controller's own limit is 10 MHz.
+- **Interface selection is on the module.** A module that offers both SPI and I2C
+  selects one with resistors or solder jumpers, and in I2C mode the D/C pad becomes
+  the address bit. Check those when D/C does not follow the GPIO.
+
+### Waveshare 2.42" OLED module (128x64)
+
+From the Waveshare wiki page for the module (read 2026-12-04):
+
+- Pins: VCC, GND, DIN (MOSI), CLK, CS (active low), DC (low = command), RST (active
+  low). Data is taken on the rising clock edge, most significant bit first.
+- 4-wire SPI is the factory setting: two 0R resistors at the top left of the back sit
+  in the "SPI" position. Moving both to "I2C" selects I2C, where DC sets the address
+  (low 0x3c, high 0x3d) and CS is unused.
+- Supply 3.3 V or 5 V. At 3.3 V it draws about 196 mA with every pixel on and 7.3 mA
+  with every pixel off. That is most of what the Pico's 3V3 pin can give (about
+  300 mA for everything on it), so feed it from VBUS/5 V or its own supply when other
+  displays share the rail, or keep the contrast (`0x81`) low.
+- Waveshare warns against leaving the same picture on for a long time (burn-in).
+
 ## Bringing up a panel that shows nothing
+
+`src/modules/tests/display_test/ssd1309_diag.c` (`CFG_MOD_SSD1309_DIAG`) does the same
+for an SSD1309 and goes one step further down: it uses no SPI peripheral, and clocks
+every byte out by hand on the `DISPLAY_SPI1_*` pins at about 50 kHz. Its first stage
+sends only "display on" and "all pixels on" after a reset, so a panel that stays dark
+there has a wiring, interface-select or drive-voltage problem, not a software one.
+
+To check that a GPIO really moves its pin, read `IO_BANK0 GPIOn_STATUS` (`0x40028000 +
+8 * n` on the RP2350) with the debug probe: bit 9 is the level the chip drives, bit 13
+the output enable, bit 17 the level at the pad. Driven high with the pad low means
+something outside the chip holds the line.
+
 
 `src/modules/tests/display_test/st7789_diag.c` (`CFG_MOD_ST7789_DIAG` in that module's
 `module.h`) drives an ST7789 with only the SPI bus and GPIO, no display code, and steps

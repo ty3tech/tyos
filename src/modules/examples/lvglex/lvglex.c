@@ -19,15 +19,15 @@
 
 
 // BACKLIGHT
-#define DISPLAY1_PIN_BLK 15
+#define DISPLAY_SPI1_BLK 15
 // RESET
-#define DISPLAY1_PIN_RST 9
+#define DISPLAY_SPI1_RST 9
 // SPI
-#define DISPLAY1_SPI_INST 0
-#define DISPLAY1_PIN_CS 13
-#define DISPLAY1_PIN_SCK 14
-#define DISPLAY1_PIN_MOSI 15
-#define DISPLAY1_PIN_DC 22
+#define DISPLAY_SPI1_INST 0
+#define DISPLAY_SPI1_CS 13
+#define DISPLAY_SPI1_SCK 14
+#define DISPLAY_SPI1_MOSI 15
+#define DISPLAY_SPI1_DC 22
 // I2C
 #define DISPLAY1_I2C_INST 1
 #define DISPLAY1_PIN_SDA 2
@@ -77,7 +77,7 @@ code_t lvglex_init() {
     try_fail(display_mgr_init(&lvglex_mod.display_mgr));
 
     managed_display_config_t config = MANAGED_DISPLAY_CONFIG(
-        .driver_type = DISPLAY_DRIVER_ST7789v2,
+        .driver_type = DISPLAY_DRIVER_ST7789,
         .rotation = DRAWING_SURFACE_ROTATION_90,
         .resolution = {.width = 170, .height = 320},
         .bus_config = DISPLAY_MGR_BUS_CONFIG(

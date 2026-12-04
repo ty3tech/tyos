@@ -70,6 +70,7 @@ set(impl_sources
     rel_shapes_test.c
     simple_st7789.c
     st7789_diag.c
+    ssd1309_diag.c
 )
 
 t3_create_module()

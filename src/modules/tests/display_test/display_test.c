@@ -32,29 +32,28 @@ static code_t __end_test(display_tester_t *tester);
 static display_mgr_t __display_mgr;
 st7789v2_t st7789v2;
 spi_bus_t *spi = NULL;
-spi_master_t spi_master;
-spi_slave_t spi_slave[2];
-spi_device_t spi_slave_device[2];
-static uint8_t __spi_display_index = 0;
-static uint8_t __i2c_display_index = 0;
+spi_master_t spi_master[BOARD_SPI_COUNT];
+spi_slave_t spi_slave[DISPLAY_TEST_MAX_SPI_DISPLAYS];
+spi_device_t spi_slave_device[DISPLAY_TEST_MAX_SPI_DISPLAYS];
 // one of each per display. the manager config is kept after init: the display stack holds
 // pointers into it (the resolution, for one).
 static display_t __displays[MAX_DISPLAY_COUNT];
 static managed_display_config_t __display_cfgs[MAX_DISPLAY_COUNT];
 // one of each per I2C display. each display is on a bus of its own here (DISPLAY_I2C_INST),
 // so each needs a master. two displays on one bus would share the first one's master.
-static i2c_master_t __i2c_master[2];
-static i2c_slave_t __i2c_slave[2];
-static i2c_device_t __i2c_slave_device[2];
+static i2c_master_t __i2c_master[BOARD_I2C_COUNT];
+static i2c_slave_t __i2c_slave[DISPLAY_TEST_MAX_I2C_DISPLAYS];
+static i2c_device_t __i2c_slave_device[DISPLAY_TEST_MAX_I2C_DISPLAYS];
 static managed_display_t *__disp = NULL;
 static component_log_t __dbus_log;
 static display_driver_type_t __disp_driver_types[] = DISPLAY_DRIVERS_AVAILABLE;
+static display_bus_interface_t __bus_interfaces[MAX_DISPLAY_COUNT] = DISPLAY_BUS_INTERFACES;
 static display_test_type_t __test_types[] = DISPLAY_TESTS_AVAILABLE;
 #define DISPLAY_TEST_COUNT ARRAY_LEN(__test_types)
+static uint8_t __spi_display_index = 0;
+static uint8_t __i2c_display_index = 0;
 
-static index_t __display_driver_indices[MAX_DISPLAY_COUNT] = {0};
 #define DISPLAY_DRIVER_COUNT ARRAY_LEN(__disp_driver_types)
-#define DISPLAY_DRIVER_INDEX(_n) (__display_driver_indices[_n])
 
 #define FRAME_BUF_TYPE (CFG_MOD_USE_FRAME_BUF ? FRAME_BUF_INIT_TYPE_ALLOC : FRAME_BUF_INIT_TYPE_NONE)
 
@@ -88,7 +87,7 @@ static void __next_frame(event_args_t *eargs);
     type == DISPLAY_TEST_INVALID ? "INVALID" : "UNKNOWN")
 
 
-#define CONFIGURE_SSD1306(_cfg) \
+#define CONFIGURE_SSD1306_I2C(_cfg) \
     (_cfg)->driver_type = DISPLAY_DRIVER_SSD1306; \
     (_cfg)->bus_config.bus_type = DISPLAY_MGR_BUS_TYPE_I2C; \
     /* assigned as a whole: bus_config.i2c shares its storage with bus_config.spi, which */ \
@@ -108,17 +107,46 @@ static void __next_frame(event_args_t *eargs);
     (_cfg)->frame_buf.config = FRAME_BUF_CONFIG_ARGS; \
     __i2c_display_index++;
 
-#define CONFIGURE_SSD1309(_cfg) 
-#define CONFIGURE_SSD1351(_cfg)
+#define CONFIGURE_SSD1309_SPI(_cfg) \
+    (_cfg)->driver_type = DISPLAY_DRIVER_SSD1309; \
+    (_cfg)->bus_config.bus_type = DISPLAY_MGR_BUS_TYPE_SPI; \
+    (_cfg)->bus_config.spi.inst_num = __spi_display_index; \
+    (_cfg)->bus_config.spi.master = &spi_master[__spi_display_index]; \
+    (_cfg)->bus_config.spi.slave = &spi_slave[__spi_display_index]; \
+    (_cfg)->bus_config.spi.slave_device = &spi_slave_device[__spi_display_index]; \
+    (_cfg)->bus_config.spi.sck = DISPLAY_PIN_SCK(__spi_display_index); \
+    (_cfg)->bus_config.spi.mosi = DISPLAY_PIN_MOSI(__spi_display_index); \
+    (_cfg)->bus_config.spi.cs = DISPLAY_PIN_CS(__spi_display_index); \
+    (_cfg)->bus_config.spi.dc = DISPLAY_PIN_DC(__spi_display_index); \
+    (_cfg)->bus_config.spi.rst = DISPLAY_PIN_RST(__spi_display_index); \
+    (_cfg)->frame_buf.type = FRAME_BUF_TYPE; \
+    (_cfg)->frame_buf.config = FRAME_BUF_CONFIG_ARGS; \
+    __spi_display_index++;
+
+#define CONFIGURE_SSD1351_SPI(_cfg) \
+    (_cfg)->driver_type = DISPLAY_DRIVER_SSD1351; \
+    (_cfg)->bus_config.bus_type = DISPLAY_MGR_BUS_TYPE_SPI; \
+    (_cfg)->bus_config.spi.inst_num = __spi_display_index; \
+    (_cfg)->bus_config.spi.master = &spi_master[__spi_display_index]; \
+    (_cfg)->bus_config.spi.slave = &spi_slave[__spi_display_index]; \
+    (_cfg)->bus_config.spi.slave_device = &spi_slave_device[__spi_display_index]; \
+    (_cfg)->bus_config.spi.sck = DISPLAY_PIN_SCK(__spi_display_index); \
+    (_cfg)->bus_config.spi.mosi = DISPLAY_PIN_MOSI(__spi_display_index); \
+    (_cfg)->bus_config.spi.cs = DISPLAY_PIN_CS(__spi_display_index); \
+    (_cfg)->bus_config.spi.dc = DISPLAY_PIN_DC(__spi_display_index); \
+    (_cfg)->bus_config.spi.rst = DISPLAY_PIN_RST(__spi_display_index); \
+    (_cfg)->frame_buf.type = FRAME_BUF_TYPE; \
+    (_cfg)->frame_buf.config = FRAME_BUF_CONFIG_ARGS; \
+    __spi_display_index++;
 #define CONFIGURE_ST7735(_cfg) 
-#define CONFIGURE_ST7789V2(_cfg) \
-    (_cfg)->driver_type = DISPLAY_DRIVER_ST7789v2; \
+#define CONFIGURE_ST7789_SPI(_cfg) \
+    (_cfg)->driver_type = DISPLAY_DRIVER_ST7789; \
     (_cfg)->resolution = &SIZE2(DISPLAY_ST7789_WIDTH(__spi_display_index), DISPLAY_ST7789_HEIGHT(__spi_display_index)); \
     /* the manager's own rotation field: it copies it over display_config.rotation */ \
     (_cfg)->rotation = DISPLAY_ST7789_ROTATION(__spi_display_index); \
     (_cfg)->bus_config.bus_type = DISPLAY_MGR_BUS_TYPE_SPI; \
     (_cfg)->bus_config.spi.inst_num = __spi_display_index; \
-    (_cfg)->bus_config.spi.master = &spi_master; \
+    (_cfg)->bus_config.spi.master = &spi_master[__spi_display_index]; \
     (_cfg)->bus_config.spi.slave = &spi_slave[__spi_display_index]; \
     (_cfg)->bus_config.spi.slave_device = &spi_slave_device[__spi_display_index]; \
     (_cfg)->bus_config.spi.sck = DISPLAY_ST7789_SCK(__spi_display_index); \
@@ -137,13 +165,24 @@ static void __next_frame(event_args_t *eargs);
     __spi_display_index++;
 
 
-#define CONFIGURE_DISPLAY_DRIVER_FOR(_type, _cfg) \
-    if (_type == DISPLAY_DRIVER_SSD1306) { CONFIGURE_SSD1306(_cfg); } \
-    else if (_type == DISPLAY_DRIVER_SSD1309) { CONFIGURE_SSD1309(_cfg); } \
-    else if (_type == DISPLAY_DRIVER_SSD1351) { CONFIGURE_SSD1351(_cfg); } \
+#define CONFIGURE_DISPLAY_DRIVER_FOR(_type, _iface, _cfg) \
+    if (_type == DISPLAY_DRIVER_SSD1306) { \
+        if (_iface == DISPLAY_BUS_INTERFACE_I2C) { CONFIGURE_SSD1306_I2C(_cfg); } \
+        else fatal(CODE_UNIMPLEMENTED, "display driver type %d with bus interface %d config not implemented", _type, _iface); \
+    } \
+    else if (_type == DISPLAY_DRIVER_SSD1309) { \
+        if (_iface == DISPLAY_BUS_INTERFACE_SPI4 || _iface == DISPLAY_BUS_INTERFACE_SPI3) { CONFIGURE_SSD1309_SPI(_cfg); } \
+        else fatal(CODE_UNIMPLEMENTED, "display driver type %d with bus interface %d config not implemented", _type, _iface); \
+    } \
+    else if (_type == DISPLAY_DRIVER_SSD1351) { \
+        if (_iface == DISPLAY_BUS_INTERFACE_SPI4 || _iface == DISPLAY_BUS_INTERFACE_SPI3) { CONFIGURE_SSD1351_SPI(_cfg); } \
+        else fatal(CODE_UNIMPLEMENTED, "display driver type %d with bus interface %d config not implemented", _type, _iface); } \
     else if (_type == DISPLAY_DRIVER_ST7735) { CONFIGURE_ST7735(_cfg); } \
-    else if (_type == DISPLAY_DRIVER_ST7789v2) { CONFIGURE_ST7789V2(_cfg); } \
-    else fatal(CODE_UNIMPLEMENTED, "display driver type %d config not implemented", _type);
+    else if (_type == DISPLAY_DRIVER_ST7789) { \
+        if (_iface == DISPLAY_BUS_INTERFACE_SPI4 || _iface == DISPLAY_BUS_INTERFACE_SPI3) { CONFIGURE_ST7789_SPI(_cfg); } \
+        else fatal(CODE_UNIMPLEMENTED, "display driver type %d with bus interface %d config not implemented", _type, _iface); \
+    } \
+    else fatal(CODE_UNIMPLEMENTED, "display driver type %d with bus interface %d config not implemented", _type, _iface);
 
 
 
@@ -172,6 +211,9 @@ code_t display_test_init() {
 #if CFG_MOD_ST7789_DIAG
     return st7789_diag_init();
 #endif
+#if CFG_MOD_SSD1309_DIAG
+    return ssd1309_diag_init();
+#endif
     // return CODE_SUCCESS;
 
     if (DISPLAY_TEST_COUNT < 1) {
@@ -185,22 +227,12 @@ code_t display_test_init() {
     
     try_fail(display_mgr_init(&__display_mgr));
 
-    // initial display to driver index mapping
-    // display i uses driver (i * DISPLAY_DRIVER_OFFSET), wrapping round the driver list
     for (int i = 0; i < DISPLAY_COUNT; i++) {
-        __display_driver_indices[i] = (i * DISPLAY_DRIVER_OFFSET) % DISPLAY_DRIVER_COUNT;
-    }
-    
-    for (int i = 0; i < DISPLAY_COUNT; i++) {
-        if (__display_driver_indices[i] == -1) {
-            error(CODE_INDEX_OUT_OF_RANGE, "display %d driver index out of range", i);
-            __display_driver_indices[i] = 0;
-        }
-
-        display_driver_type_t driver_type = __disp_driver_types[__display_driver_indices[i]];
+        display_driver_type_t driver_type = __disp_driver_types[i];
+        display_bus_interface_t bus_iface = __bus_interfaces[i];
         // start each display from the defaults, so nothing carries over from the last one
         managed_display_config_t cfg = MANAGED_DISPLAY_CONFIG(.display = &__displays[i]);
-        CONFIGURE_DISPLAY_DRIVER_FOR(driver_type, &cfg);
+        CONFIGURE_DISPLAY_DRIVER_FOR(driver_type, bus_iface, &cfg);
 
         if (cfg.driver_type == DISPLAY_DRIVER_NONE) {
             error(CODE_INVALID_TYPE, "display %d driver type %d config not implemented", i, driver_type);
@@ -225,7 +257,6 @@ code_t display_test_init() {
 
         state->display_index = i;
         state->mgd_display = disp;
-        state->driver_index = __display_driver_indices[i];
 
         disp->display->bus.log->config.threshold = LOG_WARN;
 
@@ -361,6 +392,9 @@ code_t display_test_start() {
 #if CFG_MOD_ST7789_DIAG
     return CODE_SUCCESS;
 #endif
+#if CFG_MOD_SSD1309_DIAG
+    return CODE_SUCCESS;
+#endif
     // TODO: called on first frame when the module should start functioning
     // return simple_st7789_test();
     
@@ -407,6 +441,9 @@ code_t display_test_update() {
 #if CFG_MOD_ST7789_DIAG
     return st7789_diag_cycle();
 #endif
+#if CFG_MOD_SSD1309_DIAG
+    return ssd1309_diag_cycle();
+#endif
 
     for (int i = 0; i < DISPLAY_COUNT; i++) {
         display_tester_t *tester = &display_test_mod.display_tests[i];
@@ -435,16 +472,16 @@ code_t display_test_update() {
             } else if (tester->state->fb_progress != prev_progress) {
                 // info("Display test: %s frame buffer write progress: %.2f", DISPLAY_TEST_NAME(test->test_type), test->state->fb_progress);
             } else {
-                warn("Display test: %s frame buffer is locked but write progress has not changed.", DISPLAY_TEST_NAME(tester->test_type));
+                warn("Display test %s on display %d: frame buffer is locked but write progress has not changed.", DISPLAY_TEST_NAME(tester->test_type), i);
             }
 
             if (tester->state->fb_finished_frames >= 20) {
                 // we've reached at least 20 frames with dma at 100% and fb still locked... try to reinit dma?
-                warn("Display test: %s frame buffer write progress has reached 100%% for over 20 frames but frame buffer is still locked. attempting to reinit DMA.", DISPLAY_TEST_NAME(tester->test_type));
+                warn("Display test %s on display %d: frame buffer write progress has reached 100%% for over 20 frames but frame buffer is still locked. attempting to reinit DMA.", DISPLAY_TEST_NAME(tester->test_type), i);
                 // try(frame_buf_update(test->state->mgd_display->frame_buf));
                 // try(frame_buf_dma_reinit(test->state->mgd_display->frame_buf));
             } else if (tester->state->fb_finished_frames == 10) {
-                warn("Display test: %s frame buffer write progress has reached 100%% for 10 frames but frame buffer is still locked. attempting to unlock it now.", DISPLAY_TEST_NAME(tester->test_type));
+                warn("Display test %s on display %d: frame buffer write progress has reached 100%% for 10 frames but frame buffer is still locked. attempting to unlock it now.", DISPLAY_TEST_NAME(tester->test_type), i);
                 // try(frame_buf_update(test->state->mgd_display->frame_buf));
             }
             

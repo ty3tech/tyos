@@ -31,8 +31,9 @@ static const byte_t __ssd1309_128x64_noname_init_seq[] = {
     DBUS_C(0x10), //---set high column address
     
     DBUS_C(0x40), // set display start line to 0
-    DBUS_CA(0x20, 0x01), // vertical addressing mode
-    // DBUS_C(0x01), // vertical addressing mode
+    // horizontal addressing mode. must match default_addressing_mode in the driver:
+    // the frame buffer lays its bytes out for the mode the display reports
+    DBUS_CA(0x20, 0x00),
 
     
     DBUS_C(0xa1), // col 0 == seg 0
@@ -50,7 +51,8 @@ static const byte_t __ssd1309_128x64_noname_init_seq[] = {
     DBUS_CA(0xDA, 0x12), // SET COM PINS HARDWARE CONFIGURATION
     // DBUS_C(0x12),
 
-    // DBUS_C(0x081, 0x06), 		/* [2] set contrast control */
+    // contrast (0x00 to 0xff, reset value 0x7f)
+    DBUS_CA(0x81, 0xff),
 
     DBUS_CA(0xD9, 0xd3), // set pre-charge period
     // DBUS_C(0x22),

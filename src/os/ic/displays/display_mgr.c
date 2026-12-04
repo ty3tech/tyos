@@ -344,23 +344,34 @@ code_t display_mgr_add_ssd1309_spi(display_mgr_t *self, managed_display_config_t
     validatec(self != NULL && config != NULL, CODE_NULL_REF);
     board_t *board = board_get_local();
 
-    io_pin_t *dc = board_get_pin(board, config->bus_config.spi.dc, PIN_NUM_SCHEME_GPIO);
+    SET_IF_NULL(config->display_config.bus_params.pins[DBUS_PINS_SPI4_DC],
+        board_get_pin(board, config->bus_config.spi.dc, config->bus_config.pin_num_scheme));
+    SET_IF_NULL(config->display_config.bus_params.pins[DBUS_PINS_RST],
+        board_get_pin(board, config->bus_config.spi.rst, config->bus_config.pin_num_scheme));
 
-    validatec(dc != NULL, CODE_NULL_REF);
-
-    io_pin_t *rst = board_get_pin(board, config->bus_config.spi.rst, PIN_NUM_SCHEME_GPIO);
+    io_pin_t *dc = config->display_config.bus_params.pins[DBUS_PINS_SPI4_DC];
+    io_pin_t *rst = config->display_config.bus_params.pins[DBUS_PINS_RST];
+    validatec(dc != NULL && rst != NULL, CODE_NULL_REF);
 
     try_fail(__init_spi(self, config));
 
     __ensure_component(display_t, config->display, display_allocd);
-    
-    if_not_try(display_init_spi4(config->display, &display_driver_ssd1309, config->bus_config.spi.slave, dc, rst, 
-        &DISPLAY_CONFIG(
-            .rotation = config->rotation, 
-            .resolution = config->resolution,
-            .color_mode = config->color_mode
-    ))) {
+
+    config->display_config.rotation = config->rotation;
+    config->display_config.resolution = config->resolution;
+    config->display_config.color_mode = config->color_mode;
+
+    // without a clock from the caller the slave keeps the serial default (115200 Hz),
+    // which makes one 128x64 frame take 85 ms. use the controller's maximum instead.
+    if (config->display_config.bus_params.baudrate == 0 && config->display_config.bus_params.serial_config == NULL) {
+        config->display_config.bus_params.baudrate = display_driver_ssd1309.max_speed_hz;
+    }
+
+    if_not_try(display_init_spi4(config->display, &display_driver_ssd1309, config->bus_config.spi.slave, dc, rst,
+        &config->display_config)) {
+        code_t result = _os_code;
         __revert_component(config->display, display_allocd);
+        return error(result, "failed to initialize ssd1309 spi display");
     }
 
     return __display_mgr_add_display(self, config->display, config);
@@ -555,7 +566,7 @@ code_t display_mgr_add_display(display_mgr_t *self, managed_display_config_t *co
             }
 #endif
 #if OS_CAPS(IC_DISPLAYS_ST7789v2)
-        case DISPLAY_DRIVER_ST7789v2:
+        case DISPLAY_DRIVER_ST7789:
             if (config->bus_config.bus_type == DISPLAY_MGR_BUS_TYPE_SPI) {
                 result =  display_mgr_add_st7789v2_spi(self, config);
                 break;

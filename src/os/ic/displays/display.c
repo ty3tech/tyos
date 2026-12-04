@@ -250,9 +250,18 @@ static size_t __display_calc_frame_buf_size(display_t *display) {
 
     size_t width = display->width;
     size_t height = display->height;
-    size_t bpp = color_mode_bytes_per_px(display->surface.color_mode);
+    int8_t bpp = color_mode_bytes_per_px(display->surface.color_mode);
 
-    return width * height * bpp;
+    if (bpp == 0) {
+        error(CODE_INVALID_STATE, "invalid color mode for display: %d", display->surface.color_mode);
+        return 0;
+    } else if (bpp < 0) {
+        // negative bpp indicates bits-per-px rather than bytes-per-px
+        return (width * height) / -bpp;
+    } else {
+        // positive bpp indicates bytes-per-px
+        return width * height * bpp;
+    }
 }
 
 static memblock_t __display_alloc_frame_buf_bytes(display_t *display) {

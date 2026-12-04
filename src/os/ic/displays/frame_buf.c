@@ -544,7 +544,7 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
             if (pack_len != bytes_per_px) {
                 return error(CODE_ERROR, "frame_buf: unable to pack color bytes. pack_len=%u, __buf_len=%u", pack_len, bytes_per_px);
             }
-            bin_fill_selection(&self->writer, __px_buf, bytes_per_px);
+            try_fail(bin_fill_selection(&self->writer, __px_buf, bytes_per_px));
         }
     }
 
