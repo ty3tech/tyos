@@ -361,12 +361,6 @@ code_t display_mgr_add_ssd1309_spi(display_mgr_t *self, managed_display_config_t
     config->display_config.resolution = config->resolution;
     config->display_config.color_mode = config->color_mode;
 
-    // without a clock from the caller the slave keeps the serial default (115200 Hz),
-    // which makes one 128x64 frame take 85 ms. use the controller's maximum instead.
-    if (config->display_config.bus_params.baudrate == 0 && config->display_config.bus_params.serial_config == NULL) {
-        config->display_config.bus_params.baudrate = display_driver_ssd1309.max_speed_hz;
-    }
-
     if_not_try(display_init_spi4(config->display, &display_driver_ssd1309, config->bus_config.spi.slave, dc, rst,
         &config->display_config)) {
         code_t result = _os_code;
@@ -391,14 +385,17 @@ code_t display_mgr_add_ssd1351_spi(display_mgr_t *self, managed_display_config_t
     
     try_fail(__init_spi(self, config));
 
-    if_not_try(display_init_spi4(config->display, &display_driver_ssd1351, config->bus_config.spi.slave, 
-        dc, rst, &DISPLAY_CONFIG(
-            .rotation = config->rotation, 
-            .resolution = config->resolution,
-            .color_mode = config->color_mode
-    ))) {
+    // the caller's display_config is passed on, so that its bus_params (baudrate, log)
+    // and the rest reach the display
+    config->display_config.rotation = config->rotation;
+    config->display_config.resolution = config->resolution;
+    config->display_config.color_mode = config->color_mode;
+
+    if_not_try(display_init_spi4(config->display, &display_driver_ssd1351, config->bus_config.spi.slave,
+        dc, rst, &config->display_config)) {
+        code_t result = _os_code;
         __revert_component(config->display, display_allocd);
-        return error(_os_code, "failed to initialize ssd1351 spi");
+        return error(result, "failed to initialize ssd1351 spi");
     }
 
     return __display_mgr_add_display(self, config->display, config);

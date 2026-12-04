@@ -284,6 +284,8 @@ display_driver_t display_driver_ssd1351 = {
         .pins_cad = DBUS_CAD_011,
     },
     .default_color_mode = COLOR_MODE_RGB565,
+    // the remap command (0xa0) in the init sequence has bit 0 clear: horizontal increment
+    .default_addressing_mode = DISPLAY_ADDRESSING_MODE_HORIZONTAL,
     .init_seq = __ssd1351_std_init_seq,
     .set_addr_win_seq = __ssd1351_set_addr_win_seq,
     // use default sequences for the rest

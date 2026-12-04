@@ -196,6 +196,14 @@ back on SPI or I2C. Drawing one pixel therefore clears the other 7 in its byte, 
 rect clears what shares its first and last page. Use a frame buffer for anything but
 whole-screen fills.
 
+## The SPI clock of a display
+
+A display on SPI runs at its driver's `max_speed_hz` unless the caller sets
+`display_config.bus_params.baudrate` or passes a `serial_config`. A caller's rate above
+the driver's limit is cut to the limit with a warning. The port picks the nearest rate
+it can make at or under the request (the SSD1351's 10 MHz comes out as about 7.8 MHz on
+the RP2350). Lower the rate with `bus_params.baudrate` for long or loose wiring.
+
 ## SSD1309 on SPI
 
 `ssd1309.c` and `ssd1309.h`, added through `display_mgr_add_ssd1309_spi`. Not yet seen
@@ -209,8 +217,8 @@ buffer code is the same.
 - **Addressing mode.** The init sequence sets horizontal mode (`0x20 0x00`), and the
   driver's `default_addressing_mode` says the same. The two must agree, because the
   frame buffer orders its bytes for the mode the display reports.
-- **Clock.** The driver's `max_speed_hz` (4 MHz) is used unless the caller sets
-  `bus_params.baudrate` or a `serial_config`. The controller's own limit is 10 MHz.
+- **Clock.** The driver's `max_speed_hz` is 4 MHz. The controller's own limit is
+  10 MHz.
 - **Interface selection is on the module.** A module that offers both SPI and I2C
   selects one with resistors or solder jumpers, and in I2C mode the D/C pad becomes
   the address bit. Check those when D/C does not follow the GPIO.

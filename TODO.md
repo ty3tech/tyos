@@ -552,12 +552,12 @@ Open:
       - The build has all compiler warnings off. `-Wreturn-type` over io, displays, gui,
         sys, core, the rp2 port and display_test finds one more missing return, at
         `src/os/sys/scheduler.c:164`. Worth turning on as an error.
-- [ ] The other SPI drivers (SSD1351, ST7735) relied on the removed default. They now
-      run at the SPI default (115200) until each sets its slave's config the way
-      `st7789v2_spi4_init` does. The SSD1309 is done (2026-12-04):
-      `display_mgr_add_ssd1309_spi` passes the driver's `max_speed_hz` when the caller
-      sets no clock. The generic fix would be for the SPI path in `display_bus.c` to
-      default to `max_speed_hz` the way its I2C path does.
+- [x] SPI displays whose driver never set a clock ran at the serial default of
+      115200 Hz (an SSD1351 frame took 2.7 s). Fixed 2026-12-04 in the SPI path of
+      `display_bus.c`: with no `serial_config` and no `bus_params.baudrate` from the
+      caller, the slave gets the driver's `max_speed_hz`, as on I2C. Measured on the
+      SSD1351: 33 ms per frame (about 7.8 MHz, the nearest rate under its 10 MHz
+      limit). The ST7735 has not been run since.
 - [ ] SSD1309 on SPI (Waveshare 2.42" OLED, SPI1, pins `DISPLAY_SPI1_*`): never seen
       showing a picture. Parked on 2026-12-04 until a second, known-good module is at
       hand, because the one on the bench is probably damaged:

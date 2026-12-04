@@ -275,7 +275,13 @@ static code_t __display_bus_init_spi3(display_bus_t *self, display_bus_config_t 
         // TODO: should serial_config always win here over slave->config?
         if (params->serial_config != NULL) {
             slave->config = *params->serial_config;
-        } 
+        } else if (self->driver->max_speed_hz != 0) {
+            // the clock the display asks for: the controller's maximum, unless the caller
+            // set one (same rule as the I2C path below). without this a slave that nobody
+            // configured keeps the serial default of 115200 Hz, and a 128x128 16-bit
+            // frame takes 2.7 s.
+            slave->config.baudrate = self->driver->max_speed_hz;
+        }
 
         // the per-display clock setting wins over both, up to what the controller allows
         if (params->baudrate != 0) {
