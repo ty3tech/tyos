@@ -220,6 +220,40 @@ def tyos_mod_create(ctx: click.Context, name: str, root_dir: str | None, gen_id:
         error(f"module creation failed: {ex}")
         exit(1)
 
+@click.command(cls=GtrpalCommand)
+@click.argument("name", required=True, default=None)
+@click.pass_context
+def tyos_mod_create_test(ctx: click.Context, name: str):
+    try:
+        root_dir = TYOS_DIR["src/modules/tests"]
+        result = create_module(name, root_dir, True)
+        
+        if result is not None:
+            log(f"test module successfully created at: {result}")
+        else:
+            error("test module creation failed")
+            exit(1)
+    except Exception as ex:
+        error(f"module creation failed: {ex}")
+        exit(1)
+
+@click.command(cls=GtrpalCommand)
+@click.argument("name", required=True, default=None)
+@click.pass_context
+def tyos_mod_create_sys(ctx: click.Context, name: str):
+    try:
+        root_dir = TYOS_DIR["src/modules"]
+        result = create_module(name, root_dir, True)
+        
+        if result is not None:
+            log(f"system module successfully created at: {result}")
+        else:
+            error("system module creation failed")
+            exit(1)
+    except Exception as ex:
+        error(f"system module creation failed: {ex}")
+        exit(1)
+
 
 if __name__ == "__main__":
     try:

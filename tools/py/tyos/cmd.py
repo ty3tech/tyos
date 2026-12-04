@@ -134,6 +134,8 @@ def run_cmd(cmd_name, port=None, ord_args: list[str] | None=None, named_args: li
             else:
                 info(f"command module not found: {entry.module}")
             return False
+    
+    retval = None
 
     if cmd:
         cli = CliRunner(mix_stderr=False)
@@ -211,16 +213,18 @@ def run_cmd(cmd_name, port=None, ord_args: list[str] | None=None, named_args: li
                 if result.stderr:
                     log(result.stderr, color=AnsiColors.RED, io=sys.stderr)
                     
-                return result.return_value
+                retval = result.return_value
             else:        
-                return result if result else True
+                retval = result if result else True
     else:
         if required:
             error(f"command {cmd_name} not found: {cmd_name}")
-            return False
+            retval =  False
         else:
             info(f"command {cmd_name} not found: {cmd_name}")
-            return False
+            retval =  False
+    
+    return retval
         
         
 

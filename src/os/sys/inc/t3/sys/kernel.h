@@ -13,7 +13,7 @@
 #include "t3/containers/sortlist.h"
 #endif
 
-#if OS_CAPS(SYS_MAIN)
+#if OS_CAPS(SYS_KERNEL)
 
 
 #define ALLOW_EXCEPTIONS 0
@@ -46,11 +46,8 @@ typedef struct __sys {
     board_t *board;
     stopwatch_t clk;
     os_state_t state;
-#if OS_CAPS(SYSCOM)
+#if OS_CAPS(SYS_SYSCOM)
     syscomm_t comm;
-#endif
-#if OS_CAPS(SYS_THREAD)
-    thread_t *main_thread;
 #endif
     struct __module **modules;
 } sys_t;

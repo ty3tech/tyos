@@ -11,7 +11,7 @@
 #include "t3/io/storage.h"
 #include "t3/io/fs.h"
 #include "t3/core/log.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 
 
 typedef struct {

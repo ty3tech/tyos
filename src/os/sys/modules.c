@@ -1,5 +1,5 @@
 #include "t3/sys/modules.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/core/log.h"
 #include "t3/core/mem.h"
 #include "t3/containers/arraylist.h"
@@ -69,9 +69,7 @@ code_t module_register(module_reg_t reg) {
 
     module_reg_t *sreg = __modreg->base.mem->alloc(sizeof(module_reg_t));
     *sreg = reg;
-    debug("registering module");
-    debug("registering module 0x%x", reg.module->id);
-    debug("registering module %s", debug_name_get(reg.module));
+    debug("registering module: name=%s, id=0x%x", debug_name_get(reg.module), reg.module->id);
     return arraylist_add(__modreg, sreg);
     // add_startup_task(__module_register, PRIORITY_MIN, "module_register", sreg);
 }
@@ -145,7 +143,7 @@ static void __load_module(void *value, index_t i, void *args) {
         sys->modules[i] = module;
         
         if_try(module_init(module, sys, reg)) {
-#if OS_CAPS(SYSCOM)
+#if OS_CAPS(SYS_SYSCOM)
             stream_t *comm_send, *comm_receive;
             code_t code = module_get_comm_streams(module, &comm_send, &comm_receive);
 
@@ -308,7 +306,7 @@ code_t module_update(module_t *self) {
             // really this should be handled elsewhere, either by the scheduler or kernel
             // but for now we will do it here to be sure until all other paths are
             // fleshed out
-            cpu_core_active_proc_set(self->proc->cpu_core, self->proc);
+            // cpu_core_active_proc_set(self->proc->cpu_core, self->proc);
 #endif
             self->state = MOD_STATE_RUNNING;
             code_t result = self->update();

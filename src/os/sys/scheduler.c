@@ -3,7 +3,7 @@
 #include "t3/sys/core.h"
 #include "t3/sys/scheduler.h"
 #include "t3/sys/context.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/perf.h"
 #include "t3/core/time.h"
 #include "t3/core/log.h"
@@ -126,7 +126,7 @@ static code_t __process_tasks(sys_scheduler_t *self) {
         try(sortlist_sort(&STATE->tasks));
 
         iterator_t itr;
-        container_get_iterator(&STATE->tasks.base.base, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD);
+        container_get_iterator(&STATE->tasks.base.base, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_ITEM_TYPE_ACTIVE, ITERATOR_DIR_FORWARD);
         while (iterator_next(&itr)) {
             task_t *task = itr.current;
             if (task == NULL) {
@@ -316,10 +316,10 @@ static void __scheduler_end_frame(sys_scheduler_t *self) {
     self->status = SYS_SCHEDULER_STATUS_IDLE;
     __clear_active_proc(self);
     // clean up any disposed procs
-    container_remove_all(&self->core->procs.base.base, ITERATOR_TARGET_ITEM_VALUE, __proc_disposed_predicate, NULL);
+    container_remove_all(&self->core->procs.base.base, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_ITEM_TYPE_ACTIVE, __proc_disposed_predicate, NULL);
 
 #if OS_CAPS(SYS_TASK)
-    container_remove_all(&STATE->tasks.base.base, ITERATOR_TARGET_ITEM_VALUE, __task_completed_predicate, NULL);
+    container_remove_all(&STATE->tasks.base.base, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_ITEM_TYPE_ACTIVE, __task_completed_predicate, NULL);
 #endif
 
     if (self->after_update != NULL) {
@@ -328,9 +328,12 @@ static void __scheduler_end_frame(sys_scheduler_t *self) {
 }
 
 static void __systick_handler(void) {
+    // this is where the scheduler has a chance to interrupt the current process and switch to another one, etc. 
+    // it's also where we would want to process any events that have been queued, etc.
     // this is called in interrupt context, so we need to be careful about what we do here
     // we should only do the minimum amount of work necessary to handle the systick interrupt
     // and defer any other work to the main loop
+
     if (sys.state != OS_STATE_PAUSED && sys.state != OS_STATE_SLEEPING) {
         if (sys.state == OS_STATE_UPDATING) {
             // we are already in the middle of an update, so we can't start another one
@@ -581,12 +584,13 @@ code_t sys_scheduler_update(sys_scheduler_t *self) {
     
     self->status = SYS_SCHEDULER_STATUS_SCHEDULING;
 
-    if (self->before_update != NULL) {
-        code_t result = self->before_update(self);
-        if (result != CODE_SUCCESS) {
-            return result;
-        }
-    }
+    // this is already called in __scheduler_begin_frame and causing a double update trigger
+    // if (self->before_update != NULL) {
+    //     code_t result = self->before_update(self);
+    //     if (result != CODE_SUCCESS) {
+    //         return result;
+    //     }
+    // } 
 
     if (sys.state == OS_STATE_PAUSED) {
         nop();
@@ -603,7 +607,7 @@ code_t sys_scheduler_update(sys_scheduler_t *self) {
         __scheduler_begin_frame(self);
 
         iterator_t itr;
-        container_get_iterator(&self->core->procs.base.base, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD);
+        container_get_iterator(&self->core->procs.base.base, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_ITEM_TYPE_ACTIVE, ITERATOR_DIR_FORWARD);
         while (iterator_next(&itr)) {
             self->status = SYS_SCHEDULER_STATUS_SCHEDULING;
             proc_t *proc = itr.current;
@@ -715,12 +719,11 @@ static code_t __scheduler_run_synchronously(void *args) {
 
     validatec(self != NULL, CODE_NULL_REF);
     
-#if CFG(SYSTICK_ENABLED)
-#if CFG_SYS_SYSTICK_HZ == 0
-#error "CFG_SYS_SYSTICK_HZ must be set to a non-zero value when CFG_SYS_SYSTICK_ENABLED is enabled"
-#endif
-    debug("enabling systick update routine at %ims", CFG_SYS_SYSTICK_HZ);
-    hal_sys_tick_register(__systick_handler, CFG_SYS_SYSTICK_HZ);
+#if OS_CAPS(SYS_SYSTICK)
+    debug("scheduler%d enabling systick update routine at %i ticks", self->id, CFG_SYS_SYSTICK_HZ);
+    try_fail(hal_sys_tick_register(__systick_handler, CFG_SYS_SYSTICK_HZ));
+
+    verbose("scheduler%d systick enabled at %i ticks", self->id, CFG_SYS_SYSTICK_HZ);
 #endif
 
     uint32_t *sp = cpu_core_get_sp();
@@ -758,7 +761,7 @@ code_t sys_scheduler_start(sys_scheduler_t *self) {
     //     return error(CODE_INVALID_ACTION, "cannot run scheduler on a different CPU than the one it was created for");
     // }
 
-    info("scheduler %p is starting on core %i", self, self->core->id);
+    info("scheduler%d is starting on core %i", self->id, self->core->id);
 
     if (self->core->id == current_core_id) {
         // if the target core is the current core, we can just run the scheduler directly
@@ -773,13 +776,13 @@ static code_t __sys_scheduler_stop(sys_scheduler_t *self, bool wait_for_stop) {
     validate(self->status > SYS_SCHEDULER_STATUS_INITIALIZED);
 
     if (self->status == SYS_SCHEDULER_STATUS_STOPPED) {
-        return error(CODE_INVALID_STATE, "scheduler %p is already stopped", self);
+        return error(CODE_INVALID_STATE, "scheduler%d is already stopped", self->id);
     }
 
     self->status = SYS_SCHEDULER_STATUS_STOP_REQUESTED;
 
     if (GET_CURRENT_CORE_ID() == self->core->id) {
-        info("scheduler %p had stop called from it's cpu_core, the scheduler cannot stop while this function is running.", self->core->id);
+        info("scheduler%d had stop called from it's cpu_core, the scheduler cannot stop while this function is running.", self->id);
         return CODE_IN_PROGRESS;
     }
 

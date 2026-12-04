@@ -2,7 +2,7 @@
 #include "t3/serialization.h"
 #include "t3/sys/comm.h"
 #include "t3/io/irq.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include <assert.h>
 #include "t3/containers/hashtable.h"
 #include "t3/sys/messages.h"
@@ -10,7 +10,7 @@
 #include <string.h>
 
 
-#if OS_CAPS(SYSCOM)
+#if OS_CAPS(SYS_SYSCOM)
 
 
 #define MSG_BUF_SIZE 256

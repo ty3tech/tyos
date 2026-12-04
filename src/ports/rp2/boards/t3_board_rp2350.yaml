@@ -1,5 +1,6 @@
-t3:
+board:
     inherits: rp2xxx.yaml
+    cpu: "arm_cortex_m33"
     specs:
         __RP2350__: 1
         RP2_CHIPSET: "RP2350"

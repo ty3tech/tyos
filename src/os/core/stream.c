@@ -2,6 +2,7 @@
 #include "t3/core/stream.h"
 #include "t3/core/events.h"
 #include "t3/core/bin.h"
+#include "t3/core/atomic.h"
 #include "t3/lib/nanoprintf.h"
 
 
@@ -103,6 +104,24 @@ int npf_vnstreamf(stream_t *stream, bool terminate, len_t streamsz, char const *
 
 /********* STREAM *********/
 
+static code_t __stream_begin_op(stream_t *self, stream_channel_t channel) {
+#if OS_CAPS(CORE_ATOMIC)
+#if CFG_CORE_STREAM_ATOMIC_OPS
+    try_fail(lock_acquire(&self->lock, self));
+#endif
+#endif
+    return CODE_SUCCESS;
+}
+
+static code_t __stream_end_op(stream_t *self, stream_channel_t channel) {
+#if OS_CAPS(CORE_ATOMIC)
+#if CFG_CORE_STREAM_ATOMIC_OPS
+    try_fail(lock_release(&self->lock, self));
+#endif
+#endif
+    return CODE_SUCCESS;
+}
+
 static bool __stream_caps_false(stream_t *self) {
     return false;
 }
@@ -177,7 +196,7 @@ void stream_config_init(stream_config_t *cfg) {
     cfg->polarity = STREAM_POLARITY_RX_READ_TX_WRITE;
 }
 
-__attribute__((weak)) void stream_init(stream_t *self, stream_config_t *cfg) {
+WEAK void stream_init(stream_t *self, stream_config_t *cfg) {
     if (cfg != NULL) {
         self->cfg = *cfg;
     } else {
@@ -186,6 +205,8 @@ __attribute__((weak)) void stream_init(stream_t *self, stream_config_t *cfg) {
     self->owner = cfg->owner;
     self->input = NULL;
     self->output = NULL;
+    self->begin_op = __stream_begin_op;
+    self->end_op = __stream_end_op;
     self->can_read = __stream_can_read;
     self->can_write = __stream_can_write;
     self->can_seek = __stream_can_seek;
@@ -209,6 +230,12 @@ __attribute__((weak)) void stream_init(stream_t *self, stream_config_t *cfg) {
     em_cfg.auto_create_events = true;
     em_cfg.event_id_type = HASHTABLE_KEY_PTR;
     event_manager_init(&self->events, &em_cfg);
+#endif
+    // TODO: add atomic support for stream operations to prevent race conditions when multiple threads are reading/writing to the same stream?
+#if OS_CAPS(CORE_ATOMIC)
+#if CFG_CORE_STREAM_ATOMIC_OPS
+    lock_initialize(&self->lock, self);
+#endif
 #endif
 }
 
@@ -533,7 +560,7 @@ code_t stream_fill_from(stream_t *stream, char c, len_t pos) {
 
 WEAK len_t stream_read_to_end(stream_t *stream, ibuf_t *dest) {
     // TODO: pretty inefficient, read one byte at a time and constantly alloc...
-    // shoudl be improved if used
+    // should be improved if used
     if (!stream->can_read(stream)) {
         error(CODE_UNSUPPORTED, "stream_read_to_end: stream cannot read");
         return 0;

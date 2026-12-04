@@ -12,7 +12,7 @@
 #if OS_CAPS(GUI_CORE)
 
 #ifndef GUI_MODE_DEFAULT
-#define GUI_MODE_DEFAULT GUI_MODE_IMMEDIATE
+#define GUI_MODE_DEFAULT GUI_MODE_RETAINED
 #endif
 
 typedef struct __gui_engine gui_engine_t;
@@ -46,10 +46,11 @@ typedef enum {
     GUI_IMPL_CUSTOM,
 } gui_impl_t;
 
-typedef struct {
+typedef struct __gui_interface {
     gui_mode_t mode;
     gui_impl_t impl_type;
     impl_t impl;
+    void (*dispose)(struct __gui_interface *iface);
 } gui_interface_t;
 
 //======== GUI_SCENE ========//

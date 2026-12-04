@@ -2,7 +2,7 @@
 #include "t3/hal/uart.h"
 #include "t3/rp2/irq.h"
 #include "t3/io/board.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/core/log.h"
 #include "hardware/uart.h"
 #include "t3/core/stream.h"

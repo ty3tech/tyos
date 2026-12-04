@@ -78,3 +78,7 @@ extern const id32_t ID_MOD_CCSENSE;
 #define ID_MOD_CCSENSE_VAL 0xAF08996C
 extern const id32_t ID_MOD_SRSENSE;
 #define ID_MOD_SRSENSE_VAL 0xB78021A0
+extern const id32_t ID_MOD_SPI;
+#define ID_MOD_SPI_VAL 0x5877674B
+extern const id32_t ID_MOD_SPI_LOOPBACK;
+#define ID_MOD_SPI_LOOPBACK_VAL 0xC5C3C5C6

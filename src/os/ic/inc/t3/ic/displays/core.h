@@ -14,10 +14,58 @@ typedef uint16_t display_dim_t;
 
 typedef const byte_t *display_bus_seq_t;
 
+#define DISPLAY_INIT_ARGS_LEN 16
+
+
+/*
+    NOTES ON SERIAL DISPLAY INTERFACES
+
+Command write mode:
+    The write mode of the interface means the micro controller writes commands and data to the LCD driver.
+    3-lines serial data packet contains a control bit D/CX and a transmission byte. In 4-lines serial interface, data
+    packet contains just transmission byte and control bit D/CX is transferred by the D/CX pin. If D/CX is “low”, the
+    transmission byte is interpreted as a command byte. If D/CX is “high”, the transmission byte is stored in the
+    display data RAM (memory write command), or command register as parameter.
+    Any instruction can be sent in any order to the driver. The MSB is transmitted first. The serial interface is
+    initialized when CSX is high. In this state, SCL clock pulse or SDA data have no effect. A falling edge on CSX
+    enables the serial interface and indicates the start of data transmission.
+
+    When CSX is “high”, SCL clock is ignored. During the high period of CSX the serial interface is initialized.
+    At the falling edge of CSX, SCL can be high or low. SDA is sampled at the rising edge of SCL. D/CX indicates
+    whether the byte is command (D/CX=’0’) or parameter/RAM data (D/CX=’1’). D/CX is sampled when first
+    rising edge of SCL (3-line serial interface) or 8th rising edge of SCL (4-line serial interface). If CSX stays low
+    after the last bit of command/data byte, the serial interface expects the D/CX bit (3-line serial interface) or D7
+    (4-line serial interface) of the next byte at the next rising edge of SCL..
+
+    CSX c an be "H" between parameter/command and parameter/command SCL, and SDA during 
+    CSX="H" is ignored.
+    
+What this means for display_bus usage:
+    If CSX is not held "H" between parameters/commands, the serial interface expects the
+    next rising edge of SCL to contain the start of the next byte, and timing requirements
+    can be very strict if any logic needs to be performed in-between bytes.
+    For this reason, it is recommended to assert CSX high between consecutive 
+    parameter/command bytes to ensure proper timing and data integrity. 
+    Data bytes should be consecutive and not interrupted by CSX going high to maintain 
+    proper timing and data integrity, as DBUS normally writes these continuously.
+*/
+
+
+
 typedef enum {
     DISPLAY_BUS_INTERFACE_UNKNOWN,
-    DISPLAY_BUS_INTERFACE_SPI4,
+    // 3-Line serial interface with 2 DBUS pins: CS, RST
+    // 3-Line serial interface with 2 DBUS pins: CS, RST
+    // 3-lines serial data packet contains a control bit D/CX and a transmission byte.
+    // If D/CX is “high”, the transmission byte is stored in the
+    // display data RAM (memory write command), or command register as parameter.
     DISPLAY_BUS_INTERFACE_SPI3,
+    // In 4-lines serial interface, data
+    // packet contains just transmission byte and control bit D/CX is transferred by the D/CX pin. If D/CX is “low”, the
+    // transmission byte is interpreted as a command byte.
+    // If D/CX is “high”, the transmission byte is stored in the
+    // display data RAM (memory write command), or command register as parameter.
+    DISPLAY_BUS_INTERFACE_SPI4,
     DISPLAY_BUS_INTERFACE_I2C,
     DISPLAY_BUS_INTERFACE_I2C_HS,
     DISPLAY_BUS_INTERFACE_PARALLEL6800,

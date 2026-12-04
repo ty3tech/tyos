@@ -46,18 +46,34 @@ static pt2_t __vecs2pts(struct nk_vec2i *vector) {
 
 #define RECT2NK(rect) nk_rect(rect.tl.x, rect.tl.y, rect2_width(&rect), rect2_height(&rect))
 
-void *__nk_alloc(nk_handle hnd, void *old, nk_size size) {
-    // TODO: what does 'old' arg represent here?
-    if (old != NULL) {
-        return mem->realloc0(old, size);
+void *__nk_alloc(nk_handle hnd, void *ptr, nk_size size) {
+    nuklear_interface_t *nuke = hnd.ptr;
+
+    if (&nuke->ctx != __nk_ctx) {
+        if (ptr != NULL) {
+            error(CODE_ERROR, "attempting to realloc %d bytes of memory at %p for a different nuklear context. %p does not match %p", size, ptr, &nuke->ctx, __nk_ctx);
+        } else {
+            error(CODE_ERROR, "attempting to alloc %d bytes for a different nuklear context. %p does not match %p", size, &nuke->ctx, __nk_ctx);
+        }
+        return NULL;
+    }
+    
+    if (ptr != NULL) {
+        // nuklear doesn't appear to zero out memory on realloc, so we rely on mem->realloc0 to handle it.
+        return mem->realloc0(ptr, size);
     } else {
-        return mem->alloc0(size);
+        // nuklear zeroes out this initial allocation on it's own
+        return mem->alloc(size);
     }
 }
 
-void __nk_free(nk_handle hnd, void *old) {
-    // TODO: what does 'old' arg represent here?
-    mem->free(hnd.ptr);
+void __nk_free(nk_handle hnd, void *ptr) {
+    nuklear_interface_t *nuke = hnd.ptr;
+    if (&nuke->ctx != __nk_ctx) {
+        error(CODE_ERROR, "attempting to free memory at %p for a different nuklear context. %p does not match %p", ptr, &nuke->ctx, __nk_ctx);
+        return;
+    }
+    mem->free(ptr);
 }
 
 static code_t __nuklear_begin_scene(gui_scene_immediate_t *scene) {
@@ -141,6 +157,24 @@ NK_API struct nk_context *nk_get_current_context(void) {
     return __nk_ctx;
 }
 
+static void __nuklear_dispose(gui_interface_t *interface) {
+    if (interface == NULL) {
+        return;
+    } 
+
+    nuklear_interface_t *nuke = (nuklear_interface_t *)interface->impl;
+    if (__nk_ctx == NULL) {
+        error(CODE_NULL_REF, "nuklear_dispose: nuklear context is NULL");
+    } else if (&nuke->ctx != __nk_ctx) {
+        error(CODE_ERROR, "nuklear_dispose: nuklear context mismatch");
+    } else {
+        // only free the context if the global context is set, and it matches the global context,
+        // otherwise we might have never initialized it and end up freeing an invalid context
+        nk_free(__nk_ctx);
+        __nk_ctx = NULL;
+    }
+}
+
 code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas, nuklear_input_fn handle_input) {
     if (!__nuklear_initialized) {
         return CODE_UNINITIALIZED;
@@ -168,17 +202,30 @@ code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas, nuklear_in
     gui_interface_immediate_init(&interface->base, __nuklear_begin_scene, __nuklear_update_scene, 
         __nuklear_draw_scene, __nuklear_end_scene);
     
+    interface->base.base.dispose = __nuklear_dispose;
+    interface->base.base.dispose = __nuklear_dispose;
+
     font_t *default_font = canvas_get_default_font(canvas);
     if (default_font == NULL) {
         return error(CODE_NULL_REF, "nuklear_init: no default font set");
     }
+
+    // set the global context to this interface's context
+    // need to set this before init so that alloc functions can 
+    // verify that any allocations are for the correct context
+    __nk_ctx = &interface->ctx;
+
     interface->usr_font.height = DEFAULT_FONT_SIZE; // default_font->get_height(default_font, 1);
     interface->usr_font.width = __nuklear_measure_text;
     interface->usr_font.userdata.ptr = (void *)default_font;
     if (!nk_init(&interface->ctx, &interface->alloc, &interface->usr_font)) {
+        __nk_ctx = NULL;
         return error(CODE_ERROR, "failed to initialize nuklear");
     }
     interface->ctx.userdata.ptr = interface;
+    // TODO: this global context assumes we will never run multiple nuklear contexts simultaneously
+    // on a multi-display device this may not be the case... not sure if this limitation was
+    // arbitrary, or enforced by the nuklear library itself.
     __nk_ctx = &interface->ctx;
 
     nuklear_set_theme(&interface->ctx, COLOR_THEME_DARK);

@@ -1,6 +1,6 @@
 #include "t3/perf.h"
 #include "t3/core/log.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 
 
 #if OS_CAPS(CORE_PERF)
@@ -104,7 +104,7 @@ void perf_group_print(perf_group_t *group) {
 
     log_info(&__perf_log_config, ">>>> PERF GROUP BEGIN: %s <<<<", group->name);
     iterator_t itr;
-    hashtable_get_iterator(&group->counters, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD);
+    hashtable_get_iterator(&group->counters, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_ITEM_TYPE_ACTIVE, ITERATOR_DIR_FORWARD);
     
     while (iterator_next(&itr)) {
         perf_counter_t *counter = (perf_counter_t *)itr.current;
@@ -232,7 +232,7 @@ void perf_counters_print() {
         return;
     }
     iterator_t itr;
-    hashtable_get_iterator(&perf_groups, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD);
+    hashtable_get_iterator(&perf_groups, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_ITEM_TYPE_ACTIVE, ITERATOR_DIR_FORWARD);
 
     log_info(&__perf_log_config, ">>>> PERF COUNTERS BEGIN <<<<");
     

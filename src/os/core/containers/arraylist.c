@@ -23,12 +23,14 @@ static void *__arraylist_iterator_next(iterator_t *itr) {
     container_item_t *item = NULL;
 
     if (itr->dir == ITERATOR_DIR_FORWARD) {
-        if (i < self->count) {
+        if ((i < self->count && itr->item_type != ITERATOR_ITEM_TYPE_INACTIVE) ||
+            (i < self->base.capacity)) {
             itr->state = (ptr_t)(i + 1);
             item = container_get_item(&self->base, i);
         }
     } else if (itr->dir == ITERATOR_DIR_REVERSE) {
-        if (i > 0) {
+        if ((i > 0 && itr->item_type != ITERATOR_ITEM_TYPE_INACTIVE) ||
+            (i < self->base.capacity)) {
             itr->state = (ptr_t)(i - 1);
             item = container_get_item(&self->base, i);
         }
@@ -53,9 +55,9 @@ static code_t __arraylist_remove_item(container_t *container, void *item) {
     return arraylist_remove((arraylist_t*)container->impl, item);
 }
 
-static code_t __arraylist_get_iterator(container_t *container, iterator_t *itr, iterator_target_t target, iterator_dir_t dir) {
+static code_t __arraylist_get_iterator(container_t *container, iterator_t *itr, iterator_target_t target, iterator_item_type_t item_type, iterator_dir_t dir) {
     arraylist_t *self = container->impl;
-    iterator_init(itr, self, __arraylist_iterator_next, target, dir);
+    iterator_init(itr, self, __arraylist_iterator_next, target, item_type, dir);
     if (dir == ITERATOR_DIR_FORWARD) {
         itr->state = (ptr_t)0;
     } else if (dir == ITERATOR_DIR_REVERSE) {
@@ -92,9 +94,7 @@ code_t arraylist_init(arraylist_t *self, arraylist_config_t *args) {
 
     container_config_t base_args = CONTAINER_CONFIG();
     base_args.mem = args->mem;
-#ifdef DEBUG
-    MEMCCPY_FROM(args->mem, base_args.debug_name, debug_name_get(args), 0, sizeof(debug_name_t));
-#endif
+    debug_name_set(&base_args, debug_name_get(args));
     base_args.init_capacity = maxu32(args->init_capacity, MIN_ARRAYLIST_CAPACITY);
     base_args.item_type = args->item_type;
     base_args.item_init = args->item_init;

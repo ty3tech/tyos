@@ -115,15 +115,29 @@ display_driver_t display_driver_ssd1309 = {
     .width = SSD1309_DRIVER_WIDTH,
     .height = SSD1309_DRIVER_HEIGHT,
     .max_speed_hz = FREQ_MHZ(4),
+    .supported_interfaces = {
+        .interfaces = (display_bus_interface_t[]){
+            DISPLAY_BUS_INTERFACE_PARALLEL6800,
+            DISPLAY_BUS_INTERFACE_PARALLEL8080,
+            DISPLAY_BUS_INTERFACE_SPI4,
+            DISPLAY_BUS_INTERFACE_SPI3,
+            DISPLAY_BUS_INTERFACE_I2C
+        },
+        .len = 5,
+    },
     .supported_color_modes = {
         .len = 1,
         .modes = (color_mode_t[]){
             COLOR_MODE_MONO
         }
     },
+    // must match the addressing mode command (0x20) in the init sequence
+    .supported_addressing_modes = DISPLAY_ADDRESSING_MODE_ALL,
+    .default_addressing_mode = DISPLAY_ADDRESSING_MODE_HORIZONTAL,
     .mode_change = {
         .mode_change_type = DBUS_MODE_CHANGE_TYPE_PIN,
-        .pins_cad = DBUS_CAD_001, // DC is pin 0
+        // D/C low for a command and for its arguments, high for pixel data
+        .pins_cad = DBUS_CAD_001,
     },
     .init_seq = __ssd1309_128x64_noname_init_seq,
     .set_addr_win_seq = __ssd1309_set_addr_win_seq,

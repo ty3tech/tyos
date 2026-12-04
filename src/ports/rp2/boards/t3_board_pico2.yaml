@@ -1,0 +1,10 @@
+board:
+    inherits: t3_board_rp2350.yaml
+    specs:
+        PICO: 0
+        PICO_W: 0
+        PICO2: 1
+        BOARD_STORAGE_DEVICE_COUNT: 1
+        BOARD_STORAGE_PARTITION_COUNT: 1
+        BOARD_FLASH_STORAGE_SIZE: 4194304u # pico2 have 4MB QSPI flash, however rp2040 supports up to 16MB
+...

@@ -289,102 +289,140 @@ typedef unsigned short str_dbl_t;
 
 
 
+// The result codes: what a code_t can be.
+//
+// They are kept in two lists and not written straight into the enum, so that the enum
+// and the names that code_to_string prints (src/os/core/core.c) are made from the same
+// lines and can't get out of step. This is the "X-macro" pattern: a list is a macro
+// that calls X once per entry, and whoever uses the list says what X does.
+//
+// To add a code, add an X(...) line to the right list. Nothing else needs changing.
+//  - comments inside the lists have to be /* */ : a // comment would swallow the line
+//    continuation.
+//  - the values are positions in the list, so a new code in the middle renumbers the
+//    ones after it. that is fine inside one build. don't store the numbers anywhere
+//    that outlives a build.
+
+// failure codes: negative, counted up from __CODE_ERROR_END. CODE_ERROR is -1.
+#define CODE_FAILURE_LIST(X) \
+    X(CODE_PANIC)                                                                          \
+    X(CODE_NULL_REF)                                                                       \
+    X(CODE_NOT_FOUND)                                                                      \
+    X(CODE_INVALID_TYPE)                                                                   \
+    X(CODE_INVALID_SIZE)                                                                   \
+    X(CODE_INVALID_STATE)                                                                  \
+    X(CODE_INVALID_OPERATION)                                                              \
+    X(CODE_INVALID_TARGET)                                                                 \
+    X(CODE_INVALID_ACTION) /* TODO: remove one of INVALID_OPERATION or INVALID_ACTION? */  \
+    X(CODE_INVALID_PARAM) /* TODO: rename to CODE_INVALID_ARG? */                          \
+    X(CODE_INVALID_DATA)                                                                   \
+    X(CODE_INVALID_DATATYPE)                                                               \
+    X(CODE_INVALID_ID)                                                                     \
+    X(CODE_INVALID_OPTION)                                                                 \
+    X(CODE_INVALID_ARGS)                                                                   \
+    X(CODE_INVALID_VALUE)                                                                  \
+    X(CODE_COLLECTION_EMPTY)                                                               \
+    X(CODE_TIMEOUT)                                                                        \
+    X(CODE_IO_ERROR)                                                                       \
+    X(CODE_OVERFLOW)                                                                       \
+    X(CODE_LOCKED)                                                                         \
+    X(CODE_REQUIRED)                                                                       \
+    X(CODE_ALLOC_FAIL)                                                                     \
+    X(CODE_FREE_FAIL)                                                                      \
+    X(CODE_MEM_LEAK)                                                                       \
+    X(CODE_OPERATION_FAIL)                                                                 \
+    X(CODE_CLAIM_FAIL)                                                                     \
+    X(CODE_RELEASE_FAIL)                                                                   \
+    X(CODE_ALREADY_CLAIMED)                                                                \
+    X(CODE_ALREADY_INITIALIZED)                                                            \
+    X(CODE_DUPLICATE)                                                                      \
+    X(CODE_PARSE_FAIL)                                                                     \
+    X(CODE_INIT_FAIL)                                                                      \
+    X(CODE_LOAD_FAIL)                                                                      \
+    X(CODE_ASSERT_FAIL)                                                                    \
+    X(CODE_IRQ_ERROR)                                                                      \
+    X(CODE_RESOURCE_UNAVAILABLE)                                                           \
+    X(CODE_OUT_OF_MEMORY)                                                                  \
+    X(CODE_RESERVED)                                                                       \
+    X(CODE_INDEX_OUT_OF_RANGE)                                                             \
+    X(CODE_INVALID_SELECTION)                                                              \
+    X(CODE_INVALID_INST)                                                                   \
+    X(CODE_KEY_NOT_FOUND)                                                                  \
+    X(CODE_KEY_EXISTS)                                                                     \
+    X(CODE_VALUE_EXISTS)                                                                   \
+    X(CODE_UNIMPLEMENTED)                                                                  \
+    X(CODE_UNSUPPORTED)                                                                    \
+    X(CODE_UNINITIALIZED)                                                                  \
+    X(CODE_CONFIG_ERROR)                                                                   \
+    X(CODE_TIMING_ERROR)                                                                   \
+    X(CODE_VALIDATION_FAILURE)                                                             \
+    X(CODE_PORT_ERROR)                                                                     \
+    X(CODE_INVALID_PATH)                                                                   \
+    X(CODE_HAL_CAPS_UNSUPPORTED)                                                           \
+    X(CODE_OS_CAPS_UNSUPPORTED)                                                            \
+    X(CODE_ACCESS_DENIED)                                                                  \
+    X(CODE_STREAM_NOT_SEEKABLE)                                                            \
+    X(CODE_STREAM_NOT_WRITABLE)                                                            \
+    X(CODE_STREAM_NOT_READABLE)                                                            \
+    /* network errors */                                                                   \
+    X(CODE_NETWORK_ERROR)                                                                  \
+    X(CODE_HTTP_ERROR)                                                                     \
+    /* GUI errors */                                                                       \
+    X(CODE_OUT_OF_BOUNDS)                                                                  \
+    X(CODE_READ_ONLY)                                                                      \
+    X(CODE_WRITE_ONLY)                                                                     \
+    X(CODE_TEST_FAIL)                                                                      \
+    X(CODE_STACK_OVERFLOW)                                                                 \
+    X(CODE_FORMAT_ERROR)                                                                   \
+    X(CODE_TEST_ERROR)                                                                     \
+    X(CODE_DISPOSED)                                                                       \
+    X(CODE_CORRUPT)                                                                        \
+    /* the device at the other end did not acknowledge (I2C: no device at that address) */ \
+    X(CODE_NACK)                                                                           \
+    /* the device is not there (unplugged or without power). not logged as an error by */  \
+    /* whoever returns it: callers that poll can expect it and try again later. */         \
+    X(CODE_NOT_CONNECTED)                                                                  \
+    /* end of list */
+
+// non-failure codes: positive, counted up from CODE_SUCCESS (0)
+#define CODE_NON_FAILURE_LIST(X) \
+    X(CODE_PARTIAL_SUCCESS)    \
+    X(CODE_UNHANDLED)          \
+    X(CODE_HANDLED)            \
+    X(CODE_NO_DATA)            \
+    X(CODE_NO_CHANGE)          \
+    X(CODE_INSUFFICIENT_DATA)  \
+    X(CODE_INSUFFICIENT_SPACE) \
+    X(CODE_TRUNCATED)          \
+    X(CODE_WRAPPED)            \
+    X(CODE_IN_PROGRESS)        \
+    X(CODE_ALLOCATED)          \
+    X(CODE_COMPLETED)          \
+    X(CODE_NONE)               \
+    /* end of list */
+
+#define __CODE_ENUM_ENTRY(_name) _name,
+
 // ******** ENUMS ********
 typedef enum {
     // failure codes
     __CODE_ERROR_END =  -100,
-    CODE_PANIC,
-    CODE_NULL_REF,
-    CODE_NOT_FOUND,
-    CODE_INVALID_TYPE,
-    CODE_INVALID_SIZE,
-    CODE_INVALID_STATE,
-    CODE_INVALID_OPERATION,
-    CODE_INVALID_ACTION, // TODO: remove one of INVALID_OPERATION or INVALID_ACTION?
-    CODE_INVALID_PARAM, // TODO: rename to CODE_INVALID_ARG?
-    CODE_INVALID_DATA,
-    CODE_INVALID_DATATYPE,
-    CODE_INVALID_ID,
-    CODE_INVALID_OPTION,
-    CODE_INVALID_ARGS,
-    CODE_INVALID_VALUE,
-    CODE_COLLECTION_EMPTY,
-    CODE_TIMEOUT,
-    CODE_IO_ERROR,
-    CODE_OVERFLOW,
-    CODE_LOCKED,
-    CODE_REQUIRED,
-    CODE_ALLOC_FAIL,
-    CODE_FREE_FAIL,
-    CODE_MEM_LEAK,
-    CODE_OPERATION_FAIL,
-    CODE_CLAIM_FAIL,
-    CODE_RELEASE_FAIL,
-    CODE_ALREADY_CLAIMED,
-    CODE_ALREADY_INITIALIZED,
-    CODE_DUPLICATE,
-    CODE_PARSE_FAIL,
-    CODE_INIT_FAIL,
-    CODE_LOAD_FAIL,
-    CODE_ASSERT_FAIL,
-    CODE_IRQ_ERROR,
-    CODE_RESOURCE_UNAVAILABLE,
-    CODE_OUT_OF_MEMORY,
-    CODE_RESERVED,
-    CODE_INDEX_OUT_OF_RANGE,
-    CODE_INVALID_SELECTION,
-    CODE_INVALID_INST,
-    CODE_KEY_NOT_FOUND,
-    CODE_KEY_EXISTS,
-    CODE_VALUE_EXISTS,
-    CODE_UNIMPLEMENTED,
-    CODE_UNSUPPORTED,
-    CODE_UNINITIALIZED,
-    CODE_CONFIG_ERROR,
-    CODE_TIMING_ERROR,
-    CODE_VALIDATION_FAILURE,
-    CODE_PORT_ERROR,
-    CODE_INVALID_PATH,
-    CODE_HAL_CAPS_UNSUPPORTED,
-    CODE_OS_CAPS_UNSUPPORTED,
-    CODE_ACCESS_DENIED,
-    CODE_STREAM_NOT_SEEKABLE,
-    CODE_STREAM_NOT_WRITABLE,
-    CODE_STREAM_NOT_READABLE,
-    // network errors
-    CODE_NETWORK_ERROR,
-    CODE_HTTP_ERROR,
-    // GUI errors
-    CODE_OUT_OF_BOUNDS,
-    CODE_READ_ONLY,
-    CODE_WRITE_ONLY,
-    CODE_TEST_FAIL,
-    CODE_STACK_OVERFLOW,
-    CODE_FORMAT_ERROR,
-    CODE_TEST_ERROR,
-    CODE_DISPOSED,
-    CODE_CORRUPT,
+    CODE_FAILURE_LIST(__CODE_ENUM_ENTRY)
+    // one past the last failure code in the list. see the check below.
+    __CODE_ERROR_LIST_END,
     CODE_ERROR = -1,
 
     // success codes
     CODE_SUCCESS = 0,
     // non-failure codes
-    CODE_PARTIAL_SUCCESS,
-    CODE_UNHANDLED,
-    CODE_HANDLED,
-    CODE_NO_DATA,
-    CODE_NO_CHANGE,
-    CODE_INSUFFICIENT_DATA,
-    CODE_INSUFFICIENT_SPACE,
-    CODE_TRUNCATED,
-    CODE_WRAPPED,
-    CODE_IN_PROGRESS,
-    CODE_ALLOCATED,
-    CODE_NONE,
+    CODE_NON_FAILURE_LIST(__CODE_ENUM_ENTRY)
 } code_t;
 
+// the failure codes count up from -100 towards CODE_ERROR at -1. one too many and the
+// last of them would silently share a value with CODE_ERROR or CODE_SUCCESS: C allows
+// that. lower __CODE_ERROR_END when this fires.
+_Static_assert(__CODE_ERROR_LIST_END <= CODE_ERROR, "too many failure codes: lower __CODE_ERROR_END");
 
-// TODO: print_code function, maybe generated code strings for each code_t value only used in debug
 
 // TODO: should SUCCESS be result >= CODE_SUCCESS? or we just consider that !FAILURE?
 #define SUCCESS (result == CODE_SUCCESS)

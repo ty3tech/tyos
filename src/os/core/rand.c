@@ -168,10 +168,20 @@ uint64_t rand_rangeu64(uint64_t min_inc, uint64_t max_inc) {
     return min_inc + n;
 }
 
+float rand_rangef(float min_inc, float max_inc) {
+    validates(max_inc >= min_inc, "rand_rangef: max_inc must be greater than or equal to min_inc");
+
+    float n = (float)((max_inc - min_inc) * randf());
+    return min_inc + n;
+}
+
+bool rand_bool() {
+    return (byte_t)rand_range8(0, 1) > 0;
+}
+
 char rand_char(char min_inc, char max_inc) {
     return (char)rand_range32(min_inc, max_inc);
 }
-
 
 byte_t rand_byte(byte_t min_inc, byte_t max_inc) {
     return (byte_t)rand_range32(min_inc, max_inc);
@@ -202,6 +212,32 @@ bytes_t *rand_bytes(len_t min, len_t max) {
         mem->try_free(bytes);
         return NULL;
     }
+}
+
+code_t rand_fill(void *buf, len_t size) {
+    validates(buf != NULL, "rand_fill: buffer must not be NULL");
+
+    if_try(hal_rand_bytes(buf, size)) {
+        return CODE_SUCCESS;
+    } else {
+        return error(_os_code, "rand_fill: failed to fill buffer with random bytes");
+    }
+}
+
+code_t rand_fill_ascii(void *buf, len_t size, bool terminate) {
+    validates(buf != NULL, "rand_fill: buffer must not be NULL");
+
+    for (int i = 0; i < (size - terminate); i++) {
+        // fill buffer with random ASCII characters
+        // https://en.wikipedia.org/wiki/ASCII
+        char c = rand_rangeu8(32, 126);
+        ((char *)buf)[i] = c;
+    }
+    if (terminate) {
+        ((char *)buf)[size - 1] = '\0';
+    }
+
+    return CODE_SUCCESS;
 }
 
 // ALLOCS

@@ -2,7 +2,7 @@
 #include "t3/core/log.h"
 #include "t3/core/bin.h"
 #include "t3/core/time.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/net/wifi_scan.h"
 #include "t3/net/wifi_client.h"
 #include "t3/net/tcp.h"

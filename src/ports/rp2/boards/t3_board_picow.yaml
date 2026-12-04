@@ -1,5 +1,5 @@
-t3:
-    inherits: src/ports/rp2/boards/t3_board_pico.yaml
+board:
+    inherits: t3_board_pico.yaml
     specs:
         PICO: 0
         PICO_W: 1

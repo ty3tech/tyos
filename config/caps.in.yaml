@@ -83,6 +83,8 @@ os:
         - RUNTIME
         - SERIALIZATION:
             - OS_CORE_RUNTIME
+        - SHAPES:
+            - OS_CORE_MATH
         - STACK:
             - OS_CORE_CONTAINERS
             - OS_CORE_LINKLIST
@@ -117,6 +119,12 @@ os:
         - DISPLAYS_ST7789v2:
             - OS_IO_SPI
             - OS_IC_DISPLAYS
+        - DISPLAYS_TM1637:
+            - OS_IO_I2C
+            - OS_IC_DISPLAYS
+        - IO_MPU6050:
+            - OS_IO_I2C
+            - OS_CORE_MATH2DF
         - MCP32xx:
             - OS_IO_GPIO
             - OS_IO_ADC
@@ -167,7 +175,8 @@ os:
             - OS_CORE_EVENTS
             - OS_CORE_TIME
             - OS_IO_GPIO
-        - SPI
+        - SPI:
+            - HAL_SPI
         - STORAGE
         - UART:
             - OS_IO_GPIO
@@ -310,11 +319,12 @@ os:
         - IPC:
             - OS_SYS_PROC
             - OS_CORE_STREAM
-        - KERNEL
-        - MAIN:
+        - KERNEL:
             - OS_SYS_MODULES
             - OS_CORE_TIME
             - OS_CORE_LINKLIST
+        - MAIN:
+            - OS_SYS_KERNEL
         - MODULES:
             - OS_CORE_EVENTS
             - OS_CORE_HASHTABLE
@@ -325,6 +335,7 @@ os:
             - OS_IO_CPU
         - SCHEDULER:
             - OS_SYS_KERNEL
+            - OS_SYS_SYSTICK
             - HAL_MULTICORE
             - OS_CORE_EVENTS
             - OS_CORE_TIME
@@ -334,6 +345,8 @@ os:
             - OS_CORE_HASHTABLE
             - OS_CORE_LINKLIST
             - OS_CORE_SERIALIZATION
+        - SYSTICK:
+            - OS_CORE_TIME
         - TASK
         - THREAD:
             - OS_IO_IRQ

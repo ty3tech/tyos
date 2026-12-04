@@ -110,8 +110,8 @@ int32_t mcp32xx_read(mcp32xx_t *self, uint8_t channel, uint16_t *buf, uint32_t l
 
 //     spi->config.bitorder = BIT_ORDER_MSB;
 //     spi->config.data_bits = SERIAL_DATABITS_8;
-//     spi->config.phase = SPI_PHASE_0;
-//     spi->config.polarity = SPI_POLARITY_0;
+//     spi->config.phase = SERIAL_PHASE_0;
+//     spi->config.polarity = SERIAL_POLARITY_0;
 //     spi_bus_configure(self->spi); // necessary?
 
 //     return self;

@@ -2,18 +2,6 @@
 	"folders": [
 		{
 			"path": "."
-		},
-		{
-			"path": "../gtrpal"
-		},
-		{
-			"path": "../tundrata"
-		},
-		{
-			"path": "../ccsense"
-		},
-		{
-			"path": "../srsense"
 		}
 	],
 	
@@ -54,13 +42,15 @@
 
 		"task.allowAutomaticTasks": "on",
 		
-		"cmake.cmakeAPI": "File API",
-		"cmake.cmakePath": "/home/tye/.local/cmake-4.1.0/bin/cmake",
-		"cmake.cpackPath": "/home/tye/.local/cmake-4.1.0/bin/cpack",
-		"cmake.ctestPath": "/home/tye/.local/cmake-4.1.0/bin/ctest",
+		"cmake.cmakePath": "/usr/bin/cmake",
+		// "cmake.cmakePath": "/home/tye/.local/cmake-4.1.0/bin/cmake",
+		// "cmake.cpackPath": "/home/tye/.local/cmake-4.1.0/bin/cpack",
+		// "cmake.ctestPath": "/home/tye/.local/cmake-4.1.0/bin/ctest",
 		"cmake.useCMakePresets": "always",
 		"cmake.allowCommentsInPresetsFile": true,
 		"cmake.buildBeforeRun": true,
+		"cmake.languageSupport.enableFileAPI": true,
+		"cmake.default.buildDirectory": "${workspaceFolder}/build",
 		// "cmake.configureArgs": [
 		//     "--graphviz=./viz/tyos_deps.dot",
 		// ],
@@ -93,17 +83,16 @@
 			"**/__bak": true
 		},
 		"files.exclude": {
-			"**/.git": true,
 			"**/.svn": true,
 			"**/.hg": true,
-			"**/.logs": true,
 			"**/.DS_Store": true,
 			"**/Thumbs.db": true,
-			"**/build": true,
+			"**/.logs": true,
+			"**/build": false,
 			"**/.vscode": false,
 			"**/.vscode_idf": true,
 			"**/.vs": true,
-			"**/.venv": true,
+			"**/.venv": false,
 			"**/.mypy_cache": true,
 			"**/__pycache__": true,
 			"**/__bak": true,
@@ -115,13 +104,13 @@
 			"test": true,
 			"tools/tyos_tools.egg-info": true,
 			"data/__bak": true,
-			"README.md": true,
+			"README.md": false,
 			"__esp_idf.json": true,
 			"src/modules/archive": true,
 			"docs": false,
 			"tools/py/build": true,
 			"src/ports/rp2/sdk": false,
-			"src/ports/rp2/picotool": true
+			"src/ports/rp2/picotool": false
 		},
 		"search.exclude": {
 			"**/node_modules": true,
@@ -133,7 +122,7 @@
 			"**/.logs": true,
 			"**/.DS_Store": true,
 			"**/Thumbs.db": true,
-			"**/build": true,
+			"**/build": false,
 			"**/.vscode": true,
 			"**/.vscode_idf": true,
 			"**/.vs": true,
@@ -409,7 +398,9 @@
 			"stdint.h": "c",
 			"ssd1306.h": "c",
 			"display_driver.h": "c",
-			"iterator": "c"
+			"iterator": "c",
+			"ssd1351.h": "c",
+			"display_mgr.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,
@@ -432,7 +423,12 @@
 		"cmake.default.env": {
 			"TYOS_DIR": "${env:TYOS_DIR}",
 			"TYOS_PRESET": "${env:TYOS_PRESET}"
-		}
+		},
+		"python.analysis.include": [
+			"tools/py"
+		],
+		"explorerExcludeManager.backup": {},
+		"explorerExcludeManager.showPicker": false
 	},
 	"extensions": {
 		"recommendations": [
@@ -440,9 +436,7 @@
 			"ms-vscode.cpptools-extension-pack",
 			"marus25.cortex-debug",
 			"mcu-debug.debug-tracker-vscode",
-			"github.copilot",
 			"eamodio.gitlens",
-			"visualstudioexptteam.vscodeintellicode",
 			"donjayamanne.python-extension-pack",
 			"tushortz.python-extended-snippets",
 			"almenon.arepl",

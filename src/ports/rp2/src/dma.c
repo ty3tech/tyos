@@ -5,7 +5,7 @@
 #include "t3/io/spi.h"
 
 #include "t3/core/log.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 
 
 #if HAL_CAPS(DMA)
@@ -17,6 +17,7 @@
 #endif
 #if OS_CAPS(IO_I2C)
 #include "hardware/i2c.h"
+#include "t3/rp2/i2c.h"
 #endif
 #if OS_CAPS(IO_UART)
 #include "hardware/uart.h"
@@ -37,8 +38,6 @@ volatile static void __dma_irq3_handler();
 #define DMA_CH_IRQN(channel) \
 (channel % NUM_DMA_IRQS)
 
-#define DMA_IRQ_INST_TO_DMA_CH(_irq_inst_num) \
-    ((inst_num_t)(_irq_inst_num - DMA_IRQ_0))
 
 
 // rp2040 has 2 DMA IRQs
@@ -50,7 +49,8 @@ volatile static void __dma_irq3_handler();
 #define DMA_CH_IRQ_INST(channel) \
 (channel % NUM_DMA_IRQS == 0 ? DMA_IRQ_0 : \
     (channel % NUM_DMA_IRQS == 1 ? DMA_IRQ_1 : \
-    (channel % NUM_DMA_IRQS == 2 ? DMA_IRQ_2 : DMA_IRQ_3)))
+    (channel % NUM_DMA_IRQS == 2 ? DMA_IRQ_2 : \
+    (channel % NUM_DMA_IRQS == 3 ? DMA_IRQ_3 : INST_NUM_INVALID))))
 #endif
 
 #if NUM_DMA_IRQS == 2
@@ -60,7 +60,8 @@ volatile static void __dma_irq3_handler();
 #define DMA_IRQN_HANDLER(_dma_ch_num) \
 (_dma_ch_num == 0 ? __dma_irq0_handler : \
     (_dma_ch_num == 1 ? __dma_irq1_handler : \
-    (_dma_ch_num == 2 ? __dma_irq2_handler : __dma_irq3_handler)))
+    (_dma_ch_num == 2 ? __dma_irq2_handler :\
+    (_dma_ch_num == 3?  __dma_irq3_handler : NULL))))
 #endif
 
 typedef struct {
@@ -90,9 +91,16 @@ static enum dma_channel_transfer_size __convert_dma_size(dma_size_t size) {
 }
 
 static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int64_t *dreq_out) {
+    // TODO: should we auto-fix the periph's here?
+    if (periph->type == DMA_PERIPH_SPI_SLAVE_INST_NUM) {
+        return error(CODE_INVALID_PARAM, "DMA_PERIPH_SPI_SLAVE_INST_NUM is not a valid peripheral type for dma_periph_config, it is only used as an intermediate type in dma_ch_activate_periphs to convert from an inst_num to a spi_slave pointer. The peripheral type should be DMA_PERIPH_SPI_SLAVE by the time it reaches dma_periph_config");
+    } else if (periph->type == DMA_PERIPH_SPI_DEVICE) {
+        return error(CODE_INVALID_PARAM, "DMA_PERIPH_SPI_DEVICE is not a valid peripheral type for dma_periph_config, it is only used as an intermediate type in dma_ch_activate_periphs to convert from a spi_device pointer to either a DMA_PERIPH_SPI_MASTER or DMA_PERIPH_SPI_SLAVE depending on the mode of the spi_device. The peripheral type should be DMA_PERIPH_SPI_MASTER or DMA_PERIPH_SPI_SLAVE by the time it reaches dma_periph_config");
+    }
+    
     if (periph->type == DMA_PERIPH_RAM) {
         *dreq_out = -1;
-        // read/write address should already be set by the os code (dma_ch_activate)
+        // read/write address should already be set by the os code (dma_ch_activate_periphs)
 #if OS_CAPS(IO_ADC)
     } else if (periph->type == DMA_PERIPH_ADC) {
         *dreq_out = DREQ_ADC;
@@ -121,8 +129,8 @@ static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int6
         spi_bus_t *spi = slave->bus;
         // TODO: is changing the config here necessary?
         slave->config.data_bits = SERIAL_DATABITS_8; // (uint8_t)dma->size;
-        slave->config.phase = SPI_PHASE_0;
-        slave->config.polarity = SPI_POLARITY_0;
+        slave->config.phase = SERIAL_PHASE_0;
+        slave->config.polarity = SERIAL_POLARITY_0;
         spi_bus_configure(spi, &slave->config);
         // WARNING: IN THESE xxxx_get_dreq FUNCTIONS, IS_TX IS ACTUALLY THE RX OF THE DMA, AND VICE-VERSA
         // IF THEY SEEM BACKWARDS, IT'S BECAUSE THEY INTENTIONALLY ARE
@@ -141,8 +149,18 @@ static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int6
 #endif
 #if OS_CAPS(IO_I2C)
     } else if (periph->type == DMA_PERIPH_I2C) {
-        i2c_dev_t *i2c_dev = (i2c_dev_t*)periph->impl;
-        i2c_t *i2c = i2c_dev->i2c;
+        // only as a destination: sending to a device. the block's FIFO takes command
+        // words and not bytes, so hal_dma_ch_start sets most of this transfer up again
+        // through rp2_i2c_dma_begin (see "DMA" in i2c.c). reading by DMA would need a
+        // second channel writing a "read" command word per byte, and is not implemented.
+        if (periph->dir != DMA_DIR_RX) {
+            return error(CODE_UNIMPLEMENTED, "dma from an i2c device (reading) is not implemented on rp2");
+        }
+        if (dma->size != DMA_WORD_SIZE_8) {
+            return error(CODE_INVALID_PARAM, "dma to an i2c device takes bytes (DMA_WORD_SIZE_8)");
+        }
+        i2c_slave_t *slave = (i2c_slave_t*)periph->impl;
+        i2c_bus_t *i2c = slave->bus;
         // WARNING: IN THESE xxxx_get_dreq FUNCTIONS, IS_TX IS ACTUALLY THE RX OF THE DMA, AND VICE-VERSA
         // IF THEY SEEM BACKWARDS, IT'S BECAUSE THEY INTENTIONALLY ARE
         *dreq_out = i2c_get_dreq(i2c->impl, periph->dir == DMA_DIR_RX);
@@ -175,9 +193,11 @@ static code_t __dma_periph_pre_start(dma_periph_t *periph) {
 #endif
 #if OS_CAPS(IO_SPI)
     } else if (periph->type == DMA_PERIPH_SPI_SLAVE) {
+        // through the SPI layer, not the pin: it configures the bus for this slave
+        // if it isn't the master's target, and refuses on a bus we are not master of
         spi_slave_t *slave = (spi_slave_t *)periph->impl;
         if (slave->cs != NULL) {
-            slave->cs->is_active.set(slave->cs, true);
+            try_fail(spi_slave_select(slave, true, false));
         }
     } else if (periph->type == DMA_PERIPH_SPI_MASTER) {
         spi_bus_t *spi = (spi_bus_t *)periph->impl;
@@ -185,7 +205,7 @@ static code_t __dma_periph_pre_start(dma_periph_t *periph) {
 #endif
 #if OS_CAPS(IO_I2C)
     } else if (periph->type == DMA_PERIPH_I2C) {
-        // TODO: anything?
+        // handled in hal_dma_ch_start and __dma_periph_finished (rp2_i2c_dma_begin/_end)
 #endif
 #if HAL_CAPS(PIO)
     } else if (periph->type == DMA_PERIPH_PIO) {
@@ -213,7 +233,7 @@ static code_t __dma_periph_post_start(dma_periph_t *periph) {
 #endif
 #if OS_CAPS(IO_I2C)
     } else if (periph->type == DMA_PERIPH_I2C) {
-        // TODO: anything?
+        // handled in hal_dma_ch_start and __dma_periph_finished (rp2_i2c_dma_begin/_end)
 #endif
 #if HAL_CAPS(PIO)
     } else if (periph->type == DMA_PERIPH_PIO) {
@@ -242,7 +262,7 @@ static code_t __dma_periph_finish(dma_periph_t *periph) {
 #endif
 #if OS_CAPS(IO_I2C)
     } else if (periph->type == DMA_PERIPH_I2C) {
-        // TODO: anything?
+        // handled in hal_dma_ch_start and __dma_periph_finished (rp2_i2c_dma_begin/_end)
 #endif
 #if HAL_CAPS(PIO)
     } else if (periph->type == DMA_PERIPH_PIO) {
@@ -255,59 +275,53 @@ static code_t __dma_periph_finish(dma_periph_t *periph) {
     return CODE_SUCCESS;
 }
 
-code_t hal_dma_ch_change_src(dma_channel_t *dma) {
+code_t __hal_dma_ch_update_periph(dma_channel_t *dma, dma_target_t periph_target) {
     validate(dma != NULL);
     validate(dma->impl != NULL);
     rp2_dma_channel_t *rp2_dma = dma->impl;
 
-    if (dma->status != DMA_CH_STATUS_IDLE) {
-        return error(CODE_INVALID_STATE, "dma channel %i is not idle, cannot change src", dma->channel);
+    if (dma_ch_is_busy(dma)) {
+        return error(CODE_INVALID_STATE, "dma channel %i is busy, cannot change src", dma->channel);
     }
-    
-    dma->src.dir = DMA_DIR_TX;
-    
-    try(__dma_periph_config(dma, &dma->src, &rp2_dma->src_dreq));
-    if (rp2_dma->src_dreq >= 0) {
-        if (rp2_dma->dst_dreq >= 0) {
+
+    dma_periph_t *periph = (periph_target == DMA_TARGET_SRC) ? &dma->src : &dma->dst;
+    int64_t *dreq_out = (periph_target == DMA_TARGET_SRC) ? &rp2_dma->src_dreq : &rp2_dma->dst_dreq;
+    periph->dir = (periph_target == DMA_TARGET_SRC) ? DMA_DIR_TX : DMA_DIR_RX;
+
+    dma_periph_t *other_periph = (periph_target == DMA_TARGET_SRC) ? &dma->dst : &dma->src;
+    int64_t *other_dreq = (periph_target == DMA_TARGET_SRC) ? &rp2_dma->dst_dreq : &rp2_dma->src_dreq;
+
+    try(__dma_periph_config(dma, periph, dreq_out));
+    if (*dreq_out >= 0) {
+        if (*other_dreq >= 0) {
             warn("both periphs returned a valid dreq, [src: type=%i, dreq=%i] , [dst: type=%i, dreq=%i]",
-                dma->src.type, rp2_dma->src_dreq, dma->dst.type, rp2_dma->dst_dreq);
+                dma->src.type, *dreq_out, dma->dst.type, *other_dreq);
         }
         // debug("setting dreq %i for src", src_dreq);
-        channel_config_set_dreq(&rp2_dma->hw_cfg, (uint)rp2_dma->src_dreq);
+        channel_config_set_dreq(&rp2_dma->hw_cfg, (uint)*dreq_out);
     }
 
-    channel_config_set_read_increment(&rp2_dma->hw_cfg, dma->src.auto_increment);
-
-    if (dma->src.read_addr == NULL) {
-        return error(CODE_INVALID_STATE, "dma [src: type=%i] has no read_addr", dma->src.type);
+    if (periph_target == DMA_TARGET_SRC) {
+        channel_config_set_read_increment(&rp2_dma->hw_cfg, dma->src.auto_increment);
+        if (dma->src.read_addr == NULL) {
+            return error(CODE_INVALID_STATE, "dma [src: type=%i] has no read_addr", dma->src.type);
+        }
+    } else {
+        channel_config_set_write_increment(&rp2_dma->hw_cfg, dma->dst.auto_increment);
+        if (dma->dst.write_addr == NULL) {
+            return error(CODE_INVALID_STATE, "dma [dst: type=%i] has no write_addr", dma->dst.type);
+        }
     }
 
     return CODE_SUCCESS;
 }
 
+code_t hal_dma_ch_change_src(dma_channel_t *dma) {
+    return __hal_dma_ch_update_periph(dma, DMA_TARGET_SRC);
+}
+
 code_t hal_dma_ch_change_dst(dma_channel_t *dma) {
-    validate(dma != NULL);
-    validate(dma->impl != NULL);
-    rp2_dma_channel_t *rp2_dma = dma->impl;
-    dma->dst.dir = DMA_DIR_RX;
-
-    try(__dma_periph_config(dma, &dma->dst, &rp2_dma->dst_dreq));
-    if (rp2_dma->dst_dreq >= 0) {
-        if (rp2_dma->src_dreq >= 0) {
-            warn("both periphs returned a valid dreq, [src: type=%i, dreq=%i] , [dst: type=%i, dreq=%i]",
-                dma->src.type, rp2_dma->src_dreq, dma->dst.type, rp2_dma->dst_dreq);
-        }
-        // debug("setting dreq %i for dst", dst_dreq);
-        channel_config_set_dreq(&rp2_dma->hw_cfg, (uint)rp2_dma->dst_dreq);
-    }
-    
-    channel_config_set_write_increment(&rp2_dma->hw_cfg, dma->dst.auto_increment);
-
-    if (dma->dst.write_addr == NULL) {
-        return error(CODE_INVALID_STATE, "dma [dst: type=%i] has no write_addr", dma->dst.type);
-    }
-
-    return CODE_SUCCESS;
+    return __hal_dma_ch_update_periph(dma, DMA_TARGET_DEST);
 }
 
 static void __rp2_dma_ch_reset(rp2_dma_channel_t *rp2_dma, dma_channel_t *dma) {
@@ -327,8 +341,9 @@ code_t hal_dma_ch_activate(dma_channel_t *dma) {
         }
     } else {
         if (!dma_channel_is_claimed(dma->channel)) {
-            warn("dma channel %i is not yet claimed, attempting to claim now", dma->channel);
-            dma_channel_claim(dma->channel);
+            // this used to claim it here with a warning, which hid a caller using a channel
+            // it had released. claim with board_claim_dma_ch / board_claim_available_dma_ch.
+            return error(CODE_INVALID_STATE, "dma channel %i is not claimed, it can't be activated", dma->channel);
         }
     }
 
@@ -346,6 +361,8 @@ code_t hal_dma_ch_activate(dma_channel_t *dma) {
     // set these again just in case they've changed
     dma->src.dir = DMA_DIR_TX;
     dma->dst.dir = DMA_DIR_RX;
+
+    // TODO: can we call __hal_dma_ch_update_periph here twice instead of duplicating code?
     
     try(__dma_periph_config(dma, &dma->src, &rp2_dma->src_dreq));
     if (rp2_dma->src_dreq >= 0) {
@@ -391,11 +408,35 @@ code_t hal_dma_ch_start(dma_channel_t *dma) {
     rp2_dma_channel_t *rp2_dma = dma->impl;
     code_t result;
 
-    result = __dma_periph_pre_start(&dma->dst);
-    result = __dma_periph_pre_start(&dma->src);
+    // a peripheral that can't be made ready (an SPI slave that can't be selected, say)
+    // stops the transfer before any data moves
+    try_fail(__dma_periph_pre_start(&dma->dst));
+    try_fail(__dma_periph_pre_start(&dma->src));
+
+    dma_channel_config hw_cfg = rp2_dma->hw_cfg;
+    const volatile void *read_addr = dma->src.read_addr;
+    volatile void *write_addr = dma->dst.write_addr;
+
+#if OS_CAPS(IO_I2C)
+    if (dma->dst.type == DMA_PERIPH_I2C) {
+        // the bytes at src are turned into 16-bit command words in the bus's own
+        // buffer, and the channel sends those instead (see "DMA" in i2c.c). the count
+        // stays the same: one word per byte.
+        if (dma->src.type != DMA_PERIPH_RAM) {
+            return error(CODE_INVALID_PARAM, "dma to an i2c device has to come from RAM");
+        }
+        uint dreq;
+        try_fail(rp2_i2c_dma_begin((i2c_slave_t *)dma->dst.impl, (const byte_t *)dma->src.read_addr,
+            dma->len, &read_addr, &write_addr, &dreq));
+        channel_config_set_transfer_data_size(&hw_cfg, DMA_SIZE_16);
+        channel_config_set_read_increment(&hw_cfg, true);
+        channel_config_set_write_increment(&hw_cfg, false);
+        channel_config_set_dreq(&hw_cfg, dreq);
+    }
+#endif
 
     // configure here instead of init to reset read/write addresses each time start is called
-    dma_channel_configure(dma->channel, &rp2_dma->hw_cfg, dma->dst.write_addr, dma->src.read_addr, dma->len, true);
+    dma_channel_configure(dma->channel, &hw_cfg, write_addr, read_addr, dma->len, true);
 
     // dma_channel_start(dma->channel);
 
@@ -415,9 +456,87 @@ code_t hal_dma_ch_start(dma_channel_t *dma) {
     return CODE_SUCCESS;
 }
 
-code_t hal_dma_ch_stop(dma_channel_t *dma) {
-    hal_dma_ch_irq_set_enabled(dma, false, NULL);
+// what each peripheral needs once a transfer is over, whether it finished or was aborted
+static void __dma_periph_finished(dma_periph_t *self, bool aborted) {
+#if OS_CAPS(IO_I2C)
+    if (self->type == DMA_PERIPH_I2C && self->dir == DMA_DIR_RX) {
+        rp2_i2c_dma_end((i2c_slave_t *)self->impl, aborted);
+    }
+#endif
+#if HAL_CAPS(SPI)
+    // the type is DMA_PERIPH_SPI_SLAVE by the time a transfer runs (io/dma.c resolves
+    // SPI_DEVICE and SPI_SLAVE_INST_NUM to it), and that is what __dma_periph_pre_start
+    // selects on. this used to test for SPI_SLAVE_INST_NUM, so CS was never released.
+    if (self->type == DMA_PERIPH_SPI_SLAVE) {
+        if (self->impl == NULL) {
+            error(CODE_NULL_REF, "__dma_periph_finished: DMA SPI slave peripheral is not initialized");
+        } else {
+            spi_slave_t *slave = (spi_slave_t*)self->impl;
+            if (slave->cs != NULL) {
+                // the DMA is done when the last byte is in the SPI's FIFO, not when it is
+                // on the wire: up to 8 bytes are still to be shifted out. releasing CS
+                // now would cut them off, so wait for the bus to go idle (8 bytes is
+                // about 2 us at 37.5 MHz and 70 us at 1 MHz).
+                if (self->dir == DMA_DIR_RX && slave->bus != NULL && slave->bus->impl != NULL) {
+                    while (spi_is_busy((spi_inst_t*)slave->bus->impl)) {
+                        tight_loop_contents();
+                    }
+                }
+                try(spi_slave_select(slave, false, false));
+            }
+        }
+    }
+#endif
+#if HAL_CAPS(ADC)
+    if (self->type == DMA_PERIPH_ADC) {
+        adc_run(false);
+        adc_fifo_drain();
+    }
+#endif
+}
+
+static void __dma_transfer_finished(dma_channel_t *dma, bool aborted) {
+    __dma_periph_finished(&dma->src, aborted);
+    __dma_periph_finished(&dma->dst, aborted);
+}
+
+code_t hal_dma_ch_abort(dma_channel_t *dma) {
+    // on the RP2040 an abort can raise a completion interrupt for a transfer that did not
+    // complete (see the SDK's note on dma_channel_abort). mask this channel on every DMA
+    // interrupt line around the abort and drop anything it latched. harmless on the RP2350.
+    uint32_t inte[NUM_DMA_IRQS];
+    for (uint i = 0; i < NUM_DMA_IRQS; i++) {
+        inte[i] = dma_hw->irq_ctrl[i].inte & (1u << dma->channel);
+        dma_irqn_set_channel_enabled(i, dma->channel, false);
+    }
+
     dma_channel_abort(dma->channel);
+
+    for (uint i = 0; i < NUM_DMA_IRQS; i++) {
+        dma_irqn_acknowledge_channel(i, dma->channel);
+        if (inte[i]) {
+            dma_irqn_set_channel_enabled(i, dma->channel, true);
+        }
+    }
+
+    // the same clean-up as a transfer that ran to the end: an SPI slave's CS is released
+    // here, after the bytes already in the SPI's FIFO have gone out
+    __dma_transfer_finished(dma, true);
+
+    return CODE_SUCCESS;
+}
+
+code_t hal_dma_ch_deactivate(dma_channel_t *dma) {
+    // nothing to undo in the hardware: hal_dma_ch_activate only builds a config, and
+    // hal_dma_ch_start writes it to the channel each time. the SDK claim is kept, like
+    // the framework's. see hal_dma_ch_release.
+    return CODE_SUCCESS;
+}
+
+code_t hal_dma_ch_release(dma_channel_t *dma) {
+    if (dma_channel_is_claimed(dma->channel)) {
+        dma_channel_unclaim(dma->channel);
+    }
     return CODE_SUCCESS;
 }
 
@@ -427,18 +546,22 @@ code_t hal_dma_deinit(dma_channel_t *dma) {
     return CODE_UNIMPLEMENTED;
 }
 
-code_t hal_board_claim_available_dma_ch(board_t *self, inst_num_t *ch_out) {
-    int result = dma_claim_unused_channel(false);
-    if (result < 0) {
-        return error(CODE_CLAIM_FAIL, "failed to claim any unused dma channel");
-    } else {
-        *ch_out = result;
-    }
+// the SDK keeps its own record of claimed channels, which its libraries use too (the CYW43
+// driver and the SHA-256 code take channels for themselves). these keep it in step with
+// the framework's claims, and keep the framework off channels the SDK has given out.
+bool hal_dma_ch_is_available(dma_channel_t *dma) {
+    return !dma_channel_is_claimed(dma->channel);
+}
 
+code_t hal_dma_ch_claim(dma_channel_t *dma) {
+    if (dma_channel_is_claimed(dma->channel)) {
+        return error(CODE_CLAIM_FAIL, "dma channel %i is already claimed in the SDK", dma->channel);
+    }
+    dma_channel_claim(dma->channel);
     return CODE_SUCCESS;
 }
 
-bool hal_dma_is_ch_busy(dma_channel_t *self) {
+bool hal_dma_ch_is_busy(dma_channel_t *self) {
     return dma_channel_is_busy(self->channel);
 }
 
@@ -473,76 +596,53 @@ code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout) {
 
 #if OS_CAPS(IO_IRQ)
 
-static void __dma_periph_finished(dma_periph_t *self) {
-#if HAL_CAPS(SPI)
-    if (self->type == DMA_PERIPH_SPI_SLAVE) {
-        if (self->impl == NULL) {
-            error(CODE_NULL_REF, "__dma_periph_finished: DMA SPI slave peripheral is not initialized");
-        } else {
-            spi_slave_t *slave = (spi_slave_t*)self->impl;
-            if (slave->cs != NULL) {
-                slave->cs->is_active.set(slave->cs, false);
-            }
-        }
-    }
-#endif
-#if HAL_CAPS(ADC)
-    if (self->type == DMA_PERIPH_ADC) {
-        adc_run(false);
-        adc_fifo_drain();
-    }
-#endif
-}
-
 // TODO: the os should pass in an "on_finished_callback" to the hal to call when the dma is finished
 // TODO: need an update function to manually determine if the dma is finished when IRQ is not used
 static code_t(*__on_irq_transfer_finished)(dma_channel_t *self) = NULL;
 static event_t *__on_manual_transfer_finished = NULL;
 
-static void __dma_transfer_finished(dma_channel_t *dma) {
-    __dma_periph_finished(&dma->src);
-    __dma_periph_finished(&dma->dst);
-}
-
+// One handler per DMA interrupt line. A line is shared by every channel routed to it
+// (channel % NUM_DMA_IRQS, see DMA_CH_IRQN), so this services every channel that is
+// pending on the line, not just the first. A channel that completes while this runs keeps
+// the line asserted and the handler is entered again, so nothing is missed.
 volatile static void __dma_irq_handler(uint8_t irqn) {
-    irq_t *irq = NULL;
+    irq_t *irq = board_get_irq(sys.board, DMA_IRQ_0 + irqn);
+    uint handled = 0;
+
+    if (irq != NULL) {
+        irq_begin_active(irq);
+    }
 
     for (int ch = 0; ch < sys.board->dma.channel_count; ch++) {
-        if (dma_irqn_get_channel_status(irqn, ch)) {
-            dma_irqn_acknowledge_channel(irqn, ch);
+        if (!dma_irqn_get_channel_status(irqn, ch)) {
+            continue;
+        }
 
-            dma_channel_t *dma = &sys.board->dma.channels[ch];
-            irq = dma->irq;
-            irq_begin_active(irq);
-            dma->status = DMA_CH_STATUS_IDLE;
+        dma_irqn_acknowledge_channel(irqn, ch);
+        handled++;
 
-            __dma_transfer_finished(dma);
+        dma_channel_t *dma = &sys.board->dma.channels[ch];
+        dma->status = DMA_CH_STATUS_IDLE;
 
-            // this is called in the base io/dma code i think the intent was
-            // to relieve the hal layer from having to implement this 
-            // but maybe it's confusing and too easy to double fire it?
-// #if OS_CAPS(CORE_EVENTS)
-//             event_emit(&dma->on_finished, dma, NULL);
-// #endif
+        __dma_transfer_finished(dma, false);
 
-            if (__on_irq_transfer_finished != NULL) {
-                // call back to parent code to inform it that the transfer is finished
-                __on_irq_transfer_finished(dma);
-            } else {
-                if (sys.board->dma.channels[ch].irq != NULL) {
-                    event_manager_emit(&sys.board->dma.channels[ch].irq->events, &IRQ_EVENT_DMA_FINISHED, 
-                        dma->irq, dma);
-                } else {
-                    error(CODE_NULL_REF, "dma channel %i has no irq callback", ch);
-                }
-            }
-            
-            return; // assumes there is only 1 event per channel per irqn
+        if (__on_irq_transfer_finished != NULL) {
+            // call back to parent code to inform it that the transfer is finished
+            __on_irq_transfer_finished(dma);
+        } else if (irq != NULL) {
+            // the channel goes with the event: the line's subscribers are shared
+            event_manager_emit(&irq->events, &IRQ_EVENT_DMA_FINISHED, irq, dma);
+        } else {
+            error(CODE_NULL_REF, "dma channel %i has no irq callback", ch);
         }
     }
 
-    // if we reach here we didn't find a channel resonsible for the irq event...
-    error(CODE_NULL_REF, "unable to ack dma_irqn%u, no dma channel claimed status", irqn);
+    if (handled == 0) {
+        // can happen legitimately: an abort acknowledges a channel that was about to be
+        // serviced. anything else would keep the line asserted and bring us straight back.
+        warn("dma_irq%u: entered with no channel pending", irqn);
+    }
+
     if (irq != NULL) {
         irq_end_active(irq);
     }
@@ -567,98 +667,65 @@ volatile static void __dma_irq3_handler() {
 #endif
 
 
-code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t *out_irq_inst) {
+// the interrupt line this channel reports on. lines are shared: channel % NUM_DMA_IRQS.
+code_t hal_dma_ch_get_irq_inst_num(dma_channel_t *self, inst_num_t *out_irq_inst) {
     validatec(self != NULL && out_irq_inst != NULL, CODE_NULL_REF);
-    
-    if (self->irq == NULL) {
-        // uint irqn = DMA_CH_IRQN(self->channel);
-        // if (out_irq_inst == NULL) {
-        //     inst_num_t tmp;
-        //     out_irq_inst = &tmp;
-        // }
-        inst_num_t inst_num = DMA_CH_IRQ_INST(self->channel);
 
-        if (!board_irq_inst_num_is_valid(self->ctrl->board, inst_num)) {
-            return error(CODE_INVALID_INST, "hal_dma_ch_irq_set_enabled: invalid irq inst %i for dma channel %i", 
-                inst_num, self->channel);
-        }
-        
-        // if we simply send the inst_num back to the io lib, it will call hal_irq_enable
-        // which will result in irq calling into rp2_dma_ch_irq_set_enabled().
-        // it may seem redundant, but this keeps the irq code in control of enabling/disabling the irq
-        // and keeps the hal dma code from having to know about the irq manager as much as possible
-        // so we just return the inst_num and let the io lib handle the rest
-        *out_irq_inst = inst_num;
+    inst_num_t inst_num = DMA_CH_IRQ_INST(self->channel);
 
-        return CODE_SUCCESS;
-        
-        // self->irq = board_get_irq(board_get_local(), inst_num);
-
-        // if (self->irq == NULL) {
-        //     return error(CODE_INVALID_INST, "hal_dma_ch_irq_set_enabled: failed to get IRQ for inst %i", *out_irq_inst);
-        // }
-    } else {
-        return error(CODE_INVALID_STATE, "hal_dma_ch_irq_set_enabled: dma channel %i already has an assigned irq assigned to it", self->channel);
+    if (!board_irq_inst_num_is_valid(self->ctrl->board, inst_num)) {
+        return error(CODE_INVALID_INST, "hal_dma_ch_get_irq_inst_num: invalid irq inst %i for dma channel %i", 
+            inst_num, self->channel);
     }
 
-    // if (self->irq != NULL) {
-    //     // set the handler since the io lib can't know about it, otherwise we will set
-    //     // it inside rp2_dma_ch_irq_set_enabled when the irq is enabled
-    //     try_fail(irq_set_handler(self->irq, enabled ? DMA_IRQN_HANDLER(self->channel) : NULL));
-    // }
-
-    // if (enabled) {
-    //     return irq_enable(self->irq);
-    // } else {
-    //     return irq_disable(self->irq);
-    // }
-
-    // return CODE_UNHANDLED; // force the io lib to enable irq normally
-    
-    // dma_irqn_set_channel_enabled(irqn, self->channel, enabled);
-    // irq_set_exclusive_handler(*out_irq_inst, enabled ? DMA_IRQN_HANDLER(irqn) : NULL);
-    // irq_set_enabled(*out_irq_inst, enabled);
-
-    // return CODE_SUCCESS;
+    *out_irq_inst = inst_num;
+    return CODE_SUCCESS;
 }
 
-code_t rp2_dma_ch_irq_set_enabled(irq_t *irq, bool enabled, inst_num_t *out_dma_inst) {
-    // TODO: this path is from the irq manager, not the dma channel
-    // not sure if this routce can/should be supported? or if it should be handled in the dma channel
-    inst_num_t dma_inst = DMA_IRQ_INST_TO_DMA_CH(irq->inst_num);
-    dma_channel_t *dma = board_get_dma_ch(board_get_local(), dma_inst);
+// this channel's own enable bit (INTE) on its line. the line's handler and its NVIC
+// enable belong to the irq layer: see rp2_dma_irq_line_prepare and hal_irq_enable.
+code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
+    validatec(self != NULL, CODE_NULL_REF);
 
-    if (dma == NULL) {
-        return error(CODE_INVALID_INST, "hal_irq_enable: failed to get DMA channel for irq %i", irq->inst_num);
+    uint irqn = DMA_CH_IRQN(self->channel);
+
+    if (enabled) {
+        // drop anything latched from before this channel was ours to listen to
+        dma_irqn_acknowledge_channel(irqn, self->channel);
+    }
+    dma_irqn_set_channel_enabled(irqn, self->channel, enabled);
+    if (!enabled) {
+        dma_irqn_acknowledge_channel(irqn, self->channel);
     }
 
-    if (dma->irq != irq) {
-        return error(CODE_INVALID_STATE, "hal_irq_enable: dma channel %i is not assigned to irq %i", 
-            dma->channel, irq->inst_num);
+    return CODE_SUCCESS;
+}
+
+// called by hal_irq_enable for a DMA interrupt line, before it installs irq->handler and
+// enables the line: makes sure the irq_t has this line's handler. it does not touch any
+// channel. channels are switched with hal_dma_ch_irq_set_enabled.
+code_t rp2_dma_irq_line_prepare(irq_t *irq) {
+    validatec(irq != NULL, CODE_NULL_REF);
+
+    int line = (int)irq->inst_num - (int)DMA_IRQ_0;
+    if (line < 0 || line >= (int)NUM_DMA_IRQS) {
+        return error(CODE_INVALID_INST, "irq %i is not a DMA interrupt line", irq->inst_num);
     }
 
-    if (out_dma_inst != NULL) {
-        *out_dma_inst = dma_inst;
+    if (irq->handler == NULL) {
+        void (*handler)(void) = DMA_IRQN_HANDLER(line);
+        if (handler == NULL) {
+            return error(CODE_INVALID_STATE, "no handler for DMA interrupt line %i", line);
+        }
+        try_fail(irq_set_handler(irq, handler));
     }
 
-    if (dma->irq->handler == NULL) {
-        // warn("dma channel %i irq handler is NULL, setting it now", dma->channel);
-        try_fail(irq_set_handler(dma->irq, enabled ? DMA_IRQN_HANDLER(dma->channel) : NULL));
-    }
-
-    uint irqn = DMA_CH_IRQN(dma->channel);
-
-    // IMPORTANT: the irq_index here is NOT the same as the irq inst_num...
-    // irq_index is 0 for DMA_IRQ_0, 1 for DMA_IRQ_1, etc., it doesn't care the
-    // irq inst_num, just which irq it is in the sequence of dma irqs
-    dma_irqn_set_channel_enabled(irqn, dma->channel, enabled);
-    
     return CODE_SUCCESS;
 }
 
 static void __on_dma_finished_manually(event_args_t *eargs) {
     dma_channel_t *self = (dma_channel_t*)eargs->sender;
-    __dma_transfer_finished(self);
+    __dma_transfer_finished(self, false);
 }
 
 code_t hal_dma_ch_init(dma_channel_t *self, code_t(*on_irq_transfer_finished)(dma_channel_t *self), 

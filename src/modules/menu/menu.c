@@ -1,5 +1,5 @@
 #include "t3/modules/menu/module.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/io/snx4595.h"
 #include "t3/sys/messages.h"
 #include "t3/io/irq.h"

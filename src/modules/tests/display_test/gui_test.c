@@ -5,24 +5,35 @@
 #include "t3/gui/fonts/ascii.h"
 
 #define TILE_HEIGHT 15
+#define GUI_TEST_DURATION_SEC 5
 
 
 frame_t clean_frames = 0;
-prop_t props[5];
-prop_t *fps_prop = &props[0];
-prop_t *dps_prop = &props[1];
-prop_t *frame_count_prop = &props[2];
-prop_t *elapsed_total_prop = &props[3];
-prop_t *dpf_prop = &props[4];
 
-static gui_scene_elements_t scene;
-static gui_label_t labels[4];
-static gui_shape_t tiles[4];
+// which of a context's props is which
+#define PROP_FPS 0
+#define PROP_DPS 1
+#define PROP_FRAME_COUNT 2
+#define PROP_ELAPSED 3
+#define PROP_DPF 4
+#define PROP_COUNT 5
 
+#if OS_CAPS(GUI_ELEMENTS)
 
-round_rect2_t tile_rect = {
-    .r = 3,
-};
+typedef struct {
+    gui_engine_t gui;
+    gui_theme_t theme;
+    gui_interface_elements_t elements;
+    gui_interface_t *iface;
+    // everything the scene is made of belongs to the context, so that the test can run
+    // on several displays at the same time. as file-level variables these were shared:
+    // the display that finished first disposed of the scene the other was still drawing.
+    gui_scene_elements_t scene;
+    gui_label_t labels[4];
+    gui_shape_t tiles[4];
+    prop_t props[PROP_COUNT];
+    round_rect2_t tile_rect;
+} gui_test_context_t;
 
 color_t bg = COLOR_BLACK;
 color_t fg = GRAYSCALE(255);
@@ -54,18 +65,18 @@ void *__get_dpf(prop_t *prop) {
     return __label_text_buf;
 }
 
-static void __add_tile(len_t i, shape_params_t *shape_params, shape_t *tile_shape, dim_t *bottom) {
-    gui_shape_t *tile = &tiles[i];
+static void __add_tile(gui_test_context_t *ctx, len_t i, shape_params_t *shape_params, shape_t *tile_shape, dim_t *bottom) {
+    gui_shape_t *tile = &ctx->tiles[i];
     shape_copy(&shape_params->shape, tile_shape);
     round_rect2_t *rrect = (round_rect2_t *)shape_params->shape.data;
     rrect->rect.tl.y = *bottom + (i > 0 ? 1 : 0);
     rrect->rect.br.y = rrect->rect.tl.y + TILE_HEIGHT;
     gui_shape_init(tile, shape_params);
-    gui_scene_add_element(&scene, &tile->base.base);
+    gui_scene_add_element(&ctx->scene, &tile->base.base);
     *bottom = rrect->rect.br.y;
 
     label_params_t label_params = LABEL_PARAMS();
-    label_params.text_prop = &props[i];
+    label_params.text_prop = &ctx->props[i];
     // demonstrates two different ways of setting nullables
     nullable_set(&label_params.base.style.left, DATATYPE_LEN16, 4);
     nullable_set(&label_params.base.style.top, DATATYPE_LEN16, 4);
@@ -75,20 +86,64 @@ static void __add_tile(len_t i, shape_params_t *shape_params, shape_t *tile_shap
     label_params.base.style.top = (nullable_pt1_t){ .value = 4, .has_value = true };
     label_params.base.style.width = (nullable_dim_t){ .value = 100, .has_value = true };
     label_params.base.style.height = (nullable_dim_t){ .value = 12, .has_value = true };
-    gui_label_init(&labels[i], &label_params);
-    gui_container_add_child(&tiles[i].base, &labels[i].base);
+    gui_label_init(&ctx->labels[i], &label_params);
+    gui_container_add_child(&ctx->tiles[i].base, &ctx->labels[i].base);
 }
 
-void gui_test_init() {
-    prop_init(fps_prop, &PROP_CONFIG(.name = "fps", .datatype = DATATYPE_STRING, .pvalue = &fps, .getter = __get_fps, .description = "frames per second"));
-    prop_init(dps_prop, &PROP_CONFIG(.name = "dps", .datatype = DATATYPE_STRING, .pvalue = &dps, .getter = __get_dps, .description = "draws per second"));
-    prop_init(frame_count_prop, &PROP_CONFIG(.name = "frame count", .datatype = DATATYPE_STRING, .pvalue = &frame_count, .getter = __get_frames, .description = "total frames elapsed"));
-    prop_init(elapsed_total_prop, &PROP_CONFIG(.name = "elapsed", .datatype = DATATYPE_STRING, .pvalue = &elapsed_total, .getter = __get_elapsed, .description = "total seconds elapsed"));
-    prop_init(dpf_prop, &PROP_CONFIG(.name = "dpf", .datatype = DATATYPE_STRING, .pvalue = &dpf, .getter = __get_dpf, .description = "draws per frame"));
-    
-    gui_scene_elements_init(&scene, "gui_test", NULL);
+static code_t __update(display_tester_t *tester) {
+    gui_test_context_t *ctx = tester->context;
 
-    tile_rect.rect.br = (pt2_t){.x = canvas.surface->rect.br.x, .y = TILE_HEIGHT };
+    try_fail(gui_engine_update(&ctx->gui));
+    try_fail(gui_engine_draw(&ctx->gui));
+
+    // if (!scene.is_valid) {
+    //     gui_scene_update(&scene);
+    //     gui_scene_draw(&scene);
+    // } else {
+    //     clean_frames++;
+    // }
+    if (tester->state->test_elapsed >= GUI_TEST_DURATION_SEC) {
+        return CODE_COMPLETED;
+    } else {
+        return CODE_SUCCESS;
+    }
+}
+
+static void __dispose(display_tester_t *tester) {
+    if (tester == NULL || tester->context == NULL) {
+        return;
+    }
+    gui_test_context_t *ctx = tester->context;
+    gui_engine_dispose(&ctx->gui);
+    FREE(ctx);
+}
+
+code_t gui_test_init(display_tester_t *tester) {
+    gui_test_context_t *ctx = MALLOC0(sizeof(gui_test_context_t));
+    validate_alloc(ctx);
+    tester->context = ctx;
+    tester->update = __update;
+    tester->dispose = __dispose;
+    
+    try_fail(gui_interface_elements_init(&ctx->elements));
+    try_fail(gui_engine_init(&ctx->gui, &ctx->elements.base.base, &tester->state->canvas, &GUI_ENGINE_CONFIG()));
+    
+    prop_init(&ctx->props[PROP_FPS], &PROP_CONFIG(.name = "fps", .datatype = DATATYPE_STRING, .pvalue = &tester->state->fps, .description = "frames per second"));
+    prop_init(&ctx->props[PROP_DPS], &PROP_CONFIG(.name = "dps", .datatype = DATATYPE_STRING, .pvalue = &tester->state->dps, .description = "draws per second"));
+    prop_init(&ctx->props[PROP_FRAME_COUNT], &PROP_CONFIG(.name = "frame count", .datatype = DATATYPE_STRING, .pvalue = &tester->state->frame_count, .description = "total frames elapsed"));
+    prop_init(&ctx->props[PROP_ELAPSED], &PROP_CONFIG(.name = "elapsed", .datatype = DATATYPE_STRING, .pvalue = &tester->state->test_elapsed, .description = "total seconds elapsed"));
+    prop_init(&ctx->props[PROP_DPF], &PROP_CONFIG(.name = "dpf", .datatype = DATATYPE_STRING, .pvalue = &tester->state->dpf, .description = "draws per frame"));
+    
+    if (tester->state->fill_color == RGB(0, 0, 0)) {
+        ctx->theme = GUI_THEME(DARK);
+    } else {
+        ctx->theme = GUI_THEME(LIGHT);
+    }
+    
+    try_fail(gui_scene_elements_init(&ctx->scene, "gui_test", &ctx->theme));
+
+    ctx->tile_rect = (round_rect2_t){ .r = 3 };
+    ctx->tile_rect.rect.br = (pt2_t){.x = tester->state->canvas.surface->rect.br.x, .y = TILE_HEIGHT };
 
     shape_params_t shape_params = SHAPE_PARAMS();
     nullable32_set(&shape_params.base.base.style.bg_color, bg);
@@ -105,25 +160,17 @@ void gui_test_init() {
     dim_t bottom = 0;
     shape_t tile_shape = {
         .type = SHAPE_ROUND_RECT,
-        .data = &tile_rect,
+        .data = &ctx->tile_rect,
         .precision = SHAPE_PRECISION_INT16
     };
 
     for (int i = 0; i < 4; i++) {
-        __add_tile(i, &shape_params, &tile_shape, &bottom);
+        __add_tile(ctx, i, &shape_params, &tile_shape, &bottom);
     }
 
-    gui_engine_set_scene(&display_test_mod.gui, &scene.base.base);
+    try_fail(gui_engine_set_scene(&ctx->gui, &ctx->scene.base.base));
+
+    return CODE_SUCCESS;
 }
 
-void gui_test_update() {
-    gui_engine_update(&display_test_mod.gui);
-    gui_engine_draw(&display_test_mod.gui);
-
-    // if (!scene.is_valid) {
-    //     gui_scene_update(&scene);
-    //     gui_scene_draw(&scene);
-    // } else {
-    //     clean_frames++;
-    // }
-}
+#endif

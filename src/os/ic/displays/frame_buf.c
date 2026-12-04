@@ -6,7 +6,6 @@
 
 #if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
 
-// static const len_t __buf_len = sizeof(color_t);
 #define __buf_len (CFG_GUI_COLOR_MAX_BITDEPTH / BITS_PER_BYTE) // this is the maximum size of a color_t in bytes, i.e. 4 bytes for RGB888
 static byte_t __px_buf[__buf_len] = {0}; // should this be sizeof(color_t) as well?
 static len_t __px_cnt;
@@ -15,10 +14,10 @@ static pt1_t __px_offset;
 
 
 static code_t __frame_buf_swap_buffers(frame_buf_t *self);
-static code_t __frame_buf_set_dma(frame_buf_t *self, frame_buf_config_t *config);
-// static code_t __frame_buf_write_to_display(frame_buf_t *self, display_t *display, uint8_t buf_index);
-static code_t __frame_buf_lock(frame_buf_t *self, uint8_t index);
-static code_t __frame_buf_unlock(frame_buf_t *self, uint8_t index);
+static code_t __frame_buf_lock(frame_buf_t *self, sindex_t index);
+static code_t __frame_buf_unlock(frame_buf_t *self, sindex_t index);
+static code_t __verify_dma_ready_to_start(frame_buf_t *self);
+
 
 #define __INCREMENT0(_n, _max) _n, __INCREMENT(_n + 1, _max)
 
@@ -27,15 +26,22 @@ static code_t __frame_buf_unlock(frame_buf_t *self, uint8_t index);
 
 #define __BUF_COUNT(_out_count) \
     _out_count = 0; \
-    for (int i = 0; i < FRAME_BUF_MAX_BUFFERS; i++) { \
+    for (int i = 0; i < CFG_IC_DISPLAYS_FRAME_BUF_MAX_BUFFERS; i++) { \
         if (self->buffers[i] != NULL) { \
             _out_count++; \
         } else { break; } \
     }
 
+static bool __buf_index_is_invalid(frame_buf_t *self, sindex_t index) {
+    return (index < 0 || index >= CFG_IC_DISPLAYS_FRAME_BUF_MAX_BUFFERS || self->buffers[index] == NULL);
+}
+
+static bool __buf_index_is_valid(frame_buf_t *self, sindex_t index) {
+    return !__buf_index_is_invalid(self, index);
+}
 
 static sindex_t __frame_buf_current_index(frame_buf_t *self, ibuf_t *buf) {
-    for (int i = 0; i < FRAME_BUF_MAX_BUFFERS; i++) {
+    for (int i = 0; i < CFG_IC_DISPLAYS_FRAME_BUF_MAX_BUFFERS; i++) {
         if (buf == self->buffers[i]) {
             return i;
         }
@@ -54,11 +60,12 @@ static sindex_t __frame_buf_current_read_index(frame_buf_t *self) {
 static sindex_t __frame_buf_next_index(frame_buf_t *self, ibuf_t *buf) {
     sindex_t ix_cur = __frame_buf_current_index(self, buf);
     sindex_t ix_next = ix_cur + 1;
-    if (ix_next >= FRAME_BUF_MAX_BUFFERS) {
+    if (ix_next >= CFG_IC_DISPLAYS_FRAME_BUF_MAX_BUFFERS || self->buffers[ix_next] == NULL) {
         ix_next = 0;
     }
     if (self->buffers[ix_next] == NULL) {
-        return INDEX_INVALID; // should never happen, but just in case
+        // should never happen unless we are misconfigured with no buffers, but just in case
+        return INDEX_INVALID;
     }
     return ix_next;
 }
@@ -69,6 +76,18 @@ static sindex_t __frame_buf_next_write_index(frame_buf_t *self) {
 
 static sindex_t __frame_buf_next_read_index(frame_buf_t *self) {
     return __frame_buf_next_index(self, self->read_buffer);
+}
+
+uint8_t frame_buf_buffer_count(frame_buf_t *self) {
+    uint8_t count = 0;
+    for (int i = 0; i < CFG_IC_DISPLAYS_FRAME_BUF_MAX_BUFFERS; i++) {
+        if (self->buffers[i] != NULL) {
+            count++;
+        } else {
+            break;
+        }
+    }
+    return count;
 }
 
 static sindex_t __frame_buf_dma_index(frame_buf_t *self) {
@@ -99,8 +118,13 @@ void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width
             .height = height / (-self->bytes_per_px),
             .bounds_behavior = DATABOUNDS_ERROR,
         });
-        // TODO: should bin_writer_select accept an offset parameter?
-        self->writer.selection.offset = self->buffer_offset;
+        bin_reader_select(&self->reader, win_rect.width, 1, self->buffer_offset, (databounds_t) {
+            .xoffset = x0,
+            .yoffset = y0 / (-self->bytes_per_px),
+            .width = width,
+            .height = height / (-self->bytes_per_px),
+            .bounds_behavior = DATABOUNDS_ERROR,
+        });
     } else {
         bin_writer_select(&self->writer, win_rect.width, self->bytes_per_px, self->buffer_offset, (databounds_t) {
             .xoffset = x0,
@@ -109,20 +133,28 @@ void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width
             .height = height,
             .bounds_behavior = DATABOUNDS_ERROR
         });
-        // TODO: should bin_writer_select accept an offset parameter?
-        self->writer.selection.offset = self->buffer_offset;
+        bin_reader_select(&self->reader, win_rect.width, self->bytes_per_px, self->buffer_offset, (databounds_t) {
+            .xoffset = x0,
+            .yoffset = y0,
+            .width = width,
+            .height = height,
+            .bounds_behavior = DATABOUNDS_ERROR
+        });
     }
-    self->reader.selection = self->writer.selection;
-    self->reader.pos = 0;
+    // self->reader.selection = self->writer.selection;
+    // self->reader.pos = 0;
 }
 
 
-static code_t __frame_buf_write_to_display_area(frame_buf_t *self, display_t *display, uint8_t buf_index, rect2_t *area, void *buf, len_t buf_len) {
+static code_t __frame_buf_begin_write(frame_buf_t *self, uint8_t buf_index) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(__buf_index_is_valid(self, buf_index), CODE_INDEX_OUT_OF_RANGE);
+    
     // we lock the write buffer because it is about to become the read buffer (or if we are single
     // buffered, they will be the same)
     code_t result = __frame_buf_lock(self, __frame_buf_current_write_index(self));
 
-    if (result == CODE_RESOURCE_UNAVAILABLE || self->is_dma_writing) {
+    if (result == CODE_RESOURCE_UNAVAILABLE || self->is_writing) {
         // is_write_pending indicates that when the frame buffer is unlocked, it should immediately
         // begin another write to the display
         self->is_write_pending = true;
@@ -143,58 +175,160 @@ static code_t __frame_buf_write_to_display_area(frame_buf_t *self, display_t *di
     if (buf_count > 1) {
         try_fail(__frame_buf_swap_buffers(self));
     }
+
+    return CODE_SUCCESS;
+}
+
+
+static code_t __frame_buf_write_to_dbus(frame_buf_t *self, display_bus_t *dbus, void *buf, len_t buf_len) {
+#if OS_CAPS(IO_DMA)
+    if (self->dma != NULL) {
+        // enable data mode
+        if_not_try(__verify_dma_ready_to_start(self)) {
+            __frame_buf_unlock(self, __frame_buf_current_read_index(self));
+            return error(_os_code, "__frame_buf_write_to_display_area: DMA channel not ready to start");
+        }
+        self->is_writing = true;
+        display_bus_set_mode(dbus, DBUS_MODE_DATA);
+        if_not_try(dma_ch_start(self->dma)) {
+            __frame_buf_unlock(self, __frame_buf_current_read_index(self));
+            return error(_os_code, "__frame_buf_write_to_display_area: failed to start DMA channel");
+        }
+        // to indicate to the caller that the draw op is asynchronous
+        return CODE_IN_PROGRESS;
+    } else {
+#endif
+        self->is_writing = true;
+        code_t result = display_bus_write_data(dbus, buf, buf_len);
+        self->is_writing = false;
+
+        try(__frame_buf_unlock(self, __frame_buf_current_read_index(self)));
+        
+        if (FAILURE) {
+            return error(result, "__frame_buf_write_to_display_area: failed to write to display bus");
+        } else {
+#if OS_CAPS(CORE_EVENTS)
+            event_emit(&self->write_complete, self, NULL);
+#endif
+            return drawing_surface_async_draw_completed(&self->surface);
+        }
+    }
+}
+
+code_t frame_buf_write_to_dbus(frame_buf_t *self, display_bus_t *dbus) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(dbus != NULL, CODE_NULL_REF);
+
+    try_fail(__frame_buf_begin_write(self, __frame_buf_current_write_index(self)));
+
+    return __frame_buf_write_to_dbus(self, dbus, self->writer.data->buf, self->writer.data->size);
+}
+
+static code_t __frame_buf_write_to_display_area(frame_buf_t *self, display_t *display, uint8_t buf_index, rect2_t *area, void *buf, len_t buf_len) {
+    validatec(display != NULL, CODE_NULL_REF);
+    validatec(buf != NULL, CODE_NULL_REF);
     
+    try_fail(__frame_buf_begin_write(self, buf_index));
+
     if (area == NULL) {
         rect2_t win_rect = drawing_surface_get_rect(&self->surface, true);
         area = &win_rect;
     }
     
-    result = display->set_addr_win(display, 
-        area->tl.x, 
-        area->tl.y, 
-        rect2_width(area), 
-        rect2_height(area));
-    
-    if (SUCCESS) {
-#if OS_CAPS(IO_DMA)
-        if (self->dma != NULL) {
-            // enable data mode
-            self->is_dma_writing = true;
-            display_bus_write_data(&display->bus, NULL, 0);
-            if_not_try(dma_ch_start(self->dma)) {
-                __frame_buf_unlock(self, __frame_buf_current_read_index(self));
-                return error(_os_code, "__frame_buf_write_to_display_area: failed to start DMA channel");
-            }
-            // to indicate to the caller that the draw op is asynchronous
-            return CODE_IN_PROGRESS;
-        } else {
-#endif
-            result = display_bus_write_data(&display->bus, buf, buf_len);
-            __frame_buf_unlock(self, __frame_buf_current_read_index(self));
+    // __frame_buf_begin_write has locked the buffer. if the window can't be set nothing
+    // is going to be sent, so nothing would ever unlock it again.
+    //
+    // called without try(): that macro logs every failure, and CODE_NOT_CONNECTED is
+    // not one to log. it means the display is unplugged (display_is_connected), and it
+    // comes back on every frame until the display has returned. this call has to keep
+    // being made while it is gone: it is also what looks for the display.
+    code_t win_result = display->set_addr_win(display, area->tl.x, area->tl.y,
+        rect2_width(area), rect2_height(area));
 
-            if (FAILURE) {
-                return error(result, "__frame_buf_write_to_display_area: failed to write to display bus");
-            } else {
-#if OS_CAPS(CORE_EVENTS)
-                event_emit(&self->write_complete, self, NULL);
-#endif
-                return drawing_surface_async_draw_completed(&self->surface);
-            }
+    if (IS_FAILURE(win_result)) {
+        __frame_buf_unlock(self, __frame_buf_current_read_index(self));
+        if (win_result == CODE_NOT_CONNECTED) {
+            return win_result;
         }
-#if OS_CAPS(IO_DMA)
+        return error(win_result, "frame_buf: failed to set the display window, frame not sent");
+    }
+
+    return __frame_buf_write_to_dbus(self, &display->bus, buf, buf_len);
+}
+
+code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
+    validatec(self != NULL, CODE_NULL_REF);
+
+    if (display == NULL) {
+        // if no display is provided, we will try to write to the display associated with the frame buffer's surface
+        display = self->display;
+    }
+    
+    validatec(display != NULL, CODE_NULL_REF);
+
+    rect2_t rect = drawing_surface_get_rect(&self->surface, true);
+    return __frame_buf_write_to_display_area(self, display, __frame_buf_current_write_index(self), &rect, self->writer.data->buf, self->writer.data->size);
+}
+
+code_t frame_buf_write_to_surface(frame_buf_t *self, drawing_surface_t *surface) {
+    validatec(self != NULL, CODE_NULL_REF);
+
+    if (surface == NULL) {
+        // if no surface is provided, we will try to write to the surface associated with the frame buffer
+        surface = &self->surface;
+    }
+    
+    validatec(surface != NULL, CODE_NULL_REF);
+    validatecs(surface->draw != NULL || surface->draw_px != NULL || surface->draw_px_alpha != NULL, CODE_NULL_REF, "drawing surface must implement at least draw, draw_px, or draw_px_alpha");
+    
+    // handle any special cases for certain surface types
+    if (surface->surface_type == DRAWING_SURFACE_TYPE_DISPLAY) {
+        display_t *display = surface->impl;
+        validatec(display != NULL, CODE_NULL_REF);
+        return frame_buf_write_to_display(self, display);
     } else {
-        return error(result, "failed to set address window");
+        // generic drawing surface draw call
+        rect2_t fb_area = drawing_surface_get_rect(&self->surface, true);
+
+        return surface->draw(surface, &fb_area, self->writer.data->buf);
     }
 }
 
-static code_t __frame_buf_surface_draw(drawing_surface_t *surface, rect2_t *area, byte_t *px_map) {
-    validatec(surface != NULL && area != NULL && px_map != NULL, CODE_NULL_REF);
+code_t frame_buf_write(frame_buf_t *self) {
+    if (self->display != NULL) {
+        return frame_buf_write_to_display(self, self->display);
+    } else {
+        return error(CODE_INVALID_STATE, "frame_buf_write: no display or surface to write to");
+    }
+}
 
-    frame_buf_t *self = surface->impl;
-    validatec(self != NULL, CODE_NULL_REF);
 
-    return __frame_buf_write_to_display_area(self, self->display, __frame_buf_current_write_index(self), area, px_map, 
-        rect2_width(area) * rect2_height(area) * color_mode_bytes_per_px(surface->color_mode));
+// ---- 1-bit buffers ----
+//
+// The buffer of a 1-bit frame_buf has the layout of the display RAM of the SSD1306
+// family (SSD1306, SSD1309, SH1106), so that it can be sent to the display as it is:
+//
+//  - one byte is 8 pixels on top of each other in one column. bit 0 is the top one.
+//  - 8 rows of pixels are a "page". a 128x64 display has 8 pages of 128 bytes.
+//
+// So the bit of a pixel is always y % 8, and its page is y / 8. The addressing mode
+// does not change that. It is the order in which the display takes the bytes, which
+// makes it the order they have in the buffer:
+//
+//  - DISPLAY_ADDRESSING_MODE_HORIZONTAL: page after page, each one left to right.
+//        index = page * width + x
+//  - DISPLAY_ADDRESSING_MODE_VERTICAL: column after column, each one top to bottom.
+//        index = x * (height / 8) + page
+//
+// Returns the index of the byte (not counting buffer_offset), or -1 when the
+// addressing mode is not supported (page mode: TODO).
+static sindex_t __frame_buf_mono_index(frame_buf_t *self, pt1_t x, pt1_t page) {
+    if (self->addressing_mode == DISPLAY_ADDRESSING_MODE_HORIZONTAL) {
+        return (page * self->width) + x;
+    } else if (self->addressing_mode == DISPLAY_ADDRESSING_MODE_VERTICAL) {
+        return (x * (self->height / 8)) + page;
+    }
+    return -1;
 }
 
 static code_t __frame_buf_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color, uint8_t alpha) {
@@ -208,31 +342,30 @@ static code_t __frame_buf_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1
     frame_buf_t *self = surface->impl;
 
     slen_t bitdepth = (slen_t)color_mode_bitdepth(surface->color_mode);
-    __frame_buf_set_addr_win(self, x, y, 1, 1);
 
     if (bitdepth == 1) {
-        // TODO: this makes big assumptions about the ram format of the display
-        // currently this assumes "Vertical Addressimg Mode" in the way that it works
-        // for the ssd1309. This may not be the case for all displays, and this will
-        // need to be adjusted and a parameter will need to be set to indicate
-        // the order of bits, i.e. COL_PAGE vs ROW_PAGE
-        divmodu32_result_t divmod = divmodu32(y, 8);
-        pt1_t buf_index = (x * (self->height / 8)) + divmod.quotient;
-        byte_t px_data = ((byte_t*)self->writer.data->buf)[self->buffer_offset + buf_index];
+        // see "1-bit buffers" above for the layout
+        sindex_t buf_index = __frame_buf_mono_index(self, x, y / 8);
 
-        if (color_meets_mono_threshold(color)) {
-            px_data |= (0x01 << divmod.remainder);
-        } else {
-            px_data &= ~(0x01 << divmod.remainder);
+        if (buf_index < 0) {
+            return error(CODE_UNSUPPORTED, "frame_buf: unsupported addressing mode %u", self->addressing_mode);
         }
 
-        (((byte_t*)self->writer.data->buf + self->buffer_offset)[buf_index]) = px_data;
+        byte_t *px_data = (byte_t*)self->writer.data->buf + self->buffer_offset + buf_index;
+
+        if (color_meets_mono_threshold(color)) {
+            *px_data |= (0x01 << (y % 8));
+        } else {
+            *px_data &= ~(0x01 << (y % 8));
+        }
     } else if (bitdepth < 8) {
         // TODO: COLOR_MODE_GRAY111
     } else {
         if (bitdepth % 8 > 0) {
             // TODO: COLOR_MODE_RGB444, etc.
         } else {
+            __frame_buf_set_addr_win(self, x, y, 1, 1);
+            
             // good ol fashioned 8-bit-based color
             slen_t bytes_per_px = bitdepth / 8;
 
@@ -289,54 +422,54 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
     }
     
     if (bitdepth == 1) {
-        if ((__total_px / 8) == self->writer.data->size) {
+        // the pixels start buffer_offset bytes into the buffer (the SSD1306 keeps its I2C
+        // control byte in front of them), so that many bytes of it are not pixels
+        if ((__total_px / 8) == self->writer.data->size - self->buffer_offset) {
             // fill the entire frame buffer with the color
             if (color_meets_mono_threshold(color)) {
-                memset(self->writer.data->buf + self->buffer_offset, 0xff, self->writer.data->size);
+                memset(self->writer.data->buf + self->buffer_offset, 0xff, self->writer.data->size - self->buffer_offset);
             } else {
-                memset(self->writer.data->buf + self->buffer_offset, 0x00, self->writer.data->size);
+                memset(self->writer.data->buf + self->buffer_offset, 0x00, self->writer.data->size - self->buffer_offset);
             }
             return CODE_SUCCESS;
         }
         
-        // TODO: this makes big assumptions about the ram format of the display
-        // currently this assumes "Vertical Addressimg Mode" in the way that it works
-        // for the ssd1309. This may not be the case for all displays, and this will
-        // need to be adjusted and a parameter will need to be set to indicate
-        // the order of bits, i.e. COL_PAGE vs ROW_PAGE
-        divmodu32_result_t divmod = divmodu32(y, 8);
-        pt1_t ybyte_start = divmod.quotient;
-        pt1_t ybit_start = divmod.remainder;
-        divmod = divmodu32(y + h, 8);
-        pt1_t ybyte_end = divmod.quotient;
-        pt1_t ybit_end = divmod.remainder;
+        // see "1-bit buffers" above for the layout. clip to the buffer first: the
+        // loops below write whole bytes without checking again.
+        pt1_t x_end = x + w;
+        pt1_t y_end = y + h;
 
-        byte_t px_data = 0;
-        pt1_t bit = 0, bit_start = 0, bit_end = 0;
+        if (x < 0) { x = 0; }
+        if (y < 0) { y = 0; }
+        if (x_end > (pt1_t)self->width) { x_end = self->width; }
+        if (y_end > (pt1_t)self->height) { y_end = self->height; }
+
+        if (x >= x_end || y >= y_end) {
+            return CODE_SUCCESS;
+        }
+        if (__frame_buf_mono_index(self, 0, 0) < 0) {
+            return error(CODE_UNSUPPORTED, "frame_buf: unsupported addressing mode %u", self->addressing_mode);
+        }
+
         bool is_color = color_meets_mono_threshold(color);
+        byte_t *px_buf = (byte_t*)self->writer.data->buf + self->buffer_offset;
+        pt1_t page_start = y / 8;
+        pt1_t page_end = (y_end - 1) / 8;
 
-        pt1_t buf_index, y_start_index, x_start_index, bx, by;
+        for (pt1_t page = page_start; page <= page_end; page++) {
+            // the bits of this page that are inside the rect. only the first and the
+            // last page can be partial.
+            pt1_t bit_start = page == page_start ? (y % 8) : 0;
+            pt1_t bit_end = page == page_end ? ((y_end - 1) % 8) : 7;
+            byte_t mask = (byte_t)((0xff << bit_start) & (0xff >> (7 - bit_end)));
 
-        for (bx = x; bx < (x + w); bx++) {
-            for (by = ybyte_start; by <= ybyte_end; by++) {
-                buf_index = (bx * (self->height / 8)) + by;
-
-                bit_start = by == ybyte_start ? ybit_start : 0;
-                bit_end = by == ybyte_end ? ybit_end : 8;
-
-                // start with the current data in the frame buffer to blend in the new color
-                px_data = ((byte_t*)self->writer.data->buf + self->buffer_offset)[buf_index];
-
-                for (bit = bit_start; bit < bit_end; bit++) {
-                    if (is_color) {
-                        px_data |= (0x01 << bit);
-                    } else {
-                        px_data &= ~(0x01 << bit);
-                    }
+            for (pt1_t bx = x; bx < x_end; bx++) {
+                // blend into what the buffer already has in this byte
+                if (is_color) {
+                    px_buf[__frame_buf_mono_index(self, bx, page)] |= mask;
+                } else {
+                    px_buf[__frame_buf_mono_index(self, bx, page)] &= ~mask;
                 }
-                
-                // write the new color data back to the frame buffer
-                ((byte_t*)self->writer.data->buf + self->buffer_offset)[buf_index] = px_data;
             }
         }
     } else if (bitdepth < 8) {
@@ -411,11 +544,44 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
             if (pack_len != bytes_per_px) {
                 return error(CODE_ERROR, "frame_buf: unable to pack color bytes. pack_len=%u, __buf_len=%u", pack_len, bytes_per_px);
             }
-            bin_fill_selection(&self->writer, __px_buf, bytes_per_px);
+            try_fail(bin_fill_selection(&self->writer, __px_buf, bytes_per_px));
         }
     }
 
     return CODE_SUCCESS;
+}
+
+// TODO: this is probably an inefficient way to use the frame_buf, but needs to be
+// implemented to support the surface interface. ideally canvas draws or some other higher level
+// component would be making draw calls rather than calling surface methods directly, but needs
+// to be supported regardless
+static code_t __frame_buf_surface_draw(drawing_surface_t *surface, rect2_t *area, byte_t *px_map) {
+    validatec(surface != NULL && area != NULL && px_map != NULL, CODE_NULL_REF);
+
+    // TODO: this needs testing, this is all theoretical implementation
+    frame_buf_t *self = surface->impl;
+    validatec(self != NULL, CODE_NULL_REF);
+    validatecs(&self->surface == surface, CODE_INVALID_STATE, "__frame_buf_surface_draw: surface does not match the frame_buf->surface");
+
+    dim_t w = rect2_width(area);
+    dim_t xend = area->tl.x + w;
+    dim_t h = rect2_height(area);
+    dim_t yend = area->br.y + h;
+    uint8_t bpp = color_mode_bytes_per_px(surface->color_mode);
+
+    // TODO: this assumes we are drawing in 'row mode' (left to right, then top to bottom)
+    // which needs to be tested to ensure it aligns with display modes, etc. 
+    // we can make the rule that frame_buf always draws this way, then determines how to
+    // send it's buffer to the display based on display config or whatever, but
+    // not sure right now that all the assumptions on drawing are the same...
+    for (dim_t y = area->tl.y; y < yend; y++) {
+        for (dim_t x = area->tl.x; x < xend; x++) {
+            __frame_buf_draw_px(surface, x, y, px_map[((y * w) + x) * bpp]);
+        }
+    }
+    
+    // return __frame_buf_write_to_display_area(self, self->display, __frame_buf_current_write_index(self), area, px_map, 
+    //     rect2_width(area) * rect2_height(area) * color_mode_bytes_per_px(surface->color_mode));
 }
 
 static code_t __validate_buffer(ibuf_t *buf, len_t required_size) {
@@ -449,18 +615,30 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
     self->height = height;
     self->display = config->display;
     self->buffer_offset = config->buffer_offset;
+    self->addressing_mode = config->addressing_mode;
     self->is_write_pending = false;
     self->is_locked[0] = false;
     self->is_locked[1] = false;
 #if OS_CAPS(IO_DMA)
     self->dma = NULL;
-    self->is_dma_writing = false;
+    self->is_writing = false;
     self->auto_update_dma = false;
     self->auto_update_func = NULL;
 #endif
 
+    if (self->addressing_mode == DISPLAY_ADDRESSING_MODE_DEFAULT) {
+        // TODO: which should take priority, config or display? seems that if the user specified one,
+        // that should take priority over whatever the display defaults to...
+        if (self->display != NULL) {
+            self->addressing_mode = _OR_(self->display->addressing_mode, FRAME_BUF_DEFAULT_ADDRESSING_MODE);
+        } else {
+            self->addressing_mode = FRAME_BUF_DEFAULT_ADDRESSING_MODE;
+        }
+    }
+
 #if OS_CAPS(CORE_EVENTS)
     event_init(&self->write_complete);
+    event_init(&self->write_aborted);
     event_init(&self->rotation_changed);
     event_init(&self->buffer_swapped);
 #endif
@@ -525,7 +703,7 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
 
     rect2_t rect = rect2(0, 0, width, height);
 
-    drawing_surface_init(&self->surface, DRAWING_SURFACE_TYPE_FRAMEBUF, &rect, &sf_config);
+    try_fail(drawing_surface_init(&self->surface, DRAWING_SURFACE_TYPE_FRAMEBUF, &rect, &sf_config));
     // drawing_surface_init(&self->surface, rect2(0, 0, width, height),
     //     color_mode, ALPHA_COMPOSITING_NONE,
     //     __frame_buf_draw_px, 
@@ -538,8 +716,8 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
     frame_buf_set_rotation(self, config->rotation);
 
 #if OS_CAPS(IO_DMA)
-    if (config->use_dma) {
-        __frame_buf_set_dma(self, config);
+    if (config->dma_config.use_dma) {
+        try_fail(frame_buf_config_dma(self, &config->dma_config));
     }
 #endif
 
@@ -549,12 +727,6 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
 void frame_buf_set_rotation(frame_buf_t *self, drawing_surface_rotation_t rotation) {
     self->rotation = rotation;
     drawing_surface_rotate(&self->surface, rotation);
-    // if (self->rotation == DRAWING_SURFACE_ROTATION_90 || self->rotation == DRAWING_SURFACE_ROTATION_270) {
-    //     self->surface.rect = rect2(0, 0, self->height, self->width);
-    // } else {
-    //     self->surface.rect = rect2(0, 0, self->width, self->height);
-    // }
-
 #if OS_CAPS(CORE_EVENTS)
     event_emit(&self->rotation_changed, self, NULL);
 #endif
@@ -564,7 +736,9 @@ bool frame_buf_is_locked(frame_buf_t *self) {
     return self->is_locked[__frame_buf_current_write_index(self)];
 }
 
-static code_t __frame_buf_lock(frame_buf_t *self, uint8_t index) {
+static code_t __frame_buf_lock(frame_buf_t *self, sindex_t index) {
+    validatec(__buf_index_is_valid(self, index), CODE_INDEX_OUT_OF_RANGE);
+    
     if (self->is_locked[index]) {
         return CODE_RESOURCE_UNAVAILABLE;
     }
@@ -572,12 +746,14 @@ static code_t __frame_buf_lock(frame_buf_t *self, uint8_t index) {
     return CODE_SUCCESS;
 }
 
-static code_t __frame_buf_unlock(frame_buf_t *self, uint8_t index) {
+static code_t __frame_buf_unlock(frame_buf_t *self, sindex_t index) {
+    validatec(__buf_index_is_valid(self, index), CODE_INDEX_OUT_OF_RANGE);
+
     if (self->is_locked[index]) {
         self->is_locked[index] = false;
         return CODE_SUCCESS;
     } else {
-        return CODE_INVALID_ACTION;
+        return CODE_NO_CHANGE;
     }
 }
 
@@ -585,7 +761,7 @@ static code_t __frame_buf_unlock(frame_buf_t *self, uint8_t index) {
 
 static void __frame_buf_auto_update_handler(timed_func_t *timer) {
     frame_buf_t *self = (frame_buf_t *)timer->state;
-    self->is_dma_writing = false;
+    self->is_writing = false;
     __frame_buf_unlock(self, __frame_buf_dma_index(self));
 
 #if OS_CAPS(CORE_EVENTS)
@@ -604,6 +780,18 @@ static void __frame_buf_auto_update_handler(timed_func_t *timer) {
 static void __frame_buf_dma_finished(event_args_t *eargs) {
     frame_buf_t *self = (frame_buf_t *)eargs->state;
 
+    if (!self->is_writing) {
+        // TODO: this could be a legitimate case if the user calls frame_buf_update manually, that will
+        // call this function if it catches the frame when the dma completes and somehow this event has
+        // not been raised yet. need to consider further
+        if (self->dma->on_finished.subscriber_count > 0) {
+            // for now only warn if we've also subscribed to the dma event, otherwise it is a legit case
+            // of manual update polling
+            warn("__frame_buf_dma_finished: DMA finished event received, but frame buffer is not marked as writing via DMA");
+        }
+        return;
+    }
+
     if (self->auto_update_func != NULL) {
         self->auto_update_func->trigger.ticks = 1;
         timed_func_reregister(self->auto_update_func->id, self->auto_update_func);
@@ -611,13 +799,13 @@ static void __frame_buf_dma_finished(event_args_t *eargs) {
     } else {
         // TODO: this should probably just use the auto_update_func regardless. this introduces
         // a chance that the event handler does too much work on an IRQ context
-        self->is_dma_writing = false;
+        self->is_writing = false;
         sindex_t buf_index = __frame_buf_dma_index(self);
-        if (buf_index < 0) {
+        if (__buf_index_is_invalid(self, buf_index)) {
             warn("frame_buf_dma_finished: no dma index found, cannot unlock frame buffer");
             return;
         }
-        __frame_buf_unlock(self, buf_index); // !buf_index assumes we will only ever have up to 2 buffers
+        try(__frame_buf_unlock(self, buf_index)); // !buf_index assumes we will only ever have up to 2 buffers
 
 #if OS_CAPS(CORE_EVENTS)
         event_emit(&self->write_complete, self, NULL);
@@ -630,101 +818,234 @@ static void __frame_buf_dma_finished(event_args_t *eargs) {
             // to ensure the frame buffer is in a consistent state when the dma is triggered
             // __frame_buf_write_to_display(self, self->display, !buf_index);
             rect2_t rect = drawing_surface_get_rect(&self->surface, true);
-            try(__frame_buf_write_to_display_area(self, self->display, __frame_buf_next_write_index(self), &rect, self->writer.data->buf, self->writer.data->size));
+            // not through try(): it logs, and an unplugged display (CODE_NOT_CONNECTED)
+            // is not an error. anything else was logged where it happened.
+            (void)__frame_buf_write_to_display_area(self, self->display, __frame_buf_next_write_index(self), &rect, self->writer.data->buf, self->writer.data->size);
         }
     }
 }
 
-static code_t __frame_buf_set_dma(frame_buf_t *self, frame_buf_config_t *config) {
-    if (self->dma != NULL && config->dma == self->dma) {
-        warn("frame_buf already has dma channel%i set", self->dma->channel);
-        return CODE_NO_CHANGE;
-    } else if (self->dma != NULL) {
-        // TODO: release previous dma channel
-#if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
-        dma_ch_irq_set_enabled(self->dma, false);
-        event_unsubscribe(&self->dma->on_finished, __frame_buf_dma_finished);
-#endif
-        board_release_dma_ch(&BOARD_LOCAL, self->dma->channel);
-        self->dma = NULL;
+// The DMA transfer of a frame was stopped before it finished. An abort is an explicit
+// "stop", so this only cleans up and nothing restarts by itself:
+//  - the frame is not reported as written (no write_complete, no draw-completed on the
+//    surface). write_aborted is emitted instead.
+//  - a write that was waiting for this one to finish is dropped, and auto-update does not
+//    send another frame. the auto_update_dma setting itself is left alone: the next
+//    explicit write starts things again.
+//  - the buffers are unlocked, so that next write can happen.
+static void __frame_buf_dma_aborted(event_args_t *eargs) {
+    frame_buf_t *self = (frame_buf_t *)eargs->state;
 
-        if (config->dma == NULL) {
-            return CODE_SUCCESS;
+    if (self == NULL || !self->is_writing) {
+        return;
+    }
+
+    warn("frame_buf: the DMA transfer of a frame was aborted, the frame is lost");
+
+    self->is_writing = false;
+    self->is_write_pending = false;
+    for (sindex_t i = 0; i < 2; i++) {
+        if (self->buffers[i] != NULL && self->is_locked[i]) {
+            self->is_locked[i] = false;
         }
+    }
+
+#if OS_CAPS(CORE_EVENTS)
+    event_emit(&self->write_aborted, self, NULL);
+#endif
+}
+
+// Stops using the DMA channel the frame buffer has, leaving the frame buffer in a state
+// where the next frame can be written (by DMA again once one is set up, or by a blocking
+// write if not):
+//  - a transfer in flight is aborted. the DMA layer cleans up the peripheral (CS).
+//  - the frame buffer's own record of that transfer is cleared and its buffers unlocked.
+//    the frame that was being sent is lost; nothing is reported as drawn.
+//  - the finished handler is unsubscribed.
+//  - with release=true the channel is given back for others to claim. with release=false
+//    it is only deactivated and stays ours, to be set up again.
+// self->dma is NULL afterwards either way. every step is attempted even if one fails, and
+// the first failure is returned.
+static code_t __frame_buf_dma_detach(frame_buf_t *self, bool release) {
+    if (self->dma == NULL) {
+        return CODE_NO_CHANGE;
     }
 
     code_t result = CODE_SUCCESS;
+    dma_channel_t *dma = self->dma;
 
-    if (config->dma == NULL) {
+    if_not_try(dma_ch_abort(dma)) {
+        result = _os_code;
+    }
+
+    self->is_writing = false;
+    self->is_write_pending = false;
+    for (sindex_t i = 0; i < 2; i++) {
+        if (self->buffers[i] != NULL && self->is_locked[i]) {
+            self->is_locked[i] = false;
+        }
+    }
+
+#if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
+    event_unsubscribe(&dma->on_finished, __frame_buf_dma_finished);
+    event_unsubscribe(&dma->on_aborted, __frame_buf_dma_aborted);
+#endif
+
+    if_not_try(release ? dma_ch_release(dma) : dma_ch_deactivate(dma)) {
+        if (result == CODE_SUCCESS) {
+            result = _os_code;
+        }
+    }
+
+    self->dma = NULL;
+    return result;
+}
+
+// Sets, changes or clears the DMA channel a frame buffer sends its frames with.
+//
+//   use_dma = false            stop using DMA and give the channel back. frames go out
+//                              with a blocking write from then on.
+//   use_dma, dma = NULL        claim any free channel.
+//   use_dma, dma = a channel   use that one. the caller has claimed it; the frame buffer
+//                              owns it from here and releases it when it stops using it.
+//   reinit = true              needed to change anything when a channel is already set.
+//                              passing the channel the frame buffer already has keeps it
+//                              (deactivate and set up again); anything else releases it.
+//
+// A transfer in flight is aborted and that frame is lost: wait for it first
+// (frame_buf_await) if that matters. If setting the new channel up fails part way, the
+// frame buffer is left with no DMA rather than a half-configured channel.
+code_t frame_buf_config_dma(frame_buf_t *self, framebuf_dma_config_t *dma_config) {
+    validatec(self != NULL, CODE_NULL_REF);
+    // dma_config must be provided even if we are trying to clear the dma channel
+    // passing a NULL is too ambiguous as to whether we want to clear or if it was an error of some sort.
+    // there is a clear 'use_dma' flag in the config to indicate whether dma is desired or not
+    validatec(dma_config != NULL, CODE_NULL_REF);
+
+    // true when the channel being set up is one this function claimed, or one the frame
+    // buffer already owned. either way it is ours to release if the set-up fails.
+    bool keep_channel = false;
+
+    if (self->dma != NULL) {
+        if (!dma_config->reinit) {
+            if (dma_config->use_dma && dma_config->dma == self->dma) {
+                warn("frame_buf already has dma channel%i set", self->dma->channel);
+                return CODE_NO_CHANGE;
+            }
+            return error(CODE_INVALID_ARGS, "frame_buf already has dma channel set and reinit not requested");
+        }
+
+        keep_channel = dma_config->use_dma && dma_config->dma == self->dma;
+        if_not_try(__frame_buf_dma_detach(self, !keep_channel)) {
+            // self->dma is NULL now. if we were keeping the channel it is in an unknown
+            // state, so give it back rather than build on it.
+            code_t result = _os_code;
+            if (keep_channel) {
+                try(dma_ch_release(dma_config->dma));
+            }
+            return error(result, "frame_buf_config_dma: failed to stop using the current dma channel");
+        }
+
+        if (!dma_config->use_dma) {
+            return CODE_SUCCESS;
+        }
+    } else if (!dma_config->use_dma) {
+        // we have no dma and none is requested
+        return CODE_NO_CHANGE;
+    }
+
+    // a channel is wanted, and the frame buffer has none at this point
+    if (dma_config->dma == NULL) {
         try_fail(board_claim_available_dma_ch(board_get_local(), &self->dma));
     } else {
-        self->dma = config->dma;
-    }
-    // MSG_ON_FAILURE("failed to claim available dma channel");
-
-    dma_periph_type_t dma_dest_type = DMA_PERIPH_NONE;
-    void *dma_dest = NULL;
-
-    if (self->display->bus.custom_interface != NULL && 
-        self->display->bus.custom_interface->get_dma_dst != NULL) {
-        if_not_try(self->display->bus.custom_interface->get_dma_dst(&self->display->bus, &dma_dest_type, &dma_dest)) {
-            dma_dest = NULL;
-            dma_dest_type = DMA_PERIPH_NONE;
-        }
+        self->dma = dma_config->dma;
     }
 
-    if (dma_dest == NULL || dma_dest_type == DMA_PERIPH_NONE) {
-        if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI4 || 
-            self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI3) {
-            spi_slave_t *slave = self->display->bus.impl;
-            dma_dest_type = DMA_PERIPH_SPI_SLAVE;
-            dma_dest = &slave->inst_num;
-            // spi_slave_inst_num_t slave_inst = {
-            //     .bus_inst_num = slave->bus->inst_num,
-            //     .slave_inst_num = slave->inst_num
-            // };
-            // dma_dest = &slave_inst;
-        } else if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C ||
-            self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C_HS) {
-            i2c_dev_t *i2c_dev = self->display->bus.impl;
-            dma_dest_type = DMA_PERIPH_I2C;
-            dma_dest = i2c_dev;
-        } else {
-            return error(CODE_INVALID_ARGS, "unable to determine dma peripheral type for display_bus interface %u", self->display->bus.interface);
-        }
+    if (self->dma == NULL) {
+        return error(CODE_INVALID_ARGS, "frame_buf_config_dma: no dma channel available");
     }
+
+    //! from here on a failure goes to `cleanup`, which leaves the frame buffer without DMA
+    code_t result = CODE_SUCCESS;
+
+    try_cleanup(dma_ch_change_periph(self->dma, DMA_TARGET_SRC, DMA_PERIPH_RAM, self->reader.data->buf));
 
     // TODO: DMA_WORD_SIZE? can we speed up tranfer by using 16 or 32 bit transfers?
     // TODO: we intentionally don't apply the frame_buf_offset here (mainly due to how ssd1306 works and the need for an extra byte at the start of the transfer)
     // we can make this configurable later if there's ever a use case for not wanting to include the offset bytes in the dma transfer
-    try_fail(dma_ch_activate(self->dma, DMA_PERIPH_RAM, self->reader.data->buf,
-        dma_dest_type, dma_dest, DMA_WORD_SIZE_8, self->reader.data->size));
+    self->auto_update_dma = dma_config->auto_update_dma;
 
-    if (config->auto_update_dma) {
-        if (config->auto_update_func == NULL) {
+    if (self->auto_update_dma) {
+        if (dma_config->auto_update_func != NULL) {
+            // a reinit passes back the function the frame buffer already has. only free
+            // the old one when it really is being replaced.
+            if (self->auto_update_func != NULL && self->auto_update_func != dma_config->auto_update_func) {
+                TRY_FREE(self->auto_update_func);
+            }
+            self->auto_update_func = dma_config->auto_update_func;
+        } else if (self->auto_update_func == NULL) {
             warn("frame_buf_set_dma: auto_update_dma is set, but auto_update_func is not set, allocating default timed_func_t");
-            config->auto_update_func = mem->alloc(sizeof(timed_func_t));
-
-            if (config->auto_update_func == NULL) {
-                self->auto_update_dma = false;
-                return error(CODE_ALLOC_FAIL, "failed to alloc timed_func_t");
+            self->auto_update_func = MALLOC0(sizeof(timed_func_t));
+            if (self->auto_update_func == NULL) {
+                result = error(CODE_ALLOC_FAIL, "frame_buf_config_dma: no memory for the auto update function");
+                goto cleanup;
             }
         }
 
-        self->auto_update_func = config->auto_update_func;
-        self->auto_update_dma = config->auto_update_dma;
-
         timed_func_init(self->auto_update_func, TIMED_TRIGGER_DELAY, TIMED_ARGS_TICKS(1), 
             TIMED_REPEAT_NONE, TIMED_ARGS_NONE, __frame_buf_auto_update_handler, self);
+    } else {
+        if (self->auto_update_func != NULL) {
+            TRY_FREE(self->auto_update_func);
+            self->auto_update_func = NULL;
+        }
     }
 
 #if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
     event_subscribe(&self->dma->on_finished, __frame_buf_dma_finished, self);
-    dma_ch_irq_set_enabled(self->dma, true);
+    event_subscribe(&self->dma->on_aborted, __frame_buf_dma_aborted, self);
+    try_cleanup(dma_ch_irq_set_enabled(self->dma, true));
 #endif
 
-    return result;
+    if (_ALL_(dma_config, dma_config->dest_type != DMA_PERIPH_NONE, dma_config->dest)) {
+        try_cleanup(frame_buf_set_dma_target(self, dma_config->dest_type, dma_config->dest));
+    }
+
+    return CODE_SUCCESS;
+
+cleanup:
+    // the channel is ours by now, whichever way it arrived (see the function comment), so
+    // it is released. frames fall back to the blocking write until DMA is configured again.
+    try(__frame_buf_dma_detach(self, true));
+    return error(result, "frame_buf_config_dma: failed to set up dma, the frame buffer now has none");
 }
+
+code_t frame_buf_set_dma_target(frame_buf_t *self, dma_periph_type_t dest_type, void *dest) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(self->dma != NULL, CODE_INVALID_STATE);
+
+    return dma_ch_change_dst(self->dma, dest_type, dest);
+}
+
+static code_t __verify_dma_ready_to_start(frame_buf_t *self) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatecs(self->dma != NULL, CODE_NULL_REF, "frame buffer has no dma channel assigned");
+
+    if (dma_ch_is_busy(self->dma)) {
+        return CODE_RESOURCE_UNAVAILABLE;
+    }
+    
+    if (dma_ch_is_active(self->dma)) {
+        return CODE_SUCCESS;
+    }
+    
+    if (!dma_ch_can_activate(self->dma)) {
+        return CODE_INVALID_STATE;
+    }
+
+    return dma_ch_activate(self->dma, DMA_WORD_SIZE_8, self->reader.data->size);
+}
+
 #endif
 
 static code_t __set_buffers(frame_buf_t *self, ibuf_t *write_buf, ibuf_t *read_buf) {
@@ -786,7 +1107,7 @@ code_t frame_buf_set_active_buffers(frame_buf_t *self, void *write_buffer, void 
         return error(CODE_INVALID_ACTION, "frame_buf_set_active_buffer: read frame buffer is locked");
     }
 
-    for (int i = 0; i < FRAME_BUF_MAX_BUFFERS; i++) {
+    for (int i = 0; i < CFG_IC_DISPLAYS_FRAME_BUF_MAX_BUFFERS; i++) {
         if (write_buffer != NULL && self->buffers[i]->buf == write_buffer) {
             if (self->is_locked[i]) {
                 return error(CODE_INVALID_ACTION, "frame_buf_set_active_buffer: frame buffer is locked");
@@ -817,44 +1138,6 @@ code_t frame_buf_set_active_buffers(frame_buf_t *self, void *write_buffer, void 
     return __set_buffers(self, 
         write_buffer == NULL ? NULL : self->buffers[ix_write_buf], 
         read_buffer == NULL ? NULL : self->buffers[ix_read_buf]);
-
-//     code_t result = CODE_SUCCESS;
-    
-//     if (write_buffer != NULL && ix_write_buf == ix_cur_write) {
-//         // already the current buffer
-//         result = CODE_NO_CHANGE;
-//     } else {
-//         self->write_buffer = self->buffers[ix_write_buf];
-//     }
-
-//     if (read_buffer != NULL && ix_read_buf == ix_cur_read) {
-//         // already the current buffer
-//         if (result == CODE_SUCCESS) {
-//             result = CODE_PARTIAL_SUCCESS;
-//         } else {
-//             result = CODE_NO_CHANGE;
-//         }
-//     } else {
-//         self->read_buffer = self->buffers[ix_read_buf];
-//         if (result != CODE_SUCCESS) {
-//             result = CODE_PARTIAL_SUCCESS;
-//         }
-//     }
-
-//     bin_writer_change_buffer(&self->writer, self->write_buffer, self->write_buffer->size, true);
-//     bin_reader_change_buffer(&self->reader, self->read_buffer, self->read_buffer->size, true);
-
-// #if OS_CAPS(IO_DMA)
-//     if (self->dma != NULL) {
-//         try_fail(dma_ch_change_src(self->dma, DMA_PERIPH_RAM, self->read_buffer->buf));
-//     }
-// #endif
-
-// #if OS_CAPS(CORE_EVENTS)
-//     event_emit(&self->buffer_swapped, self, NULL);
-// #endif
-
-//     return result;
 }
 
 static code_t __frame_buf_swap_buffers(frame_buf_t *self) {
@@ -865,35 +1148,18 @@ static code_t __frame_buf_swap_buffers(frame_buf_t *self) {
     sindex_t ix_cur = __frame_buf_current_write_index(self);
     sindex_t ix_next = __frame_buf_next_write_index(self);
 
-    if (ix_next < 0 || ix_next >= FRAME_BUF_MAX_BUFFERS || ix_cur == ix_next) {
+    if (ix_next < 0 || ix_next >= CFG_IC_DISPLAYS_FRAME_BUF_MAX_BUFFERS || ix_cur == ix_next) {
         return error(CODE_NULL_REF, "frame_buf_swap_buffers: no second buffer to swap to");
     }
 
     return __set_buffers(self, self->buffers[ix_next], self->buffers[ix_cur]);
-
-//     self->read_buffer = self->buffers[ix_cur];
-//     self->write_buffer = self->buffers[ix_next];
-
-//     bin_writer_change_buffer(&self->writer, self->write_buffer, self->write_buffer->size, true);
-//     bin_reader_change_buffer(&self->reader, self->read_buffer, self->read_buffer->size, true);
-
-// #if OS_CAPS(IO_DMA)
-//     if (self->dma != NULL) {
-//         try_fail(dma_ch_change_src(self->dma, DMA_PERIPH_RAM, self->read_buffer->buf));
-//     }
-// #endif
-
-// #if OS_CAPS(CORE_EVENTS)
-//     event_emit(&self->buffer_swapped, self, NULL);
-// #endif
-
-//     return CODE_SUCCESS;
 }
 
 code_t frame_buf_update(frame_buf_t *self) {
     validatec(self != NULL, CODE_NULL_REF);
     validatec(self->display != NULL, CODE_NULL_REF);
 
+#if OS_CAPS(IO_DMA)
     if (self->dma != NULL) {
         if (self->dma->irq != NULL) {
             if (self->dma->on_finished.subscriber_count > 0) {
@@ -903,98 +1169,108 @@ code_t frame_buf_update(frame_buf_t *self) {
             }
         }
 
-        if (self->is_dma_writing) {
-            if (dma_ch_busy(self->dma)) {
-                return CODE_IN_PROGRESS;
-            } else {
-                // dma was writing and is no longer busy, manually trigger the write complete event
-                event_args_t eargs = {
-                    .event = &self->dma->on_finished,
-                    .sender = self,
-                    .args = NULL,
-                    .state = self,
-                    .return_code = CODE_SUCCESS,
-                    .result = NULL
-                };
-                __frame_buf_dma_finished(&eargs);
-            }
+        if (self->is_writing) {
+            if (self->dma != NULL) {
+                if (dma_ch_is_busy(self->dma)) {
+                    return CODE_IN_PROGRESS;
+                } else {
+                    // dma was writing and is no longer busy, manually trigger the write complete event
+                    event_args_t eargs = {
+                        .event = &self->dma->on_finished,
+                        .sender = self,
+                        .args = NULL,
+                        .state = self,
+                        .return_code = CODE_SUCCESS,
+                        .result = NULL
+                    };
+                    __frame_buf_dma_finished(&eargs);
+                }
+            } 
         }
         return CODE_SUCCESS;
+    } else
+#endif
+    if (self->is_writing) {
+        // The frame buffer is currently being written to, but should be synchronously updated,
+        // so if we reach this it indicates it came from another context attempting to update while a write is in progress?
+        // warn about this situation?
+        warn("frame_buf_update: attempted to update while a synchronous write is in progress");
+        return CODE_IN_PROGRESS;
+    } else {
+        return CODE_NO_CHANGE;
     }
-
-    return CODE_NO_CHANGE;
 }
 
-code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
-    validatec(self != NULL, CODE_NULL_REF);
-    validatec(display != NULL, CODE_NULL_REF);
+// Tears down and sets up again the DMA channel the frame buffer already has, keeping the
+// channel, its destination and the auto-update settings. For getting out of a state where
+// transfers have stopped completing.
+//
+// A frame being sent is given a second to finish. If it doesn't, it is aborted and lost.
+code_t frame_buf_dma_reinit(frame_buf_t *self) {
+    validate_not_null(self, self->dma);
 
-    rect2_t rect = drawing_surface_get_rect(&self->surface, true);
-    return __frame_buf_write_to_display_area(self, display, __frame_buf_current_write_index(self), &rect, self->writer.data->buf, self->writer.data->size);
-    // return __frame_buf_write_to_display(self, display, __frame_buf_current_index(self));
+    if (self->is_writing) {
+        // the transfer may be done with only its completion missed: pick that up first
+        try(frame_buf_update(self));
+
+        if (frame_buf_is_locked(self) && frame_buf_await(self, TICKS_FROM_SEC(1)) != CODE_SUCCESS) {
+            warn("frame_buf_dma_reinit: the frame in flight did not finish, aborting it");
+        }
+    }
+
+    // read these before the config call: it clears the channel's peripherals
+    framebuf_dma_config_t dma_cfg = FRAMEBUF_DMA_CONFIG();
+    dma_cfg.dest_type = self->dma->dst.type;
+    dma_cfg.dest = self->dma->dst.impl;
+    dma_cfg.dma = self->dma;
+    dma_cfg.use_dma = true;
+    dma_cfg.reinit = true;
+    dma_cfg.auto_update_dma = self->auto_update_dma;
+    dma_cfg.auto_update_func = self->auto_update_func;
+
+    return frame_buf_config_dma(self, &dma_cfg);
 }
 
 float frame_buf_get_write_progress(frame_buf_t *self) {
     validatec(self != NULL, CODE_NULL_REF);
 
-    if (self->dma == NULL) {
-        return self->is_write_pending ? 0.0f : 1.0f;
-    } else {
-        if (self->is_dma_writing) {
+#if OS_CAPS(IO_DMA)
+    if (self->dma != NULL) {
+        if (self->is_writing) {
             len_t remaining = hal_dma_ch_get_transfer_remaining(self->dma);
             return 1.0f - ((float)remaining / (float)self->reader.data->size);
         } else {
-            return 1.0f;
+            return 0.0f;
         }
+    }
+#else
+    // TODO: shouldn't currently be reaching here without some sort of asynchronous write capability (i.e. DMA)
+    // if user code calls this function without DMA support, it will always return 0.0f as no progress can be tracked.
+    // we could in theory track/report progress on underlying the bin_writer, but that is not implemented yet
+    // and would only be useful from a separate core or execution context that could monitor the progress independently.
+    return 0.0f;
+#endif
+}
+
+code_t frame_buf_await(frame_buf_t *self, ticks_t timeout) {
+    if (timeout == 0) {
+        while (frame_buf_is_locked(self)) {
+            nop();
+        }
+        return CODE_SUCCESS;
+    } else {
+        ticks_t start = get_ticks();
+        code_t result = CODE_SUCCESS;
+        while (frame_buf_is_locked(self)) {
+            nop();
+            if (timeout > 0 && get_ticks() - start > timeout) {
+                result = CODE_TIMEOUT;
+                break;
+            }
+        }
+        return result;
     }
 }
 
-// hal_dma_ch_get_transfer_remaining
 
-// static code_t __frame_buf_write_to_display(frame_buf_t *self, display_t *display, uint8_t buf_index) {
-//     // if (!self->is_locked[buf_index]) {
-//     //     return error(CODE_INVALID_ACTION, "frame_buf_write_to_display: frame buffer[%i] is not locked", buf_index);
-//     // }
-    
-//     // self->is_write_pending = false;
-
-//     // if (self->buffers[1] != NULL) {
-//     //     try_fail(__frame_buf_swap_buffers(self));
-//     // }
-
-//     // TODO: is this function still necessary?
-//     rect2_t rect = drawing_surface_get_rect(&self->surface, true);
-//     return __frame_buf_write_to_display_area(self, display, buf_index, &rect, self->writer.data->buf, self->writer.data->size);
-
-// //     code_t result = display->set_addr_win(display, 
-// //         area->tl.x, 
-// //         area->tl.y, 
-// //         rect2_width(area), 
-// //         rect2_height(area));
-    
-// //     if (SUCCESS) {
-// // #if OS_CAPS(IO_DMA)
-// //         if (self->dma != NULL) {
-// //             // enable data mode
-// //             self->is_dma_writing = true;
-// //             display_bus_write_data(&display->bus, NULL, 0);
-// //             result = dma_ch_start(self->dma);
-// //         } else {
-// // #endif
-// //             result = display_bus_write_data(&display->bus, self->writer.data->buf, self->writer.data->size);
-// //             __frame_buf_unlock(self, __frame_buf_current_index(self));
-
-// // #if OS_CAPS(CORE_EVENTS)
-// //             event_emit(&self->write_complete, self, NULL);
-// // #endif
-// //         }
-// // #if OS_CAPS(IO_DMA)
-// //     } else {
-// //         return error(result, "failed to set address window");
-// //     }
-
-// //     return result;
-// }
-
-#endif
 #endif

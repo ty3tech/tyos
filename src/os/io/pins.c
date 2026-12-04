@@ -114,14 +114,14 @@ io_pin_t *io_pin_config_out(io_pin_t *self, io_pin_function_t function, io_drive
         return NULL;
     }
     
-    if (io_pin_has_all_caps(self, GPIO_CAPS_FUNC)) {
-        self->func.set(self, function);
-    }
     if (io_pin_has_all_caps(self, GPIO_CAPS_INPUT_OUTPUT)) {
         self->dir.set(self, IO_DIR_OUT);
     }
     if (io_pin_has_all_caps(self, GPIO_CAPS_DRIVE)) {
         self->drive.set(self, drive);
+    }
+    if (io_pin_has_all_caps(self, GPIO_CAPS_FUNC)) {
+        self->func.set(self, function);
     }
     self->active_high = active_high;
     self->value.set(self, init_value);

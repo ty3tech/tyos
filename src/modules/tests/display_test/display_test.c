@@ -8,10 +8,7 @@
 #include "t3/io/i2c.h"
 #include "t3/rand.h"
 #include "t3/io/dma.h"
-#include "t3/ic/displays/frame_buf.h"
-#include "t3/gui/canvas.h"
-#include "t3/gui/color.h"
-#include "t3/gui/fonts.h"
+
 #include "t3/gui/fonts/ascii.h"
 #include "t3/gui/fonts/mono_oblique_12pt_7b.h"
 #include "t3/gui/fonts/mono_oblique_12pt_sub.h"
@@ -24,102 +21,48 @@
 #endif
 
 
-// BACKLIGHT
-#define DISPLAY0_PIN_BLK 15
-// RESET
-#define DISPLAY0_PIN_RST 14
-// SPI
-#define DISPLAY0_SPI_INST 1
-#define DISPLAY0_PIN_CS 13
-#define DISPLAY0_PIN_SCK 10
-#define DISPLAY0_PIN_MOSI 11
-#define DISPLAY0_PIN_DC 12
-// I2C
-#define DISPLAY0_I2C_INST 0
-#define DISPLAY0_PIN_SDA 4
-#define DISPLAY0_PIN_SCL 5
 
 
-// BACKLIGHT
-#define DISPLAY1_PIN_BLK 15
-// RESET
-#define DISPLAY1_PIN_RST 9
-// SPI
-#define DISPLAY1_SPI_INST 0
-#define DISPLAY1_PIN_CS 13
-#define DISPLAY1_PIN_SCK 14
-#define DISPLAY1_PIN_MOSI 15
-#define DISPLAY1_PIN_DC 22
-// I2C
-#define DISPLAY1_I2C_INST 1
-#define DISPLAY1_PIN_SDA 2
-#define DISPLAY1_PIN_SCL 3
-
-
-// BACKLIGHT
-#define DISPLAY_PIN_BLK(n) (n ? DISPLAY1_PIN_BLK : DISPLAY0_PIN_BLK)
-// RESET
-#define DISPLAY_PIN_RST(n) (n ? DISPLAY1_PIN_RST : DISPLAY0_PIN_RST)
-// SPI
-#define DISPLAY_SPI_INST(n) (n ? DISPLAY1_SPI_INST : DISPLAY0_SPI_INST)
-#define DISPLAY_PIN_CS(n) (n ? DISPLAY1_PIN_CS : DISPLAY0_PIN_CS)
-#define DISPLAY_PIN_SCK(n) (n ? DISPLAY1_PIN_SCK : DISPLAY0_PIN_SCK)
-#define DISPLAY_PIN_MOSI(n) (n ? DISPLAY1_PIN_MOSI : DISPLAY0_PIN_MOSI)
-#define DISPLAY_PIN_DC(n) (n ? DISPLAY1_PIN_DC : DISPLAY0_PIN_DC)
-// I2C
-#define DISPLAY_I2C_INST(n) (n ? DISPLAY1_I2C_INST : DISPLAY0_I2C_INST)
-#define DISPLAY_PIN_SDA(n) (n ? DISPLAY1_PIN_SDA : DISPLAY0_PIN_SDA)
-#define DISPLAY_PIN_SCL(n) (n ? DISPLAY1_PIN_SCL : DISPLAY0_PIN_SCL)
+static void __on_test_completed(event_args_t *eargs);
+static code_t __start_test(uint8_t display_index, index_t test_index);
+static code_t __end_test(display_tester_t *tester);
 
 
 
-// TODO: turn some of this script into a "display_selector" module or template
-// any module that uses displays is likely to copy a lot of this logic
-
-
-
-
-float fps;
-float dps;
-len_t dpf;
-frame_t frame_count;
-float elapsed_total;
-
-static frame_t __frame_elapsed = 0;
-static uint32_t __frames_drawn = 0;
-time_base_t elapsed_frame = 0;
-time_base_t __test_elapsed = 0;
-
-
-// st7735_t st7735;
-// ssd1309_t ssd1309;
-// ssd1309_t ssd1306;
-// ssd1351_t ssd1351;
-// TODO: display should be an array to support multi-display tests
+static display_mgr_t __display_mgr;
 st7789v2_t st7789v2;
 spi_bus_t *spi = NULL;
-spi_slave_t spi_slave[2];
-spi_device_t spi_device[2];
-i2c_t *i2c = NULL;
-i2c_dev_t ssd1306_i2c;
-canvas_t canvas;
-frame_buf_t frame_buf;
-// font_t *oblique_12pt_font = NULL;
-static bool __use_frame_buf = true;
-static bool __use_dma = true;
-static bool __dma_auto_update = false;
-static bool __use_perf_counters = true;
-color_t fill_color;
+spi_master_t spi_master[BOARD_SPI_COUNT];
+spi_slave_t spi_slave[DISPLAY_TEST_MAX_SPI_DISPLAYS];
+spi_device_t spi_slave_device[DISPLAY_TEST_MAX_SPI_DISPLAYS];
+// one of each per display. the manager config is kept after init: the display stack holds
+// pointers into it (the resolution, for one).
+static display_t __displays[MAX_DISPLAY_COUNT];
+static managed_display_config_t __display_cfgs[MAX_DISPLAY_COUNT];
+// one of each per I2C display. each display is on a bus of its own here (DISPLAY_I2C_INST),
+// so each needs a master. two displays on one bus would share the first one's master.
+static i2c_master_t __i2c_master[BOARD_I2C_COUNT];
+static i2c_slave_t __i2c_slave[DISPLAY_TEST_MAX_I2C_DISPLAYS];
+static i2c_device_t __i2c_slave_device[DISPLAY_TEST_MAX_I2C_DISPLAYS];
+static managed_display_t *__disp = NULL;
+static component_log_t __dbus_log;
+static display_driver_type_t __disp_driver_types[] = DISPLAY_DRIVERS_AVAILABLE;
+static display_bus_interface_t __bus_interfaces[MAX_DISPLAY_COUNT] = DISPLAY_BUS_INTERFACES;
+static display_test_type_t __test_types[] = DISPLAY_TESTS_AVAILABLE;
+#define DISPLAY_TEST_COUNT ARRAY_LEN(__test_types)
+static uint8_t __spi_display_index = 0;
+static uint8_t __i2c_display_index = 0;
 
-static bool __test_ssd1351 = false;
-static bool __test_ssd1306 = false;
-static bool __test_ssd1309 = false;
-static bool __test_st7735 = false;
-static bool __test_st7789v2 = true;
+#define DISPLAY_DRIVER_COUNT ARRAY_LEN(__disp_driver_types)
 
-static bool __test_shapes = true;
-static bool __test_gui = false;
-static bool __test_fonts = false;
+#define FRAME_BUF_TYPE (CFG_MOD_USE_FRAME_BUF ? FRAME_BUF_INIT_TYPE_ALLOC : FRAME_BUF_INIT_TYPE_NONE)
+
+#define FRAME_BUF_CONFIG_ARGS FRAME_BUF_CONFIG(.dma_config = { .use_dma = CFG_MOD_USE_DMA })
+
+static bool __use_perf_counters = false;
+static bool __is_enabled = true;
+static bool __is_stopped = false;
+
 #if HAL_CAPS(PIO) && __RP2__
 static bool __test_pio = CFG_MOD_TEST_PIO;
 display_bus_custom_interface_t *custom_display_interface = NULL;
@@ -130,224 +73,331 @@ static bool __test_pio = false;
 
 static bool __frame_buf_ready = true;
 
-
 static void __frame_buf_dma_finished(event_args_t *eargs);
 static void __test_frame_buf_dma();
 static void __next_frame(event_args_t *eargs);
 
+#define DISPLAY_TEST_NAME(type) \
+    (type == DISPLAY_TEST_FLASH_FILL ? "FLASH_FILL" : \
+    type == DISPLAY_TEST_PIXEL_FLOOD ? "PIXEL_FLOOD" : \
+    type == DISPLAY_TEST_SHAPES ? "SHAPES" : \
+    type == DISPLAY_TEST_GUI ? "GUI" : \
+    type == DISPLAY_TEST_FONTS ? "FONTS" : \
+    type == DISPLAY_TEST_REL_SHAPES ? "REL_SHAPES" : \
+    type == DISPLAY_TEST_INVALID ? "INVALID" : "UNKNOWN")
 
-static void __init_comm() {
-    // TODO: init comm components, messages, etc.
-}
 
-static void __init_spi(uint8_t disp_num) {
-    if (spi == NULL) {
-        spi = board_get_spi(sys.board, DISPLAY_SPI_INST(disp_num));
+#define CONFIGURE_SSD1306_I2C(_cfg) \
+    (_cfg)->driver_type = DISPLAY_DRIVER_SSD1306; \
+    (_cfg)->bus_config.bus_type = DISPLAY_MGR_BUS_TYPE_I2C; \
+    /* assigned as a whole: bus_config.i2c shares its storage with bus_config.spi, which */ \
+    /* is what the config's defaults were written to (see display_mgr_bus_config_t) */ \
+    (_cfg)->bus_config.i2c = DISPLAY_MGR_I2C_CONFIG( \
+        .inst_num = DISPLAY_I2C_INST(__i2c_display_index), \
+        .addr = DISPLAY_I2C_ADDR(__i2c_display_index), \
+        .scl = DISPLAY_PIN_SCL(__i2c_display_index), \
+        .sda = DISPLAY_PIN_SDA(__i2c_display_index), \
+        .master = &__i2c_master[__i2c_display_index], \
+        .slave = &__i2c_slave[__i2c_display_index], \
+        .slave_device = &__i2c_slave_device[__i2c_display_index] \
+    ); \
+    (_cfg)->rotation = DISPLAY_SSD1306_ROTATION; \
+    (_cfg)->display_config.bus_params.log = &__dbus_log; \
+    (_cfg)->frame_buf.type = FRAME_BUF_TYPE; \
+    (_cfg)->frame_buf.config = FRAME_BUF_CONFIG_ARGS; \
+    __i2c_display_index++;
 
-        io_pin_t *sck = NULL;
-        io_pin_t *mosi = NULL;
+#define CONFIGURE_SSD1309_SPI(_cfg) \
+    (_cfg)->driver_type = DISPLAY_DRIVER_SSD1309; \
+    (_cfg)->bus_config.bus_type = DISPLAY_MGR_BUS_TYPE_SPI; \
+    (_cfg)->bus_config.spi.inst_num = __spi_display_index; \
+    (_cfg)->bus_config.spi.master = &spi_master[__spi_display_index]; \
+    (_cfg)->bus_config.spi.slave = &spi_slave[__spi_display_index]; \
+    (_cfg)->bus_config.spi.slave_device = &spi_slave_device[__spi_display_index]; \
+    (_cfg)->bus_config.spi.sck = DISPLAY_PIN_SCK(__spi_display_index); \
+    (_cfg)->bus_config.spi.mosi = DISPLAY_PIN_MOSI(__spi_display_index); \
+    (_cfg)->bus_config.spi.cs = DISPLAY_PIN_CS(__spi_display_index); \
+    (_cfg)->bus_config.spi.dc = DISPLAY_PIN_DC(__spi_display_index); \
+    (_cfg)->bus_config.spi.rst = DISPLAY_PIN_RST(__spi_display_index); \
+    (_cfg)->frame_buf.type = FRAME_BUF_TYPE; \
+    (_cfg)->frame_buf.config = FRAME_BUF_CONFIG_ARGS; \
+    __spi_display_index++;
 
-        // if (!__test_pio) {
-            sck = board_get_pin(sys.board, DISPLAY_PIN_SCK(disp_num), PIN_NUM_SCHEME_GPIO);
-            mosi = board_get_pin(sys.board, DISPLAY_PIN_MOSI(disp_num), PIN_NUM_SCHEME_GPIO);
-        // }
+#define CONFIGURE_SSD1351_SPI(_cfg) \
+    (_cfg)->driver_type = DISPLAY_DRIVER_SSD1351; \
+    (_cfg)->bus_config.bus_type = DISPLAY_MGR_BUS_TYPE_SPI; \
+    (_cfg)->bus_config.spi.inst_num = __spi_display_index; \
+    (_cfg)->bus_config.spi.master = &spi_master[__spi_display_index]; \
+    (_cfg)->bus_config.spi.slave = &spi_slave[__spi_display_index]; \
+    (_cfg)->bus_config.spi.slave_device = &spi_slave_device[__spi_display_index]; \
+    (_cfg)->bus_config.spi.sck = DISPLAY_PIN_SCK(__spi_display_index); \
+    (_cfg)->bus_config.spi.mosi = DISPLAY_PIN_MOSI(__spi_display_index); \
+    (_cfg)->bus_config.spi.cs = DISPLAY_PIN_CS(__spi_display_index); \
+    (_cfg)->bus_config.spi.dc = DISPLAY_PIN_DC(__spi_display_index); \
+    (_cfg)->bus_config.spi.rst = DISPLAY_PIN_RST(__spi_display_index); \
+    (_cfg)->frame_buf.type = FRAME_BUF_TYPE; \
+    (_cfg)->frame_buf.config = FRAME_BUF_CONFIG_ARGS; \
+    __spi_display_index++;
+#define CONFIGURE_ST7735(_cfg) 
+#define CONFIGURE_ST7789_SPI(_cfg) \
+    (_cfg)->driver_type = DISPLAY_DRIVER_ST7789; \
+    (_cfg)->resolution = &SIZE2(DISPLAY_ST7789_WIDTH(__spi_display_index), DISPLAY_ST7789_HEIGHT(__spi_display_index)); \
+    /* the manager's own rotation field: it copies it over display_config.rotation */ \
+    (_cfg)->rotation = DISPLAY_ST7789_ROTATION(__spi_display_index); \
+    (_cfg)->bus_config.bus_type = DISPLAY_MGR_BUS_TYPE_SPI; \
+    (_cfg)->bus_config.spi.inst_num = __spi_display_index; \
+    (_cfg)->bus_config.spi.master = &spi_master[__spi_display_index]; \
+    (_cfg)->bus_config.spi.slave = &spi_slave[__spi_display_index]; \
+    (_cfg)->bus_config.spi.slave_device = &spi_slave_device[__spi_display_index]; \
+    (_cfg)->bus_config.spi.sck = DISPLAY_ST7789_SCK(__spi_display_index); \
+    (_cfg)->bus_config.spi.mosi = DISPLAY_ST7789_SDA(__spi_display_index); \
+    (_cfg)->bus_config.spi.cs = DISPLAY_ST7789_CS(__spi_display_index); \
+    (_cfg)->bus_config.spi.dc = DISPLAY_ST7789_DC(__spi_display_index); \
+    (_cfg)->bus_config.spi.rst = DISPLAY_ST7789_RST(__spi_display_index); \
+    (_cfg)->bus_config.spi.blk = DISPLAY_ST7789_BLK(__spi_display_index); \
+    (_cfg)->display_config.backlight.active_mode = DISPLAY_ST7789_BLK_ACTIVE(__spi_display_index); \
+    (_cfg)->display_config.backlight.level = DISPLAY_ST7789_BLK_LEVEL(__spi_display_index); \
+    (_cfg)->display_config.inversion = DISPLAY_ST7789_INVERSION(__spi_display_index); \
+    (_cfg)->display_config.bus_params.baudrate = DISPLAY_ST7789_BAUDRATE(__spi_display_index); \
+    (_cfg)->display_config.bus_params.log = &__dbus_log; \
+    (_cfg)->frame_buf.type = FRAME_BUF_TYPE; \
+    (_cfg)->frame_buf.config = FRAME_BUF_CONFIG_ARGS; \
+    __spi_display_index++;
 
-        spi_bus_activate_master_mode(spi, sck, mosi, NULL);
-        spi_slave_init(&spi_slave[disp_num], spi, board_get_pin(sys.board, DISPLAY_PIN_CS(disp_num), PIN_NUM_SCHEME_GPIO), 
-            &spi_device[disp_num], "display_spi_slave", NULL);
+
+#define CONFIGURE_DISPLAY_DRIVER_FOR(_type, _iface, _cfg) \
+    if (_type == DISPLAY_DRIVER_SSD1306) { \
+        if (_iface == DISPLAY_BUS_INTERFACE_I2C) { CONFIGURE_SSD1306_I2C(_cfg); } \
+        else fatal(CODE_UNIMPLEMENTED, "display driver type %d with bus interface %d config not implemented", _type, _iface); \
+    } \
+    else if (_type == DISPLAY_DRIVER_SSD1309) { \
+        if (_iface == DISPLAY_BUS_INTERFACE_SPI4 || _iface == DISPLAY_BUS_INTERFACE_SPI3) { CONFIGURE_SSD1309_SPI(_cfg); } \
+        else fatal(CODE_UNIMPLEMENTED, "display driver type %d with bus interface %d config not implemented", _type, _iface); \
+    } \
+    else if (_type == DISPLAY_DRIVER_SSD1351) { \
+        if (_iface == DISPLAY_BUS_INTERFACE_SPI4 || _iface == DISPLAY_BUS_INTERFACE_SPI3) { CONFIGURE_SSD1351_SPI(_cfg); } \
+        else fatal(CODE_UNIMPLEMENTED, "display driver type %d with bus interface %d config not implemented", _type, _iface); } \
+    else if (_type == DISPLAY_DRIVER_ST7735) { CONFIGURE_ST7735(_cfg); } \
+    else if (_type == DISPLAY_DRIVER_ST7789) { \
+        if (_iface == DISPLAY_BUS_INTERFACE_SPI4 || _iface == DISPLAY_BUS_INTERFACE_SPI3) { CONFIGURE_ST7789_SPI(_cfg); } \
+        else fatal(CODE_UNIMPLEMENTED, "display driver type %d with bus interface %d config not implemented", _type, _iface); \
+    } \
+    else fatal(CODE_UNIMPLEMENTED, "display driver type %d with bus interface %d config not implemented", _type, _iface);
+
+
+
+static void __reset_tester(display_tester_t *tester) {
+    tester->test_type = DISPLAY_TEST_NONE;
+    tester->update = NULL;
+    tester->dispose = NULL;
+    tester->context = NULL;
+    tester->hide_draw_stats = false;
+
+    if (tester->state != NULL) {
+        tester->state->test_index = 0;
+        tester->state->fps = 0;
+        tester->state->dps = 0;
+        tester->state->frame_count = 0;
+        tester->state->draw_count = 0;
+        tester->state->frame_elapsed = 0;
+        tester->state->test_elapsed = 0;
+        tester->state->fb_finished_frames = 0;
     }
 }
 
-static void __init_i2c(uint8_t disp_num) {
-    if (i2c == NULL) {
-        i2c = board_get_i2c(sys.board, DISPLAY_I2C_INST(disp_num));
-        i2c_activate(i2c,
-            board_get_pin(sys.board, DISPLAY_PIN_SCL(disp_num), PIN_NUM_SCHEME_GPIO),
-            board_get_pin(sys.board, DISPLAY_PIN_SDA(disp_num), PIN_NUM_SCHEME_GPIO));
-    }
-}
 
-#if HAL_CAPS(PIO)
-static code_t __init_pio(uint8_t disp_num) {
-    try_fail(rp2_pio_display_bus_interface_spi4(&pio_display_interface,
-        board_get_pin(sys.board, DISPLAY_PIN_SCK(disp_num), PIN_NUM_SCHEME_GPIO),
-        board_get_pin(sys.board, DISPLAY_PIN_MOSI(disp_num), PIN_NUM_SCHEME_GPIO), 
-        1.0F));
-    custom_display_interface = &pio_display_interface.display_interface;
-}
-#endif
-
-// 0.96" 80x160 RGB SPI4 waveshare oled
-static void __init_st7735(uint8_t disp_num) {
-    __init_spi(disp_num);
-
-    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num), PIN_NUM_SCHEME_GPIO);
-    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num), PIN_NUM_SCHEME_GPIO);
-    io_pin_t *blk = board_get_pin(sys.board, DISPLAY_PIN_BLK(disp_num), PIN_NUM_SCHEME_GPIO);
-
-
-    // st7735_spi_init(&st7735, spi, 14, 15, 13);
-    // TODO: simply pass in spi_inst or inst_num here instead of making it 2 calls and passing stream
-    st7735_spi_init(&display_test_mod.display, &spi_slave[disp_num], dc, rst, blk, DRAWING_SURFACE_ROTATION_90, &((size2_t){.width = 80, .height = 160}));
-
-    // st7735_init(&st7735, 80, 160, 
-    //     DISPLAY1_ROTATION_90, spi, dc, rst, blk);
-
-    // st7735_set_backlight(&st7735, 1.0);
-
-    display_test_mod.display.set_backlight(&display_test_mod.display, 1.0);
-    // display.set_rotation(&display, DISPLAY1_ROTATION_90);
-    
-    // display = &st7735.base;
-
-}
-
-static void __init_st7789v2(uint8_t disp_num) {
-    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num), PIN_NUM_SCHEME_GPIO);
-    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num), PIN_NUM_SCHEME_GPIO);
-    io_pin_t *blk = NULL; // board_get_pin(sys.board, DISPLAY_PIN_BLK(disp_num), PIN_NUM_SCHEME_GPIO);
-
-#if HAL_CAPS(PIO)
-    if (__test_pio) {
-        io_pin_t *cs = board_get_pin(sys.board, DISPLAY_PIN_CS(disp_num), PIN_NUM_SCHEME_GPIO);
-
-        __init_pio(disp_num);
-        display_config_t config = DISPLAY_CONFIG();
-        config.rotation = DRAWING_SURFACE_ROTATION_90;
-        config.resolution = &(size2_t){.width = 170, .height = 320};
-        config.bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
-        config.bus_params.custom_interface = custom_display_interface;
-        config.bus_params.pins = (io_pin_t*[DBUS_PINS_SPI4_COUNT]){0};
-        config.bus_params.pins[DBUS_PINS_SPI4_DC] = dc;
-        config.bus_params.pins[DBUS_PINS_SPI4_RST] = rst;
-        config.bus_params.pins[DBUS_PINS_SPI4_CS] = cs;
-        st7789v2 = st7789v2_create(&display_test_mod.display, dc, rst, blk, &config);
-    } else 
-#endif
-    {
-        __init_spi(disp_num);
-        st7789v2_spi_init(&st7789v2, &display_test_mod.display, &spi_slave[disp_num], dc, rst, blk, 
-            &DISPLAY_CONFIG(.rotation = DRAWING_SURFACE_ROTATION_90, .resolution = &(size2_t){.width = 170, .height = 320}));
-    }
-    
-    // display_test_mod.display.set_backlight(&display_test_mod.display, 1.0);
-}
-
-// 2.42" 128x64 MONO(white) SPI4 waveshare oled
-static void __init_ssd1309(uint8_t disp_num) {
-    __init_spi(disp_num);
-    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num), PIN_NUM_SCHEME_GPIO);
-    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num), PIN_NUM_SCHEME_GPIO);
-
-    display_config_t params = DISPLAY_CONFIG(.resolution = &(size2_t){.width = 128, .height = 64});
-
-    display_init_spi4(&display_test_mod.display, &display_driver_ssd1309, &spi_slave[disp_num], dc, rst, &params);
-}
-
-// 0.96" 128x64 MONO(yellow/cyan) I2C waveshare oled
-static void __init_ssd1306(uint8_t disp_num) {
-    __init_i2c(disp_num);
-    i2c_dev_init(&ssd1306_i2c, i2c, 0x3CU, I2C_MODE_SLAVE, I2C_FLAG_NONE);
-
-    display_init_i2c(&display_test_mod.display, &display_driver_ssd1306, &ssd1306_i2c, NULL, NULL);
-}
-
-// 1.5" 128x128 RGB SPI4 waveshare OLED
-static void __init_ssd1351(uint8_t disp_num) {
-    __init_spi(disp_num);
-
-    // display_config_t params = {
-    //     .resolution = &(size2_t){.width = 128, .height = 128},
-    //     .bus_params = {
-    //         .
-    //     }
-    // };
-
-    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num), PIN_NUM_SCHEME_GPIO);
-    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num), PIN_NUM_SCHEME_GPIO);
-    display_init_spi4(&display_test_mod.display, &display_driver_ssd1351, &spi_slave[disp_num], dc, rst, NULL);
-}
 
 code_t display_test_init() {
+#if CFG_MOD_ST7789_DIAG
+    return st7789_diag_init();
+#endif
+#if CFG_MOD_SSD1309_DIAG
+    return ssd1309_diag_init();
+#endif
+    // return CODE_SUCCESS;
+
+    if (DISPLAY_TEST_COUNT < 1) {
+        fatal(CODE_UNINITIALIZED, "At least one display test must be enabled");
+    }
+
     // TODO: initialize any components, allocate any memory etc. that the module will need to run
     code_t result = CODE_SUCCESS;
-    uint8_t disp_num = 0; 
 
     sleep_ms(250); // to allow vregs to stabilize?
     
-    __init_comm();
+    try_fail(display_mgr_init(&__display_mgr));
 
-//     display_test_mod.theme = GUI_THEME_DEFAULT();
-    
-// #if GUI_MODE_DEFAULT == GUI_MODE_IMMEDIATE
-//     nuklear_init(&display_test_mod.nuke, &canvas, NULL);
-//     display_test_mod.iface = &display_test_mod.nuke.base.base;
-// #elif GUI_MODE_DEFAULT == GUI_MODE_RETAINED
-// display_test_mod.iface = &display_test_mod.elements.base.base;
-// #endif
+    for (int i = 0; i < DISPLAY_COUNT; i++) {
+        display_driver_type_t driver_type = __disp_driver_types[i];
+        display_bus_interface_t bus_iface = __bus_interfaces[i];
+        // start each display from the defaults, so nothing carries over from the last one
+        managed_display_config_t cfg = MANAGED_DISPLAY_CONFIG(.display = &__displays[i]);
+        CONFIGURE_DISPLAY_DRIVER_FOR(driver_type, bus_iface, &cfg);
 
-//     gui_engine_init(&display_test_mod.gui, display_test_mod.iface, &canvas, NULL);
-
-//     ctrl_mgr_init(sys.board, &CTRL_MGR_CONFIG());
-
-
-    if (__test_ssd1351) {
-        __init_ssd1351(disp_num++);
-    } else if (__test_ssd1306) {
-        __init_ssd1306(disp_num++);
-    } else if (__test_st7735) {
-        __init_st7735(disp_num++);
-    } else if (__test_st7789v2) {
-        __init_st7789v2(disp_num++);
-    } else if (__test_ssd1309) {
-        __init_ssd1309(disp_num++);
-    }
-
-    if (color_mode_bitdepth(display_test_mod.display.surface.color_mode) == 1) {
-        fill_color = COLOR16(0x0000);
-    } else {
-        fill_color = COLOR16(0xffff);
-    }
-
-    canvas_init(&canvas, &display_test_mod.display.surface, &ascii_font);
-    canvas_set_text_wrap(&canvas, TEXT_WRAP_CHAR);
-
-    if (__use_frame_buf) {
-        frame_buf_config_t fb_config = FRAME_BUF_CONFIG();
-        fb_config.use_dma = __use_dma;
-        fb_config.auto_update_dma = __dma_auto_update;
-        fb_config.display = &display_test_mod.display;
-
-        display_test_mod.display.init_frame_buf(&display_test_mod.display, &frame_buf, &fb_config);
-        canvas_set_surface(&canvas, &frame_buf.surface);
-        
-        if (__use_dma) {
-            validates(frame_buf.dma != NULL, "frame_buf dma not initialized");
-            // frame_buf_create_dma(&frame_buf, __dma_auto_update);
-            event_subscribe(&frame_buf.dma->on_finished, __frame_buf_dma_finished, &frame_buf);
-            
-            if (__dma_auto_update) {
-                // dma_ch_irq_set_enabled(frame_buf.dma, true);
-                // event_manager_subscribe(&frame_buf.dma->irq->events, &IRQ_EVENT_TRIGGERED, __frame_buf_dma_finished, NULL);
-                event_subscribe(&frame_buf.write_complete, __next_frame, &frame_buf);
-            }
+        if (cfg.driver_type == DISPLAY_DRIVER_NONE) {
+            error(CODE_INVALID_TYPE, "display %d driver type %d config not implemented", i, driver_type);
+            continue;
         }
+
+        debug("adding display %d with driver type %d...", i, driver_type);
+
+        try_fail(display_mgr_add_display(&__display_mgr, &cfg));
+        managed_display_t *disp = NULL;
+        try_fail(display_mgr_get_display(&__display_mgr, i, &disp));
+
+        validatecsf(disp != NULL, CODE_NOT_FOUND, "display_mgr_get_display returned null display for index %d", i);
+
+        display_tester_t *test = &display_test_mod.display_tests[i];
+        display_test_state_t *state = &display_test_mod.display_state[i];
+        test->state = state;
+        __reset_tester(test);
+
+        event_init(&test->on_completed);
+        event_subscribe(&test->on_completed, __on_test_completed, test);
+
+        state->display_index = i;
+        state->mgd_display = disp;
+
+        disp->display->bus.log->config.threshold = LOG_WARN;
+
+        // TODO: not sure exactly why we're doing this... may have had some logical reason at one point
+        // but not sure now why only mono displays should have inverted colors?
+        if (color_mode_bitdepth(display_get_color_mode(disp->display)) == 1) {
+            state->fill_color = GRAYSCALE(0x00);
+            state->stroke_color = GRAYSCALE(0xff);
+        } else {
+            state->fill_color = GRAYSCALE(0xff);
+            state->stroke_color = GRAYSCALE(0x00);
+        }
+        canvas_init(&state->canvas, disp->frame_buf != NULL ? &disp->frame_buf->surface : &disp->display->surface, NULL);
+        state->canvas.clear_color = state->fill_color;
+        canvas_set_text_wrap(&state->canvas, TEXT_WRAP_CHAR);
+        canvas_fill(&state->canvas, state->fill_color);
+
+        info("successfully added display %d with driver type %d", i, driver_type);
     }
 
-    if (__test_shapes) {
-        shape_test_init();
-    } else if (__test_gui) {
-        gui_test_init();
-    } else if (__test_fonts) {
-        font_test_init();
-    }
-
+    
     return result;
 }
 
-code_t display_test_start() {
-    // TODO: called on first frame when the module should start functioning
+// starts the test at test_index in __test_types (DISPLAY_TESTS_AVAILABLE) on a display
+static code_t __start_test(uint8_t display_index, index_t test_index) {
+    display_tester_t *tester = &display_test_mod.display_tests[display_index];
 
+    if (test_index < 0 || test_index >= DISPLAY_TEST_COUNT) {
+        return error(CODE_INDEX_OUT_OF_RANGE, "test index %d is past the end of DISPLAY_TESTS_AVAILABLE", (int)test_index);
+    }
+
+    code_t result = CODE_NONE;
+
+    // loop through all available tests and attempt to start the one at test_index
+    for (int t = 0; t < DISPLAY_TEST_COUNT; t++) {
+        index_t next_test = (test_index + t) % DISPLAY_TEST_COUNT;
+        display_test_type_t test_type = __test_types[next_test];
+        tester->state->test_index = next_test;
+        tester->test_type = test_type;
+        
+        switch (test_type) {
+            case DISPLAY_TEST_FLASH_FILL:
+                info(">>>> starting flash fill test for display %d", tester->state->display_index);
+                result = flash_fill_test_init(tester);
+                break;
+            case DISPLAY_TEST_PIXEL_FLOOD:
+                info(">>>> starting pixel flood test for display %d", tester->state->display_index);
+                result = px_flood_test_init(tester);
+                break;
+            case DISPLAY_TEST_SHAPES:
+                info(">>>> starting shapes test for display %d", tester->state->display_index);
+                result = shapes_test_init(tester);
+                break;
+            case DISPLAY_TEST_GUI:
+                info(">>>> starting GUI test for display %d", tester->state->display_index);
+                result = gui_test_init(tester);
+                break;
+            case DISPLAY_TEST_FONTS:
+                info(">>>> starting font test for display %d", tester->state->display_index);
+                result = font_test_init(tester);
+                break;
+            case DISPLAY_TEST_REL_SHAPES:
+                info(">>>> starting relative shapes test for display %d", tester->state->display_index);
+                result = rel_shapes_test_init(tester);
+                break;
+            default:
+                tester->test_type = DISPLAY_TEST_NONE;
+                result = error(CODE_INVALID_TYPE, "invalid test type: %d", test_type);
+        }
+
+        if (IS_FAILURE(result)) {
+            warn("display %d: test %d failed to start with code %d. ", tester->state->display_index, test_type, result);
+
+            // end will cleanup any resources from the failed test
+            tester->is_enabled = false;
+            // disabled tester will not attempt to start any more tests within __end_test.
+            try(__end_test(tester));
+        } else {
+            tester->state->canvas.clear_color = tester->state->fill_color;
+            tester->is_enabled = true;
+
+            return result;
+        }
+    }
+
+    // we have looped through all tests and none could start successfully, disable the tester
+    tester->is_enabled = false;
+    // disabled tester will not attempt to start any more tests within __end_test.
+    try(__end_test(tester));
+    return error(CODE_INIT_FAIL , "display %d: all tests failed to start! display tester will be disabled.", tester->state->display_index);
+}
+
+static code_t __end_test(display_tester_t *tester) {
+    display_test_state_t *state = tester->state;
+    // clear anything that was left on the canvas/frame_buf from the previous test
+    canvas_clear(&state->canvas);
+
+    if (tester->state->mgd_display->frame_buf != NULL && frame_buf_is_locked(tester->state->mgd_display->frame_buf)) {
+        // if the frame buffer from the previous test hasn't finished, wait for it to complete
+        try(frame_buf_await(tester->state->mgd_display->frame_buf, TICKS_FROM_SEC(2)));
+    }
+    if (tester->dispose) {
+        tester->dispose(tester);
+    }
+
+    // grab next_index before we reset the tester
+    index_t next_index = (state->test_index + 1) % DISPLAY_TEST_COUNT;
+    __reset_tester(tester);
+
+    if (tester->is_enabled) {
+        // only start the next test if the tester was previously enabled,
+        // otherwise this may have only been called for cleanup.
+
+        // after the last test, go round again
+        if_not_try(__start_test(state->display_index, next_index)) {
+            return error(_os_code, "display %d: test %d did not start", state->display_index, (int)next_index);
+        }
+    }
+
+    return CODE_SUCCESS;
+}
+
+// a test emits on_completed from inside its own update. by the time that call returns
+// here the test's context has been freed and the next test is set up, so a test must
+// return straight after emitting.
+static void __on_test_completed(event_args_t *eargs) {
+    display_tester_t *tester = (display_tester_t *)eargs->sender;
+    try(__end_test(tester));
+}
+
+code_t display_test_start() {
+#if CFG_MOD_ST7789_DIAG
+    return CODE_SUCCESS;
+#endif
+#if CFG_MOD_SSD1309_DIAG
+    return CODE_SUCCESS;
+#endif
+    // TODO: called on first frame when the module should start functioning
+    // return simple_st7789_test();
+    
 #if OS_CAPS(CORE_PERF)
     if (__use_perf_counters) {
         perf_counters_set_enabled(true);
@@ -355,16 +405,23 @@ code_t display_test_start() {
     }
 #endif
 
-    if (__use_frame_buf) {
-        canvas_set_surface(&canvas, &frame_buf.surface);
+    int failed_starts = 0;
+
+    for (int i = 0; i < DISPLAY_COUNT; i++) {
+        if_not_try(__start_test(i, display_test_mod.display_state[i].test_index)) {
+            failed_starts++;
+        }
     }
 
-    if (__use_dma && __dma_auto_update) {
-        // kick off the first update
-        frame_buf_write_to_display(&frame_buf, &display_test_mod.display);
+    if (failed_starts == DISPLAY_COUNT) {
+        return fatal(_os_code, "all display tests failed to start");
+    } else if (failed_starts > 0) {
+        warn("some display tests failed to start");
+        return CODE_PARTIAL_SUCCESS;
+    } else {
+        info("all display tests started successfully");
+        return CODE_SUCCESS;
     }
-
-    return CODE_SUCCESS;
 }
 
 code_t display_test_get_streams(stream_t **send, stream_t **recv) {
@@ -375,144 +432,133 @@ code_t display_test_get_streams(stream_t **send, stream_t **recv) {
     return CODE_SUCCESS;
 }
 
-static void __frame_buf_write() {
-    if (__use_frame_buf && (!__use_dma || (__use_dma && !__dma_auto_update))) {
-        __frame_buf_ready = false;
-        code_t result = frame_buf_write_to_display(&frame_buf, &display_test_mod.display);
-    }
-
-    if (!__use_dma) {
-        __frames_drawn++;
-    }
-}
-
-static void __test_fill() {
-    canvas_fill(&canvas, color16(randu16()));
-}
-
-float backlight = 1.0;
-float backlight_dir = -0.1;
-uint16_t iupdate = 0;
-uint8_t iword = 0;
-char *words[4] = {
-    "hello word",
-    "testing stuff",
-    "and now for something completely different",
-    "fin"
-};
-
-static void __test_text() {
-    if (__test_elapsed > 2.0) {
-        iword++;
-        if (iword >= 4) {
-            iword = 0;
-        }
-        __test_elapsed = 0;
-    }
-
-    char *word = words[iword];
-    
-    canvas_fill(&canvas, fill_color);
-    canvas_draw_text(&canvas, 10, 10, word, GRAYSCALE(255), NULL, &ascii_font, 1, NULL);
-    canvas_draw_text(&canvas, 10, 40, word, GRAYSCALE(255), NULL, &mono_oblique_12pt_7b_font, 1, NULL);
-}
-
-static void __test_backlight() {
-    if (__test_backlight && display_test_mod.display.can_set_backlight(&display_test_mod.display)) {
-        backlight += backlight_dir;
-
-        if (backlight <= 0) {
-            backlight = 0;
-            backlight_dir *= -1;
-        } else if (backlight >= 1) {
-            backlight = 1;
-            backlight_dir *= -1;
-        }
-
-        display_test_mod.display.set_backlight(&display_test_mod.display, backlight);
-    }
-}
-
-static void __frame_buf_dma_finished(event_args_t *eargs) {
-    __frames_drawn++;
-    __frame_buf_ready = true;
-}
-
-static void __run_tests() {
-    if (__test_shapes) {
-        PROF_FUNC(shape_test_update, PROF_GROUP);
-        PROF_FUNC(__frame_buf_write, PROF_GROUP);
-    } else if (__test_gui) {
-        gui_test_update();
-    } else if (__test_fonts) {
-        font_test_update();        
-    } else {
-        error(CODE_INVALID_ACTION, "no test selected");
-    }
-}
-
-static void __next_frame(event_args_t *eargs) {
-    __run_tests();
-}
+static char __label_text_buf[32];
 
 code_t display_test_update() {
-    elapsed_frame += sys.clk.elapsed;
-    elapsed_total += sys.clk.elapsed;
-    frame_count++;
-
-    ctrl_mgr_update();
-
-    if (__test_gui) {
-        prop_set_value(frame_count_prop, &frame_count, 1);
-        prop_set_value(elapsed_total_prop, &elapsed_total, 1);
-        prop_set_value(dpf_prop, &dpf, 1);
+    if (!__is_enabled || __is_stopped) {
+        return CODE_SUCCESS;
     }
+#if CFG_MOD_ST7789_DIAG
+    return st7789_diag_cycle();
+#endif
+#if CFG_MOD_SSD1309_DIAG
+    return ssd1309_diag_cycle();
+#endif
 
-    __frame_elapsed++;
-    __test_elapsed += sys.clk.elapsed;
-
-    if (elapsed_frame >= 1) {
-        fps = (float)__frame_elapsed / elapsed_frame;
-        dps = (float)__frames_drawn / elapsed_frame;
-
-        if (__test_gui) {
-            prop_set_value(fps_prop, &fps, 1);
-            prop_set_value(dps_prop, &dps, 1);
-        } 
-        // else {
-        //     debug("fps: %f", fps);
-        //     debug("dps: %f", dps);
-        // }
-
-        elapsed_frame -= 1.0;
-        __frame_elapsed = 0;
-        __frames_drawn = 0;
-    }
-    
-
-    if (__use_frame_buf && __use_dma) {
-        if (!frame_buf_is_locked(&frame_buf)) {
-            __run_tests();
+    for (int i = 0; i < DISPLAY_COUNT; i++) {
+        display_tester_t *tester = &display_test_mod.display_tests[i];
+        if (!tester->is_enabled) {
+            continue;
         }
-        // if (__frame_buf_ready || __dma_auto_update) {
-        //     __run_tests();
-        // }
-    } else {
-        __run_tests();
-    }
+        tester->state->frame_count++;
+        tester->state->frame_elapsed += sys.clk.elapsed;
+        tester->state->test_elapsed += sys.clk.elapsed;
 
-    dpf = canvas.draw_count;
-    canvas.draw_count = 0;
+        if (tester->state->frame_elapsed >= 1.0) {
+            tester->state->fps = (float)tester->state->frame_count / tester->state->frame_elapsed;
+            tester->state->dps = (float)tester->state->draw_count / tester->state->frame_elapsed;
+            tester->state->frame_elapsed -= 1.0;
+            tester->state->frame_count = 0;
+            tester->state->draw_count = 0;
+        }
+        tester->state->frame_count++;
+        
+        if (tester->state->mgd_display->frame_buf != NULL && frame_buf_is_locked(tester->state->mgd_display->frame_buf)) {
+            float prev_progress = tester->state->fb_progress;
+            tester->state->fb_progress = frame_buf_get_write_progress(tester->state->mgd_display->frame_buf);
+            if (tester->state->fb_progress >= 1.0) {
+                tester->state->fb_finished_frames++;
+                // info("Display test: %s frame buffer write progress: %.2f", DISPLAY_TEST_NAME(test->test_type), test->state->fb_progress);
+            } else if (tester->state->fb_progress != prev_progress) {
+                // info("Display test: %s frame buffer write progress: %.2f", DISPLAY_TEST_NAME(test->test_type), test->state->fb_progress);
+            } else {
+                warn("Display test %s on display %d: frame buffer is locked but write progress has not changed.", DISPLAY_TEST_NAME(tester->test_type), i);
+            }
+
+            if (tester->state->fb_finished_frames >= 20) {
+                // we've reached at least 20 frames with dma at 100% and fb still locked... try to reinit dma?
+                warn("Display test %s on display %d: frame buffer write progress has reached 100%% for over 20 frames but frame buffer is still locked. attempting to reinit DMA.", DISPLAY_TEST_NAME(tester->test_type), i);
+                // try(frame_buf_update(test->state->mgd_display->frame_buf));
+                // try(frame_buf_dma_reinit(test->state->mgd_display->frame_buf));
+            } else if (tester->state->fb_finished_frames == 10) {
+                warn("Display test %s on display %d: frame buffer write progress has reached 100%% for 10 frames but frame buffer is still locked. attempting to unlock it now.", DISPLAY_TEST_NAME(tester->test_type), i);
+                // try(frame_buf_update(test->state->mgd_display->frame_buf));
+            }
+            
+            continue;
+        }
+
+        tester->state->fb_finished_frames = 0;
+
+        if (tester->state->test_elapsed >= MAX_TEST_DURATION_SECONDS) {
+            warn("Display test: %s has exceeded the maximum test duration and will be ended.", DISPLAY_TEST_NAME(tester->test_type));
+            try(__end_test(tester));
+            continue;
+        }
+        
+        if (tester->update != NULL) {
+            code_t result = tester->update(tester);
+            if (IS_FAILURE(result)) {
+                error(_os_code, "Display test: %s failed during update, skipping to next test.", DISPLAY_TEST_NAME(tester->test_type));
+                try(__end_test(tester));
+                continue;
+            } else if (result == CODE_COMPLETED) {
+                info("Display test: %s completed successfully.", DISPLAY_TEST_NAME(tester->test_type));
+                try(__end_test(tester));
+                continue;
+            }
+        }
+        
+        if (tester->test_type == DISPLAY_TEST_NONE) {
+            // test has finished, don't continue drawing it
+            continue;
+        }
+
+        tester->state->draw_count++;
+        tester->state->dpf = tester->state->canvas.draw_count;
+        tester->state->canvas.draw_count = 0;
+
+#if CFG_SHOW_FRAME_STATS
+        snprintf(__label_text_buf, sizeof(__label_text_buf), "FPS: %.2f  DPS: %.2f DPF: %d", tester->state->fps, tester->state->dps, tester->state->dpf);
+        canvas_draw_text(&tester->state->canvas, 0, 0, __label_text_buf, tester->state->stroke_color, NULL, &ascii_font, 1, NULL);
+#endif
+
+        if (tester->state->mgd_display->frame_buf != NULL) {
+            // not through try(): it logs every failure, and CODE_NOT_CONNECTED is expected
+            // on every frame while a display is unplugged
+            code_t write_result = frame_buf_write_to_display(tester->state->mgd_display->frame_buf, tester->state->mgd_display->display);
+            if (write_result == CODE_NOT_CONNECTED) {
+                // the display layer sets it up again when it is back, so keep the test
+                // going and keep sending frames
+                continue;
+            }
+            if (IS_FAILURE(write_result)) {
+                error(write_result, "Display test: %s failed to write frame buffer to display.", DISPLAY_TEST_NAME(tester->test_type));
+                try(__end_test(tester));
+                continue;
+            }
+        }
+    }
 
     return CODE_SUCCESS;
 }
 
 code_t display_test_enable(bool enabled) {
     // TODO: display_test_enable
+    __is_enabled = enabled;
     return CODE_SUCCESS;
 }
 
 code_t display_test_stop() {
     // TODO: called before the module is unloaded, used to clean up any used resources
+    __is_stopped = true;
+
+    for (int i = 0; i < DISPLAY_COUNT; i++) {
+        display_tester_t *tester = &display_test_mod.display_tests[i];
+        if (tester != NULL) {
+            try(__end_test(tester));
+        }
+    }
+
     return CODE_SUCCESS;
 }

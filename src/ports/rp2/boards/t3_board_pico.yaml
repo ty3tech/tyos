@@ -1,5 +1,5 @@
-t3:
-    inherits: rp2xxx.yaml
+board:
+    inherits: t3_board_rp2040.yaml
     specs:
         PICO: 1
         PICO_W: 0

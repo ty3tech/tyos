@@ -11,12 +11,14 @@ static void *__array_iterator_next(iterator_t *itr) {
     container_item_t *item = NULL;
 
     if (itr->dir == ITERATOR_DIR_FORWARD) {
-        if (i < self->count) {
+        if ((i < self->count && itr->item_type != ITERATOR_ITEM_TYPE_INACTIVE) ||
+            (i < self->base.capacity)) {
             itr->state = (ptr_t)(i + 1);
             item = container_get_item(&self->base, i);
         }
     } else if (itr->dir == ITERATOR_DIR_REVERSE) {
-        if (i > 0) {
+        if ((i > 0 && itr->item_type != ITERATOR_ITEM_TYPE_INACTIVE) ||
+            (i < self->base.capacity)) {
             itr->state = (ptr_t)(i - 1);
             item = container_get_item(&self->base, i);
         }
@@ -37,9 +39,9 @@ static void *__array_iterator_next(iterator_t *itr) {
     }
 }
 
-static code_t __array_get_iterator(container_t *container, iterator_t *itr, iterator_target_t target, iterator_dir_t dir) {
+static code_t __array_get_iterator(container_t *container, iterator_t *itr, iterator_target_t target, iterator_item_type_t item_type, iterator_dir_t dir) {
     array_t *self = container->impl;
-    iterator_init(itr, container->impl, __array_iterator_next, target, dir);
+    iterator_init(itr, container->impl, __array_iterator_next, target, item_type, dir);
     if (dir == ITERATOR_DIR_FORWARD) {
         itr->state = (ptr_t)0;
     } else if (dir == ITERATOR_DIR_REVERSE) {

@@ -37,6 +37,7 @@ typedef struct {
     len_t offset;
 } data_selection_t;
 
+// interface for binary data manipulation (ibin). actual implementation may be a reader, writer, etc.
 typedef struct __ibin {
     ibuf_t *data;
     len_t len;
@@ -49,7 +50,9 @@ typedef struct __ibin {
 
 typedef struct {
     ibuf_t *data;
+    // the number of bytes that can be read from this reader's buffer. this is not the same as the underlying buffer size.
     len_t len;
+    // the current read position within the reader's buffer.
     len_t pos; // TODO: should pos be signed so it can be negative? i.e. before reading/writing starts, after reset, etc.
     data_selection_t selection;
     databounds_behavior_t bounds_behavior;
@@ -59,7 +62,9 @@ typedef struct {
 
 typedef struct {
     ibuf_t *data;
+    // the number of bytes that have been written to this writer's buffer. this is not the same as the underlying buffer size.
     len_t len;
+    // the current write position within the writer's buffer.
     len_t pos;
     data_selection_t selection;
     databounds_behavior_t bounds_behavior;
@@ -112,6 +117,7 @@ typedef struct {
         } data;
     };
 } bin_init_t;
+
 
 
 typedef struct {
@@ -168,9 +174,9 @@ ibuf_t *ibuf_wrap(void *buf, len_t len, datatype_t datatype, bool allocd);
 ibuf_t *ibuf_from_memblock(memblock_t block, datatype_t datatype, bool allocd);
 ibuf_t *ibuf_from_sized_array(sized_array_t array, datatype_t datatype, bool allocd);
 ibuf_t *ibuf_from_typed_array(typed_array_t array, bool allocd);
-void ibuf_init(ibuf_t *ibuf, void *buf, len_t len, datatype_t datatype, bool allocd);
+code_t ibuf_init(ibuf_t *ibuf, void *buf, len_t len, datatype_t datatype, bool allocd);
 len_t ibuf_get_len(ibuf_t *buf);
-void ibuf_write(ibuf_t *ibuf, len_t insert_at, len_t len, len_t *buf);
+code_t ibuf_write(ibuf_t *ibuf, len_t insert_at, len_t len, void *buf);
 extern code_t ibuf_resize(ibuf_t *self, len_t new_len);
 extern code_t ibuf_grow(ibuf_t *self, len_t add_len);
 extern code_t ibuf_shrink(ibuf_t *self, len_t sub_len);
@@ -181,8 +187,8 @@ void ibuf_dispose(void *impl);
 
 extern bytes_t *bytes_alloc(len_t len);
 bytes_t *bytes_wrap(byte_t *buf, len_t len, bool allocd);
-void bytes_init(bytes_t *bytes, byte_t *buf, len_t len, bool allocd);
-void bytes_write(bytes_t *bytes, len_t insert_at, len_t len, len_t *buf);
+code_t bytes_init(bytes_t *self, byte_t *buf, len_t len, bool allocd);
+code_t bytes_write(bytes_t *self, len_t insert_at, len_t len, byte_t *buf);
 extern code_t bytes_resize(bytes_t *self, len_t new_len);
 extern code_t bytes_grow(bytes_t *self, len_t add_len);
 extern code_t bytes_shrink(bytes_t *self, len_t sub_len);
@@ -193,8 +199,8 @@ void bytes_dispose(void *impl);
 
 extern blob_t *blob_alloc(len_t len);
 blob_t *blob_wrap(char *buf, len_t len, bool allocd);
-void blob_init(blob_t *bytes, char *buf, len_t len, bool allocd);
-void blob_write(blob_t *bytes, len_t insert_at, len_t len, len_t *buf);
+code_t blob_init(blob_t *self, char *buf, len_t len, bool allocd);
+code_t blob_write(blob_t *self, len_t insert_at, len_t len, char *buf);
 extern code_t blob_resize(blob_t *self, len_t new_len);
 extern code_t blob_grow(blob_t *self, len_t add_len);
 extern code_t blob_shrink(blob_t *self, len_t sub_len);
@@ -211,7 +217,7 @@ code_t bin_unfollow(ibin_t *self);
 
 bin_reader_t *bin_reader_create(ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior);
 bin_reader_t *bin_reader_from(bin_writer_t *writer);
-void bin_reader_init(bin_reader_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior);
+code_t bin_reader_init(bin_reader_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior);
 void bin_reader_reset(bin_reader_t *self, len_t len);
 code_t bin_reader_change_buffer(bin_reader_t *self, ibuf_t *data, len_t len, bool reset);
 code_t bin_reader_select(bin_reader_t *self, len_t row_width, uint8_t bytes_per_unit, len_t offset, databounds_t bounds);
@@ -228,7 +234,7 @@ len_t bin_read_datatype(bin_reader_t *self, datatype_t datatype, ibuf_t *dest);
 
 bin_writer_t *bin_writer_create(ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior);
 bin_writer_t *bin_writer_from(bin_reader_t *reader);
-void bin_writer_init(bin_writer_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior);
+code_t bin_writer_init(bin_writer_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior);
 void bin_writer_reset(bin_writer_t *self, len_t len);
 code_t bin_writer_change_buffer(bin_writer_t *self, ibuf_t *data, len_t len, bool reset);
 code_t bin_write(bin_writer_t *self, void *pvalue, len_t size);
@@ -249,7 +255,7 @@ code_t bin_stream_change_buffers(stream_t *stream, ibuf_t *read_or_shared_buf, i
 void bin_stream_dispose(stream_t *stream, bool keep_stream);
 
 ring_buffer_t *ring_buffer_create(bin_init_t *init);
-void ring_buffer_init(ring_buffer_t *self, bin_init_t *init);
+code_t ring_buffer_init(ring_buffer_t *self, bin_init_t *init);
 bool ring_buffer_can_read(ring_buffer_t *self);
 code_t ring_buffer_write(ring_buffer_t *self, void *pvalue, len_t len);
 code_t ring_buffer_write_byte(ring_buffer_t *self, void *value);

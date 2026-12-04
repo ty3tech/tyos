@@ -105,6 +105,8 @@ code_t board_init(board_t *self, bool init_gpio) {
             pin_config.caps = hal_io_get_pin_caps(&pin_nums);
 
             io_pin_init(&gpio_pins[i], &pin_nums, &pin_config);
+            // TODO: config for how to default GPIO pins? i.e. in/out, high/low, etc.
+            io_pin_config_out(&gpio_pins[i], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
 
             if (init_gpio) {
                 hal_io_pin_init(&self->gpio.pins[i]);
@@ -165,9 +167,8 @@ code_t board_init(board_t *self, bool init_gpio) {
     debug("  BOARD_I2C_COUNT: %i", BOARD_I2C_COUNT);
     self->i2c_bus_cnt = BOARD_I2C_COUNT;
     for (i = 0; i < BOARD_I2C_COUNT; i++) {
-        i2c_t *i2c = &self->i2c[i];
-        i2c->board = self;
-        i2c_init_inst(i2c, i);
+        self->i2c[i].board = self;
+        i2c_bus_init(&self->i2c[i], i);
     }
 #endif
 #if OS_CAPS(IO_UART)
@@ -540,52 +541,68 @@ dma_channel_t *board_get_dma_ch(board_t *self, inst_num_t inst_num) {
     return &self->dma.channels[inst_num];
 }
 
-__attribute__((weak)) code_t board_claim_dma_ch(board_t *self, inst_num_t inst_num, dma_channel_t **dma_out) {
+// Claiming a DMA channel. The framework's claim (self->dma.claims) is the one that counts
+// and is taken and given back here and in dma_ch_release, nowhere else. A port that has its
+// own bookkeeping (an SDK with channel claims) is told through hal_dma_ch_claim and
+// hal_dma_ch_release, and can keep a channel from being handed out at all with
+// hal_dma_ch_is_available.
+code_t board_claim_dma_ch(board_t *self, inst_num_t inst_num, dma_channel_t **dma_out) {
     if (!__validate_initialized(self)) return CODE_UNINITIALIZED;
+    validatec(dma_out != NULL, CODE_NULL_REF);
 
-    if (hw_claims_try(&self->dma.claims, inst_num, true)) {
-        *dma_out = &self->dma.channels[inst_num];
-        debug("dma channel %i claimed", inst_num);
-    } else {
+    if (inst_num >= self->dma.channel_count) {
+        return error(CODE_INVALID_PARAM, "invalid dma channel number: %i", inst_num);
+    }
+
+    dma_channel_t *dma = &self->dma.channels[inst_num];
+
+    if (!hal_dma_ch_is_available(dma)) {
+        return error(CODE_CLAIM_FAIL, "dma channel %i is in use outside the framework", inst_num);
+    }
+
+    if (!hw_claims_try(&self->dma.claims, inst_num, true)) {
         return error(CODE_CLAIM_FAIL, "dma channel %i is already claimed", inst_num);
     }
+
+    if_not_try(hal_dma_ch_claim(dma)) {
+        code_t result = _os_code;
+        hw_claims_try(&self->dma.claims, inst_num, false);
+        return error(result, "dma channel %i could not be claimed in the port", inst_num);
+    }
+
+    *dma_out = dma;
+    debug("dma channel %i claimed", inst_num);
     return CODE_SUCCESS;
 }
 
-__attribute__((weak)) code_t hal_board_claim_available_dma_ch(board_t *self, inst_num_t *ch_out) {
-    if (!__validate_initialized(self)) return CODE_UNINITIALIZED;
-
-    // return first inst from board that isn't in used
-    for (int i = 0; i < self->dma.channel_count; i++) {
-        if (!hw_claims_is_claimed(&self->dma.claims, i)) {
-            *ch_out = i;
-            return CODE_SUCCESS;
-        }
-    }
-    return CODE_RESOURCE_UNAVAILABLE;
-}
-
+// claims the first channel that neither the framework nor the port has in use
 code_t board_claim_available_dma_ch(board_t *self, dma_channel_t **dma_out) {
     if (!__validate_initialized(self)) return CODE_UNINITIALIZED;
+    validatec(dma_out != NULL, CODE_NULL_REF);
 
-    inst_num_t ch_out;
-    code_t result = hal_board_claim_available_dma_ch(self, &ch_out);
-
-    if (result == CODE_SUCCESS) {
-        return board_claim_dma_ch(self, ch_out, dma_out);
-    } else {
-        return error(result, "failed to find available dma channel");
+    for (inst_num_t i = 0; i < self->dma.channel_count; i++) {
+        if (!hw_claims_is_claimed(&self->dma.claims, i) && hal_dma_ch_is_available(&self->dma.channels[i])) {
+            return board_claim_dma_ch(self, i, dma_out);
+        }
     }
+
+    return error(CODE_RESOURCE_UNAVAILABLE, "no dma channel is available");
 }
 
-__attribute__((weak)) code_t board_release_dma_ch(board_t *self, inst_num_t inst_num) {
+// the same as dma_ch_release on the channel: stops and deactivates it if needed, then gives
+// it back in the port and in the framework
+code_t board_release_dma_ch(board_t *self, inst_num_t inst_num) {
     if (!__validate_initialized(self)) return CODE_UNINITIALIZED;
 
-    if (hw_claims_try(&self->dma.claims, inst_num, false)) {
-        return CODE_SUCCESS;
-    } else {
+    if (inst_num >= self->dma.channel_count) {
+        return error(CODE_INVALID_PARAM, "invalid dma channel number: %i", inst_num);
+    }
+
+    if (!hw_claims_is_claimed(&self->dma.claims, inst_num)) {
         return error(CODE_CLAIM_FAIL, "dma channel %i is not claimed", inst_num);
     }
+
+    return dma_ch_release(&self->dma.channels[inst_num]);
 }
 #endif
 
@@ -710,7 +727,7 @@ irq_mask_tr board_get_irq_hardware_mask(board_t *self) {
 #endif
 
 #if OS_CAPS(IO_I2C)
-i2c_t *board_get_i2c(board_t *self, inst_num_t inst) {
+i2c_bus_t *board_get_i2c(board_t *self, inst_num_t inst) {
     if (!__validate_initialized(self)) return NULL;
 
     if (inst >= BOARD_I2C_COUNT) {

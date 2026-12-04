@@ -558,10 +558,10 @@ color_channels_t color_channels_random(bool rand_alpha) {
     return color;
 }
 
-color_t color_random(color_mode_t color_mode) {
+color_t color_random() {
     color_channels_t color = color_channels_random(false);
     color_t result;
-    if (color_channels_convert(&color, color_mode, &result) < CODE_SUCCESS) {
+    if (color_channels_convert(&color, __COLOR_MODE_NATIVE, &result) < CODE_SUCCESS) {
         return COLOR_EMPTY;
     }
     return result;
@@ -714,7 +714,7 @@ code_t color_palette_remove(color_palette_t *palette, void *index) {
 
 code_t color_palette_remove_color(color_palette_t *palette, color_t color) {
     iterator_t it;
-    hashtable_get_iterator(&palette->colors, &it, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_DIR_FORWARD);
+    hashtable_get_iterator(&palette->colors, &it, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_ITEM_TYPE_ACTIVE, ITERATOR_DIR_FORWARD);
     while (iterator_next(&it)) {
         hashtable_entry_t *entry = it.current;
         if (color_equals(*(color_t *)entry->value, color)) {

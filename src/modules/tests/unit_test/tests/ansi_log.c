@@ -2,7 +2,7 @@
 #include "t3/component.h"
 #include "t3/cli.h"
 #include "t3/core/log.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 
 
 #define MIN_CHAR 97

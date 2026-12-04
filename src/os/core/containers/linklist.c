@@ -104,23 +104,36 @@ static void *__linklist_iterator_next(iterator_t *itr) {
 
     if (item == NULL) {
         if (actual_dir == ITERATOR_DIR_FORWARD && self->head != NULL) {
-            itr->state = self->head;
+            if (itr->item_type == ITERATOR_ITEM_TYPE_INACTIVE) {
+                itr->state = self->tail;
+            } else {
+                itr->state = self->head;
+            }
         } else if (actual_dir == ITERATOR_DIR_REVERSE && self->tail != NULL) {
-            itr->state = self->tail;
+            if (itr->item_type == ITERATOR_ITEM_TYPE_ACTIVE) {
+                itr->state = self->tail;
+            } else {
+                // find end of list starting from tail
+                itr->state = __find_end(self, self->tail);
+            }
         } else if (actual_dir == ITERATOR_DIR_REVERSE && self->head != NULL) {
             // if we are looking in reverse and the tail is NULL, then if HEAD is not NULL,
             // it means it is a single item list, so we set the state to head
-            itr->state = self->head;
+            if (itr->item_type == ITERATOR_ITEM_TYPE_ACTIVE) {
+                itr->state = self->head;
+            }
         }
     } else {
         if (actual_dir == ITERATOR_DIR_FORWARD) {
-            if (item == self->tail) {
+            if (item == self->tail && itr->item_type == ITERATOR_ITEM_TYPE_ACTIVE) {
                 itr->state = NULL;
             } else {
                 itr->state = item->next;
             }
         } else if (actual_dir == ITERATOR_DIR_REVERSE) {
-            if (item == self->head) {
+            if (item == self->tail && itr->item_type == ITERATOR_ITEM_TYPE_INACTIVE) {
+                itr->state = NULL;
+            } else if (item == self->head) {
                 itr->state = NULL;
             } else {
                 itr->state = item->prev;
@@ -142,9 +155,9 @@ static void *__linklist_iterator_next(iterator_t *itr) {
     }
 }
 
-static code_t __linklist_get_iterator(container_t *container, iterator_t *itr, iterator_target_t target, iterator_dir_t dir) {
+static code_t __linklist_get_iterator(container_t *container, iterator_t *itr, iterator_target_t target, iterator_item_type_t item_type, iterator_dir_t dir) {
     linklist_t *self = container->impl;
-    iterator_init(itr, self, __linklist_iterator_next, target, dir);
+    iterator_init(itr, self, __linklist_iterator_next, target, item_type, dir);
     iterator_dir_t actual_dir = __linklist_itr_dir(self, dir);
 
     // if (actual_dir == ITERATOR_DIR_FORWARD) {
@@ -928,7 +941,7 @@ static code_t __validate_list_state(linklist_t *self, int retry_count, bool list
     // be missing or in the process of being added/removed, so we want to skip the below validation
     if (!list_in_transition) {
         iterator_t itr;
-        result = container_get_iterator(&self->base, &itr, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_DIR_FORWARD);
+        result = container_get_iterator(&self->base, &itr, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_ITEM_TYPE_ALL, ITERATOR_DIR_FORWARD);
         if (FAILURE) {
             container_error(result, "failed to get iterator for self");
             return result;

@@ -9,20 +9,22 @@
 #if OS_CAPS(CORE_ATOMIC)
 
 
-#define ATOMIC_OPS_POOL_ENABLED 1
-#define LOCKS_POOL_ENABLED 1
 
 
 
 atomic_op_t *atomic_transient_begin();
-atomic_op_t *atomic_transient_begin_timout(ticks_t wait_timeout);
+atomic_op_t *atomic_transient_begin_unsafe();
+atomic_op_t *atomic_transient_begin_timeout(ticks_t wait_timeout);
+atomic_op_t *atomic_transient_begin_unsafe_timeout(ticks_t wait_timeout);
 code_t atomic_transient_end(atomic_op_t *op);
 
 
 atomic_op_t *atomic_op_create();
 code_t atomic_op_init(atomic_op_t *op);
 code_t atomic_op_begin(atomic_op_t *self);
+code_t atomic_op_begin_unsafe(atomic_op_t *self);
 code_t atomic_op_begin_timeout(atomic_op_t *self, ticks_t wait_timeout);
+code_t atomic_op_begin_unsafe_timeout(atomic_op_t *self, ticks_t wait_timeout);
 code_t atomic_op_end(atomic_op_t *self);
 bool atomic_op_is_active(atomic_op_t *self);
 bool atomic_op_is_transient(atomic_op_t *self);
@@ -32,6 +34,8 @@ bool __atomic_ops_initialized();
 
 
 lock_t *lock_create(ptr_t owner);
+// TODO: we have a naming conflict with rp2 sdk...
+code_t lock_initialize(lock_t *self, ptr_t owner);
 code_t lock_copy(lock_t *dest, lock_t *src, ptr_t owner, bool deep_copy);
 code_t lock_reset(lock_t *self, ptr_t owner);
 code_t lock_configure(lock_t *self, ptr_t owner, lock_config_t *config, atomic_op_t **global_op);

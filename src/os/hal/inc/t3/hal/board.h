@@ -43,8 +43,10 @@ typedef struct __board {
     inst_num_t io_pin_cnt;
     gpio_ctrl_t gpio;
 #endif
-#if OS_CAPS(IO_PWM_OUT) && defined(BOARD_PWMOUT_COUNT)
+#if OS_CAPS(IO_PWM_OUT)
+#if defined(BOARD_PWMOUT_COUNT)
     pwm_ctrl_t pwm;
+#endif
 #endif
 #if OS_CAPS(IO_ADC)
     inst_num_t adc_pin_cnt;
@@ -60,7 +62,7 @@ typedef struct __board {
 #endif
 #if OS_CAPS(IO_I2C)
     inst_num_t i2c_bus_cnt;
-    i2c_t i2c[BOARD_I2C_COUNT];
+    i2c_bus_t i2c[BOARD_I2C_COUNT];
 #endif
 #if OS_CAPS(IO_UART)
     inst_num_t uart_cnt;
@@ -90,7 +92,8 @@ extern board_t BOARD_LOCAL;
 extern code_t hal_board_init(board_t *board);
 extern code_t hal_board_after_init(board_t *board);
 #if OS_CAPS(IO_DMA)
-extern code_t hal_board_claim_available_dma_ch(struct __board *self, inst_num_t *dma_ch_out);
+// hal_board_claim_available_dma_ch is gone: the board finds a free channel itself and asks
+// the port through hal_dma_ch_is_available and hal_dma_ch_claim (t3/hal/dma.h).
 #endif
 #if OS_CAPS(IO_CPU)
 extern cpu_core_t *hal_board_get_available_cpu_core(board_t *self);

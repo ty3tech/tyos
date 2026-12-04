@@ -6,6 +6,10 @@ include(${CMAKE_CURRENT_LIST_DIR}/rp2xxx.cmake)
 # 0x20040000 - 0x20042000 = 8KB SRAM, 2 non-striped 4k banks available for anything, e.g. proc stack, etc.
 # # total 264KB SRAM
 
+t3_add_board_specs(BOARD_CPU_COUNT 1)
+t3_add_board_specs(BOARD_CPU1_MODEL "Cortex-M0+")
+t3_add_board_specs(BOARD_CPU1_CORES 2)
+
 t3_add_board_specs(BOARD_ROM_START 0x00000000U)
 t3_add_board_specs(BOARD_ROM_END 0x10000000U)
 t3_add_board_specs(BOARD_FLASH_START 0x10000000U)
@@ -32,7 +36,6 @@ t3_add_board_specs(BOARD_DMA_CTRL_COUNT 1)
 t3_add_board_specs(BOARD_DMA_CH_COUNT 12)
 t3_add_board_specs(BOARD_PWMOUT_COUNT 16)
 t3_add_board_specs(BOARD_IRQ_COUNT 32)
-t3_add_board_specs(BOARD_CPU_COUNT 1)
 t3_add_board_specs(BOARD_CPU_CORE_COUNT 2)
 t3_add_board_specs(BOARD_CLK_COUNT 2)
 t3_add_board_specs(BOARD_PIO_COUNT 2)

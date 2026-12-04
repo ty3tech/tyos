@@ -16,6 +16,19 @@
 #error HAL_TICKS_PER_SEC is not defined
 #endif
 #define TICKS_PER_SEC HAL_TICKS_PER_SEC
+#define TICKS_PER_MS (HAL_TICKS_PER_SEC / 1000)
+#define TICKS_PER_US (HAL_TICKS_PER_SEC / 1000000)
+
+#define TICKS_FROM_US(us) ((us) * TICKS_PER_US)
+#define TICKS_FROM_MS(ms) ((ms) * TICKS_PER_MS)
+#define TICKS_FROM_SEC(sec) ((sec) * TICKS_PER_SEC)
+#define TICKS_FROM_MIN(min) ((min) * 60 * TICKS_PER_SEC)
+#define TICKS_FROM_HOUR(hour) ((hour) * 3600 * TICKS_PER_SEC)
+#define TICKS_TO_US(ticks) ((ticks) / TICKS_PER_US)
+#define TICKS_TO_MS(ticks) ((ticks) / TICKS_PER_MS)
+#define TICKS_TO_SEC(ticks) ((ticks) / TICKS_PER_SEC)
+#define TICKS_TO_MIN(ticks) ((ticks) / (60 * TICKS_PER_SEC))
+#define TICKS_TO_HOUR(ticks) ((ticks) / (3600 * TICKS_PER_SEC))
 
 typedef float freq_base_t;
 #if OS_CAPS(CORE_PLOT)
@@ -145,6 +158,9 @@ void sleep_us(llen_t us);
 #endif
 void wait_ticks(ticks_t ticks);
 void wait_time(time_base_t time, time_prec_t prec);
+void wait_ms(time_base_t ms);
+void wait_us(time_base_t us);
+void wait_sec(time_base_t sec);
 
 //**** PREC TIME ****//
 void ptime_convert(ptime_t *from, ptime_t *to);
@@ -182,10 +198,12 @@ ticks_t stopwatch_timer_remaining(stopwatch_timer_t *self);
 
 
 
-//======== ASYNC_ALARM ========//
-void async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void *state);
-code_t async_alarm_set_abs(async_alarm_t *self, ticks_t abs_time);
-code_t async_alarm_set_rel(async_alarm_t *self, ticks_t rel_start);
+//**** ASYNC_ALARM ****//
+code_t async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void *state);
+code_t async_alarm_start_abs(async_alarm_t *self, ticks_t abs_time);
+code_t async_alarm_start_rel(async_alarm_t *self, ticks_t rel_start);
+code_t async_alarm_start(async_alarm_t *self, ticks_t start_time, time_measure_t measure);
+ticks_t async_alarm_hal_callback(async_alarm_t *alarm);
 void async_alarm_cancel(async_alarm_t *self);
 void async_alarm_dispose(async_alarm_t *self);
 

@@ -1,0 +1,14 @@
+cpu:
+    id: arm_cortex_m0plus
+    brand: "arm"
+    model: "cortex_m0plus"
+    name: "Cortex M0+"
+    core_count: 2
+    clock_speed: 133000000
+    architecture: "ARMv6-M"
+    instruction_set: "thumb16"
+    fpu: false
+    mpu: false
+    dsp: false
+    register_width: 32
+    register_count: 8

@@ -442,6 +442,7 @@ void gui_element_init(gui_element_t *self, gui_params_t *params) {
     self->scene = params->scene;
     self->parent = params->parent;
     self->impl = params->impl;
+    self->dispose = params->dispose;
 
     self->draw = params->draw ? params->draw : __gui_element_draw;
     self->update = params->update ? params->update : __gui_element_update;
@@ -614,15 +615,15 @@ static void __gui_shape_calc_shape_bounds(gui_shape_t *self) {
         // shape is in percentage of container size
         gui_bounds_t *bounds = &self->elem->bounds;
 
-        bounds2f_t pct_bounds = shapef_bounds(&self->shape);
-        self->shape_bounds.size.width = bounds->inner.size.width * pct_bounds.size.x;
-        self->shape_bounds.size.height = bounds->inner.size.height * pct_bounds.size.y;
+        bounds2f_t pct_bounds = shape_get_boundsf(&self->shape);
+        self->shape_get_bounds.size.width = bounds->inner.size.width * pct_bounds.size.x;
+        self->shape_get_bounds.size.height = bounds->inner.size.height * pct_bounds.size.y;
 
-        self->shape_bounds.pos.x = bounds->inner.pos.x + (bounds->inner.size.width * pct_bounds.pos.x);
-        self->shape_bounds.pos.y = bounds->inner.pos.y + (bounds->inner.size.height * pct_bounds.pos.y);
+        self->shape_get_bounds.pos.x = bounds->inner.pos.x + (bounds->inner.size.width * pct_bounds.pos.x);
+        self->shape_get_bounds.pos.y = bounds->inner.pos.y + (bounds->inner.size.height * pct_bounds.pos.y);
     } else {
         // shape is absolute size
-        self->shape_bounds = shape_bounds(&self->shape);
+        self->shape_get_bounds = shape_get_bounds(&self->shape);
     }
 }
 
@@ -641,7 +642,7 @@ static size2_t __gui_shape_measure_content(gui_element_t *elem) {
     __gui_shape_calc_shape_bounds(self);
 
     // we take the the size of the shape and content, and return a size that is the max of the two
-    size2_t size = self->shape_bounds.size;
+    size2_t size = self->shape_get_bounds.size;
 
     if (self->base.child_count > 0) {
         size2_t content_size = __gui_container_measure_content(elem);
@@ -666,14 +667,14 @@ static size2_t __gui_shape_measure_content(gui_element_t *elem) {
         }
     } else {
         if (scaling == GUI_SHAPE_SCALE_SHAPE || scaling == GUI_SHAPE_SCALE_AUTO) {
-            size = self->shape_bounds.size;
+            size = self->shape_get_bounds.size;
         } else {
             size = SIZE2_ZERO;
         }
     }
     
     // if (self->base.child_count == 0 && display_mode == GUI_STYLE_DISPLAY_INLINE) {
-    //     return self->shape_bounds.size;
+    //     return self->shape_get_bounds.size;
     // } else {
     //     return __gui_container_measure_content(elem);
     // }
@@ -707,7 +708,7 @@ static void __gui_shape_calc_layout_size(gui_element_t *elem, gui_element_t *pre
         if (self->scaling_mode == GUI_SHAPE_SCALE_AUTO) {
             scaling = GUI_SHAPE_SCALE_ELEMENT;
         }
-        // if (!size2_eq(self->shape_bounds.size, elem->bounds.content.size)) {
+        // if (!size2_eq(self->shape_get_bounds.size, elem->bounds.content.size)) {
         //     shape_resize(&self->shape, elem->bounds.content.size);
         // }
     }
@@ -715,25 +716,25 @@ static void __gui_shape_calc_layout_size(gui_element_t *elem, gui_element_t *pre
     if (scaling == GUI_SHAPE_SCALE_SHAPE) {
         // scale the shape to the container size
         shape_resize(&self->shape, elem->bounds.content.size);
-        self->shape_bounds.size = elem->bounds.content.size;
+        self->shape_get_bounds.size = elem->bounds.content.size;
     } else if (scaling == GUI_SHAPE_SCALE_ELEMENT) {
         // scale the container to the shape size
-        elem->bounds.content.size = self->shape_bounds.size;
+        elem->bounds.content.size = self->shape_get_bounds.size;
     }
 
     
 
-    if (!size2_eq(self->shape_bounds.size, elem->bounds.content.size)) {
+    if (!size2_eq(self->shape_get_bounds.size, elem->bounds.content.size)) {
         shape_resize(&self->shape, elem->bounds.content.size);
-        self->shape_bounds.size = elem->bounds.content.size;
+        self->shape_get_bounds.size = elem->bounds.content.size;
     }
 
-    // if (!pt2_eq(self->shape_bounds.pos, elem->bounds.content.pos)) {
+    // if (!pt2_eq(self->shape_get_bounds.pos, elem->bounds.content.pos)) {
         shape_offset(&self->shape, (pt2_t){
-            .x = elem->bounds.content.pos.x - self->shape_bounds.pos.x,
-            .y = elem->bounds.content.pos.y - self->shape_bounds.pos.y,
+            .x = elem->bounds.content.pos.x - self->shape_get_bounds.pos.x,
+            .y = elem->bounds.content.pos.y - self->shape_get_bounds.pos.y,
         });
-        // self->shape_bounds.pos = elem->bounds.content.pos;
+        // self->shape_get_bounds.pos = elem->bounds.content.pos;
     // }
 }
 
@@ -995,12 +996,21 @@ static code_t __gui_scene_dispose(gui_scene_t *scene) {
     return CODE_UNHANDLED;
 }
 
-void gui_interface_elements_init(gui_interface_elements_t *self) {
-    gui_interface_retained_init(&self->base, GUI_IMPL_ELEMENTS);
-    self->base.impl = self;
+static void __gui_interface_elements_dispose(gui_interface_t *iface) {
+    gui_interface_elements_t *self = (gui_interface_elements_t *)iface->impl;
+    // Dispose of any resources specific to the elements interface here
 }
 
-void gui_scene_elements_init(gui_scene_elements_t *self, char *name, gui_theme_t *theme) {
+code_t gui_interface_elements_init(gui_interface_elements_t *self) {
+    try_fail(gui_interface_retained_init(&self->base, GUI_IMPL_ELEMENTS));
+    self->base.impl = self;
+    self->base.base.dispose = __gui_interface_elements_dispose;
+    return CODE_SUCCESS;
+}
+
+code_t gui_scene_elements_init(gui_scene_elements_t *self, char *name, gui_theme_t *theme) {
+    validate_not_null(self);
+    
     gui_scene_config_t base_config = GUI_SCENE_CONFIG();
     base_config.gui_type = GUI_IMPL_ELEMENTS;
     base_config.theme = theme;
@@ -1010,7 +1020,7 @@ void gui_scene_elements_init(gui_scene_elements_t *self, char *name, gui_theme_t
     base_config.on_scene_draw = __gui_scene_draw;
     base_config.on_scene_dispose = __gui_scene_dispose;
 
-    gui_scene_retained_init(&self->base, &gui_interface_elements_inst.base, name, &base_config);
+    try_fail(gui_scene_retained_init(&self->base, &gui_interface_elements_inst.base, name, &base_config));
     self->base.impl = self;
     self->active_element = NULL;
 
@@ -1027,6 +1037,8 @@ void gui_scene_elements_init(gui_scene_elements_t *self, char *name, gui_theme_t
     
     self->root.elem = &self->root.base.base;
     gui_container_init(&self->root.base, &params);
+
+    return CODE_SUCCESS;
 }
 
 void gui_scene_add_element(gui_scene_elements_t *self, gui_element_t *elem) {

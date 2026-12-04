@@ -48,6 +48,7 @@ typedef struct {
     impl_t impl;
 } atomic_op_t;
 
+// TODO: document difference between atomic_ops and locks, and the use cases for each.
 typedef struct {
     lock_type_t type;
     lock_scope_t scope;

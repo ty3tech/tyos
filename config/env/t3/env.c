@@ -1,5 +1,5 @@
 #include "env.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 // #include "t3/modules/tests/blink/module.h"
 // #include "t3/modules/tests/unit_test/module.h"
 // #include "t3/modules/tests/wifi/module.h"

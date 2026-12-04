@@ -9,37 +9,6 @@
 
 #if OS_CAPS(IC_DISPLAY_MGR)
 
-// BACKLIGHT
-#define DISPLAY0_PIN_BLK 15
-// RESET
-#define DISPLAY0_PIN_RST 14
-// SPI
-#define DISPLAY0_SPI_INST 1
-#define DISPLAY0_PIN_CS 13
-#define DISPLAY0_PIN_SCK 10
-#define DISPLAY0_PIN_MOSI 11
-#define DISPLAY0_PIN_DC 12
-// I2C
-#define DISPLAY0_I2C_INST 0
-#define DISPLAY0_PIN_SDA 4
-#define DISPLAY0_PIN_SCL 5
-
-
-// BACKLIGHT
-#define DISPLAY1_PIN_BLK 15
-// RESET
-#define DISPLAY1_PIN_RST 9
-// SPI
-#define DISPLAY1_SPI_INST 0
-#define DISPLAY1_PIN_CS 13
-#define DISPLAY1_PIN_SCK 14
-#define DISPLAY1_PIN_MOSI 15
-#define DISPLAY1_PIN_DC 22
-// I2C
-#define DISPLAY1_I2C_INST 1
-#define DISPLAY1_PIN_SDA 2
-#define DISPLAY1_PIN_SCL 3
-
 
 typedef enum {
     DISPLAY_MGR_BUS_TYPE_NONE = 0,
@@ -53,6 +22,7 @@ typedef enum {
 
 typedef struct {
     inst_num_t inst_num;
+    spi_bus_t *bus;
     inst_num_t sck;
     inst_num_t mosi;
     inst_num_t miso;
@@ -60,11 +30,14 @@ typedef struct {
     inst_num_t dc;
     inst_num_t rst;
     inst_num_t blk;
-    spi_slave_t *spi_slave;
-    spi_device_t *spi_dev;
+    io_pin_active_mode_t cs_active_mode;
+    spi_master_t *master;
+    spi_slave_t *slave;
+    spi_device_t *slave_device;
 } display_mgr_spi_config_t;
 #define DISPLAY_MGR_SPI_CONFIG_DEFAULT \
     .inst_num = INST_NUM_INVALID, \
+    .bus = NULL, \
     .sck = INST_NUM_INVALID, \
     .mosi = INST_NUM_INVALID, \
     .miso = INST_NUM_INVALID, \
@@ -72,31 +45,46 @@ typedef struct {
     .dc = INST_NUM_INVALID, \
     .rst = INST_NUM_INVALID, \
     .blk = INST_NUM_INVALID, \
-    .spi_slave = NULL, \
-    .spi_dev = NULL
+    .cs_active_mode = IO_PIN_ACTIVE_LOW, \
+    .master = NULL, \
+    .slave_device = NULL, \
+    .slave = NULL
 #define DISPLAY_MGR_SPI_CONFIG(...) CONFIG(display_mgr_spi_config_t, DISPLAY_MGR_SPI_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
+// the I2C counterpart of display_mgr_spi_config_t.
+//  - bus: the bus to use. NULL = the board's instance inst_num.
+//  - scl, sda: pin numbers. INST_NUM_INVALID = the pins the bus already has, or the
+//    port's default pins for the instance.
+//  - rst: the display's reset pin, for modules that bring it out. INST_NUM_INVALID = none.
+//  - master: storage for the bus's master. NULL = the master the bus already has (an
+//    I2C bus is often shared with other devices), or a newly allocated one.
+//  - slave, slave_device: storage for the display as a device on the bus. NULL = allocated.
+// the manager writes the bus, master, slave and device it ended up using back into the config.
 typedef struct {
     inst_num_t inst_num;
+    i2c_bus_t *bus;
     inst_num_t scl;
     inst_num_t sda;
-    inst_num_t dc;
     inst_num_t rst;
     inst_num_t blk;
-    flags8_t flags;
+    i2c_slave_flag_t flags;
     i2c_addr_t addr;
-    i2c_dev_t *i2c_dev;
+    i2c_master_t *master;
+    i2c_slave_t *slave;
+    i2c_device_t *slave_device;
 } display_mgr_i2c_config_t;
 #define DISPLAY_MGR_I2C_CONFIG_DEFAULT \
     .inst_num = INST_NUM_INVALID, \
+    .bus = NULL, \
     .scl = INST_NUM_INVALID, \
     .sda = INST_NUM_INVALID, \
-    .dc = INST_NUM_INVALID, \
     .rst = INST_NUM_INVALID, \
     .blk = INST_NUM_INVALID, \
-    .flags = I2C_FLAG_NONE, \
+    .flags = I2C_SLAVE_FLAG_NONE, \
     .addr = 0x3CU, \
-    .i2c_dev = NULL
+    .master = NULL, \
+    .slave = NULL, \
+    .slave_device = NULL
 #define DISPLAY_MGR_I2C_CONFIG(...) CONFIG(display_mgr_i2c_config_t, DISPLAY_MGR_I2C_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 #if HAL_CAPS(PIO)
@@ -110,6 +98,14 @@ typedef struct {
     .pio_display_interface = NULL
 #define DISPLAY_MGR_PIO_CONFIG(...) CONFIG(display_mgr_pio_config_t, DISPLAY_MGR_PIO_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
+// spi, i2c and pio share their storage (a union), so only the one that bus_type names
+// holds anything meaningful. DISPLAY_MGR_BUS_CONFIG() leaves the SPI defaults in it.
+// for another bus type, assign that member as a whole so that every field of it gets
+// its default:
+//     cfg.bus_config.bus_type = DISPLAY_MGR_BUS_TYPE_I2C;
+//     cfg.bus_config.i2c = DISPLAY_MGR_I2C_CONFIG(.inst_num = 0, .addr = 0x3c);
+// setting single i2c fields on top of the SPI defaults leaves the rest holding
+// whatever the SPI defaults put in those bytes.
 typedef struct {
     display_mgr_bus_type_t bus_type;
     // display_bus_config_t bus_params;
@@ -138,6 +134,7 @@ typedef struct {
     .spi = DISPLAY_MGR_SPI_CONFIG()
 #define DISPLAY_MGR_BUS_CONFIG(...) CONFIG(display_mgr_bus_config_t, DISPLAY_MGR_BUS_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
+// TODO: rename to managed_display_config_t
 typedef struct {
     display_driver_type_t driver_type;
     drawing_surface_rotation_t rotation;
@@ -148,8 +145,8 @@ typedef struct {
     display_t *display;
     impl_t *display_impl;
     frame_buf_init_args_t frame_buf;
-} display_mgr_display_config_t;
-#define DISPLAY_MGR_DISPLAY_CONFIG_DEFAULT \
+} managed_display_config_t;
+#define MANAGED_DISPLAY_CONFIG_DEFAULT \
     .driver_type = DISPLAY_DRIVER_NONE, \
     .rotation = DRAWING_SURFACE_ROTATION_0, \
     .resolution = NULL, \
@@ -159,7 +156,7 @@ typedef struct {
     .frame_buf = FRAME_BUF_INIT_ARGS_NONE, \
     .display = NULL, \
     .display_impl = NULL
-#define DISPLAY_MGR_DISPLAY_CONFIG(...) CONFIG(display_mgr_display_config_t, DISPLAY_MGR_DISPLAY_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+#define MANAGED_DISPLAY_CONFIG(...) CONFIG(managed_display_config_t, MANAGED_DISPLAY_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 typedef struct {
     display_t *display;
@@ -176,8 +173,8 @@ typedef struct {
 
 
 code_t display_mgr_init(display_mgr_t *self);
-code_t display_mgr_add_display(display_mgr_t *self, display_mgr_display_config_t *config);
-code_t display_mgr_get_display(display_mgr_t *self, sindex_t index, display_t **out_display);
+code_t display_mgr_add_display(display_mgr_t *self, managed_display_config_t *config);
+code_t display_mgr_get_display(display_mgr_t *self, sindex_t index, managed_display_t **out_display);
 sindex_t display_mgr_get_display_index(display_mgr_t *self, display_t *display);
 managed_display_t *display_mgr_get_default(display_mgr_t *self);
 code_t display_mgr_set_default(display_mgr_t *self, display_t *display);
@@ -185,19 +182,19 @@ code_t display_mgr_set_default(display_mgr_t *self, display_t *display);
 drawing_surface_t *managed_display_get_surface(managed_display_t *md);
 
 #if OS_CAPS(IC_DISPLAYS_SSD1306)
-code_t display_mgr_add_ssd1306_i2c(display_mgr_t *self, display_mgr_display_config_t *config);
+code_t display_mgr_add_ssd1306_i2c(display_mgr_t *self, managed_display_config_t *config);
 #endif
 #if OS_CAPS(IC_DISPLAYS_SSD1309)
-code_t display_mgr_add_ssd1309_spi(display_mgr_t *self, display_mgr_display_config_t *config);
+code_t display_mgr_add_ssd1309_spi(display_mgr_t *self, managed_display_config_t *config);
 #endif
 #if OS_CAPS(IC_DISPLAYS_SSD1351)
-code_t display_mgr_add_ssd1351_spi(display_mgr_t *self, display_mgr_display_config_t *config);
+code_t display_mgr_add_ssd1351_spi(display_mgr_t *self, managed_display_config_t *config);
 #endif
 #if OS_CAPS(IC_DISPLAYS_ST7735)
-code_t display_mgr_add_st7735_spi(display_mgr_t *self, display_mgr_display_config_t *config);
+code_t display_mgr_add_st7735_spi(display_mgr_t *self, managed_display_config_t *config);
 #endif
 #if OS_CAPS(IC_DISPLAYS_ST7789v2)
-code_t display_mgr_add_st7789v2_spi(display_mgr_t *self, display_mgr_display_config_t *config);
+code_t display_mgr_add_st7789v2_spi(display_mgr_t *self, managed_display_config_t *config);
 #endif
 
 #endif

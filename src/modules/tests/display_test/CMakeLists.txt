@@ -62,9 +62,15 @@ t3_inc_resx(
 set(impl_sources
     module.c
     display_test.c
+    flash_fill.c
+    px_flood.c
     gui_test.c
     font_test.c
     shapes_test.c
+    rel_shapes_test.c
+    simple_st7789.c
+    st7789_diag.c
+    ssd1309_diag.c
 )
 
 t3_create_module()

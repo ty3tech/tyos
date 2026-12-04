@@ -97,5 +97,30 @@ irq_mask_tr hal_irq_get_enabled_mask() {
 }
 
 
+
+static bool __irq_state_saved = false;
+static volatile uint32_t __irq_iser_state = 0;
+
+code_t hal_irq_disable_all() {
+    if (__irq_state_saved) {
+        return error(CODE_INVALID_STATE, "hal_irq_disable_all: irq state has already been saved, must call hal_irq_enable_all before calling hal_irq_disable_all again");
+    }
+    __irq_iser_state = nvic_hw->iser; // save current state
+    __irq_state_saved = true;
+    nvic_hw->iser = 0; // disable all interrupts
+    return CODE_SUCCESS;
+}
+
+code_t hal_irq_enable_all() {
+    if (!__irq_state_saved) {
+        return error(CODE_INVALID_STATE, "hal_irq_enable_all: irq state was not previously saved by calling hal_irq_disable_all");
+    }
+    nvic_hw->iser = __irq_iser_state; // restore previous state
+    __irq_iser_state = 0;
+    __irq_state_saved = false;
+    return CODE_SUCCESS;
+}
+
+
 #endif
 #endif

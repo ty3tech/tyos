@@ -1,4 +1,4 @@
-#include "t3/t3_config.h"
+#include "t3_common.h"
 #include "t3/mem.h"
 #include "t3/hal/sys.h"
 #include "t3/core/mem.h"
@@ -15,8 +15,8 @@
 // .text
 // #define __STATIC_FLASH_ALLOCD 326788
 
-volatile static const size_t __STATIC_MEM_ALLOCD = 53964;
-volatile static const size_t __STATIC_FLASH_ALLOCD = 1340212;
+volatile static const size_t __STATIC_MEM_ALLOCD = 61564;
+volatile static const size_t __STATIC_FLASH_ALLOCD = 1346472;
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
 #define __BOARD_HEAP_START (BOARD_RAM_START + __STATIC_MEM_ALLOCD)
@@ -1309,8 +1309,11 @@ static void __init_mem(void *args) {
     if (__mem_init_status != INITIALIZATION_STATUS_UNINITIALIZED) return;
     __mem_init_status = INITIALIZATION_STATUS_INITIALIZING;
 
+    mem_set_def_allocator(&alloc_std);
+
     if (__STATIC_MEM_ALLOCD == 0 || __STATIC_FLASH_ALLOCD == 0) {
-        fatal(CODE_INVALID_STATE, "!! static memory not calculated, build may require re-compilation");
+#warning "__STATIC_MEM_ALLOCD or __STATIC_FLASH_ALLOCD is 0, build may require re-compilation. mem location and type checking will not function properly."
+        // fatal(CODE_INVALID_STATE, "!! static memory not calculated, build may require re-compilation");
         return;
     }
 
@@ -1325,6 +1328,9 @@ static void __init_mem(void *args) {
     // component_log_init(&__log, &mem, "mem", &log_config);
     
         // use std alloc functions since os_alloc functions rely on this hashtable
+
+
+#if TRACK_ALLOCS
     hashtable_config_t config = HASHTABLE_CONFIG(
         debug_name_init("mem_allocs")
         .key_type = HASHTABLE_KEY_PTR        
@@ -1335,12 +1341,10 @@ static void __init_mem(void *args) {
     config.lock.type = LOCK_TYPE_MUTEX;
 #endif
 
-#if TRACK_ALLOCS
     hashtable_init(&__allocs, &config);
 #endif
     // debug("mem initialized, using default allocator: alloc_os");
     // mem_set_def_allocator(&alloc_os);
-    mem_set_def_allocator(&alloc_std);
     __alloc_stats_init(__unlock_stats(&alloc_os));
     __alloc_stats_init(__unlock_stats(&alloc_std));
 

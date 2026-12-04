@@ -65,7 +65,7 @@
 })
 #define BASE_CONFIG(_TYPE) __CONCAT(_TYPE, _CONFIG_DEFAULT)
 
-
+#define ARRAY_LEN(_a) (_a == NULL ? 0 : (sizeof(_a) / sizeof(_a[0])))
 
 
 
@@ -152,6 +152,13 @@ extern int _native_code;
     hal_if_not_try(_expr) return _os_code
 #define hal_try(_expr) \
     _try_hal(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr)
+// try_cleanup evaluates the expression and if it fails, sets the result to the current _os_code and jumps to the cleanup label.
+// expects a variable named 'result' to be defined in the current scope and a 'cleanup' label to jump to on failure.
+#define try_cleanup(_expr) \
+    if_not_try(_expr) { \
+        result = _os_code; \
+        goto cleanup; \
+    }
 #define try_catch(_expr, _catch) \
     _os_code = _expr;  \
     _native_code = hal_sys_translate_os_code(_os_code);  \
@@ -274,16 +281,26 @@ extern code_t fatal(code_t code, char *msg, ...);
 extern len_t len(void *parray, size_t item_size);
 
 // TODO: should these be turned off in release?
+// validation macros check one or more conditions each and return an error code if the condition fails
+// these macros require that the calling function returns a code_t value.
 #define fail(_cond) if (_cond) return error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond)
 #define validateq(_cond) if (!(_cond)) return CODE_VALIDATION_FAILURE
 #define validate(_cond) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond)
+#define __validate_not_null(_cond) if ((_cond) == NULL) return error(CODE_NULL_REF, "null reference assert failed: "#_cond);
+#define validate_not_null(...) do { CALL_MACRO_FOR_EACH(__validate_not_null, ##__VA_ARGS__) } while(0)
+#define __validate_null(_cond) if ((_cond) != NULL) return error(CODE_NULL_REF, "not-null reference assert failed: "#_cond);
+#define validate_null(...) do { CALL_MACRO_FOR_EACH(__validate_null, ##__VA_ARGS__) } while(0)
+#define __if_any_null(_cond) if ((_cond) == NULL) { _os_code = error(CODE_NULL_REF, "null reference assert failed: "#_cond); break; }
+#define if_any_null(...) do { CALL_MACRO_FOR_EACH(__if_any_null, ##__VA_ARGS__) } while(0); if (_os_code < CODE_SUCCESS) 
+#define __if_all_null(_cond) if ((_cond) != NULL) { _os_code = CODE_NULL_REF; } else { _os_code = CODE_SUCCESS; }
+#define if_all_null(...) do { CALL_MACRO_FOR_EACH(__if_all_null, ##__VA_ARGS__) } while(0); if (_os_code < CODE_SUCCESS) 
 #define validates(_cond, _msg) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, _msg)
 #define validatesf(_cond, _msg, ...) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, _msg, __VA_ARGS__)
 #define validatec(_cond, _code) if (!(_cond)) return error(_code, "assert failed: "#_cond)
 #define validatecs(_cond, _code, _msg) if (!(_cond)) return error(_code, _msg)
 #define validatecsf(_cond, _code, _msg, ...) if (!(_cond)) return error(_code, _msg, __VA_ARGS__)
 #define validate_alloc(_ptr) if (_ptr == NULL) return error(CODE_ALLOC_FAIL, "failed to allocate memory for "#_ptr)
-#define validate_allocn(_ptr) if (_ptr == NULL) error(CODE_ALLOC_FAIL, "failed to allocate memory for "#_ptr); return NULL
+#define validate_allocn(_ptr) if (_ptr == NULL) { error(CODE_ALLOC_FAIL, "failed to allocate memory for "#_ptr); return NULL; }
 #define __validate(_cond) if (_cond) { _os_code = CODE_SUCCESS; } else { _os_code = CODE_VALIDATION_FAILURE; }
 #define if_validate(_cond) __validate(_cond) if (_os_code >= CODE_SUCCESS)
 #define if_not_validate(_cond) __validate(_cond) if (_os_code < CODE_SUCCESS)
@@ -293,7 +310,28 @@ extern len_t len(void *parray, size_t item_size);
 #define if_validate_seq(...) do { CALL_MACRO_FOR_EACH(__if_validate_seq_member, ##__VA_ARGS__) break; } while(0); if (_os_code >= CODE_SUCCESS)
 #define __validate_seq_member(_cond) validate(_cond);
 #define validate_seq(...) do { CALL_MACRO_FOR_EACH(__validate_seq_member, ##__VA_ARGS__) } while(0)
+#define __validate_one_member(_cond) if_validate(_cond) { break; }
+#define validate_one(...) do { CALL_MACRO_FOR_EACH(__validate_one_member, ##__VA_ARGS__); return error(_os_code, "validate_one failed for all members."); } while(0)
+#define if_validate_one(...) validate_one(__VA_ARGS__); if (_os_code >= CODE_SUCCESS)
+#define __if_not_validate_one_member(_cond) if_not_validate(_cond) { break; }
+#define if_not_validate_one(...) do { CALL_MACRO_FOR_EACH(__if_not_validate_one_member, ##__VA_ARGS__) break; } while(0); if (_os_code < CODE_SUCCESS)
+#define __validate_one_not_null_member(_cond) if ((_cond) != NULL) { break; }
+#define validate_one_not_null(...) do { CALL_MACRO_FOR_EACH(__validate_one_not_null_member, ##__VA_ARGS__); return error(_os_code, "validate_one_not_null failed for all members."); } while(0)
+#define __validate_one_null_member(_cond) if ((_cond) == NULL) { break; }
+#define validate_one_null(...) do { CALL_MACRO_FOR_EACH(__validate_one_null_member, ##__VA_ARGS__); return error(_os_code, "validate_one_null failed for all members."); } while(0)
+#define __if_one_member(_cond) if_validate(_cond) { break; }
+// if_one checks if at least one of the given conditions is true, and executes the following block if so.
+#define if_one(...) do { CALL_MACRO_FOR_EACH(__if_one_member, ##__VA_ARGS__); } while(0); if (_os_code >= CODE_SUCCESS)
+#define __if_none_member(_cond) if_not_validate(_cond) { break; }
+// if_none checks if none of the given conditions are true, and executes the following block if so.
+#define if_none(...) do { CALL_MACRO_FOR_EACH(__if_none_member, ##__VA_ARGS__); } while(0); if (_os_code < CODE_SUCCESS)
+#define __if_all_member(_cond) if_not_validate(_cond) { break; }
+// if_all checks if all of the given conditions are true, and executes the following block if so.
+#define if_all(...) do { CALL_MACRO_FOR_EACH(__if_all_member, ##__VA_ARGS__); } while(0); if (_os_code >= CODE_SUCCESS)
 
+
+// check macros work like validation macros, but return true/false instead of setting _os_code 
+// and/or returning error codes so they can be used in conditional statements.
 #define check(_cond) ((_cond) ? true : error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond) == CODE_SUCCESS)
 #define checks(_cond, _msg) ((_cond) ? true : error(CODE_VALIDATION_FAILURE, _msg) == CODE_SUCCESS)
 #define checksf(_cond, _msg, ...) ((_cond) ? true : error(CODE_VALIDATION_FAILURE, _msg, __VA_ARGS__) == CODE_SUCCESS)
@@ -307,6 +345,9 @@ extern len_t len(void *parray, size_t item_size);
 #define has_no_flags(flags, mask) ((flags & (mask)) == 0)
 // TODO: has_flags default behavior is "has_any_flags", should we change this to be more explicit?
 #define has_flags(flags, mask) has_any_flags(flags, mask)
+// convenience macro for checking a single flag so it reads clearer whencalled, 
+// it still uses the has_any_flags logic but is intended for single flags.
+#define has_flag(flags, mask) has_any_flags(flags, mask)
 #define set_flags(flags, mask, on) flags = (on) ? (flags | (mask)) : (flags & ~(mask))
 #define toggle_flags(flags, mask) flags ^= (mask)
 #define count_flags(flags) __builtin_popcount(flags)
@@ -387,6 +428,33 @@ typedef char *debug_name_ref_t;
 #define CFGD(_name, _default) (USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name) || _default)
 
 
+
+// TODO: settle on a simple consistent naming scheme for these macros
+// that isn't likely to collide or conflict with other libraries or user code.
+// maybe something like _OR_() or AORB() (a or b) or VALUE
+
+#define __AND_NOT_ARG(_value) && !(_value)
+#define __AND_ARG(_value) && (_value)
+#define __OR_ARG(_value) || (_value)
+#define __OR_NOT_ARG(_value) || !(_value)
+
+// returns the first value if it's not null, otherwise returns the second value as a default.
+#define _OR_(_value, _default) ((_value) ? (_value) : (_default))
+#define SET_IF_NULL(_value, _default) do { if ((_value) == NULL) { (_value) = (_default); } } while(0)
+// returns the first value if it's not null, otherwise returns the second value as a default.
+#define VAL_OR_DEF(_value, _default) ((_value) ? (_value) : (_default))
+// returns A if it's not null, otherwise returns B.
+#define AORB(_a, _b) ((_a) ? (_a) : (_b))
+
+#define try_fail_seq(...) do { CALL_MACRO_FOR_EACH(__try_fail_seq_member, ##__VA_ARGS__) } while(0)
+
+#define __CLOSE_PAREN(_) )
+#define __FIRST_ARG(_value) ? (_value) : (
+#define _FIRST_(_value1, ...) ((_value1) CALL_MACRO_FOR_EACH(__FIRST_ARG, ##__VA_ARGS__) 0 CALL_MACRO_FOR_EACH(__CLOSE_PAREN, ##__VA_ARGS__))
+
+#define _ANY_(_value1, ...) ((_value1) CALL_MACRO_FOR_EACH(__OR_ARG, ##__VA_ARGS__))
+#define _ALL_(_value1, ...) ((_value1) CALL_MACRO_FOR_EACH(__AND_ARG, ##__VA_ARGS__))
+#define _NONE_(_value1, ...) ((_value1) CALL_MACRO_FOR_EACH(__AND_NOT_ARG, ##__VA_ARGS__))
 
 
 

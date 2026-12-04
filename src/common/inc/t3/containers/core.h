@@ -117,6 +117,12 @@ typedef enum {
 } iterator_target_t;
 
 typedef enum {
+    ITERATOR_ITEM_TYPE_ACTIVE,
+    ITERATOR_ITEM_TYPE_INACTIVE,
+    ITERATOR_ITEM_TYPE_ALL,
+} iterator_item_type_t;
+
+typedef enum {
     SORT_DIR_ASCENDING,
     SORT_DIR_DESCENDING,
 } sort_dir_t;
@@ -132,8 +138,24 @@ typedef struct __iterator {
     void *state;
     iterator_dir_t dir;
     iterator_target_t target;
+    iterator_item_type_t item_type;
     iterate_func_t next;
 } iterator_t;
+
+typedef struct __iterator_config {
+    void *container_impl;
+    iterate_func_t next;
+    iterator_target_t target;
+    iterator_item_type_t item_type;
+    iterator_dir_t dir;
+} iterator_config_t;
+#define ITERATOR_CONFIG_DEFAULT \
+    .container_impl = NULL, \
+    .next = NULL, \
+    .target = ITERATOR_TARGET_CONTAINER_ITEM, \
+    .item_type = ITERATOR_ITEM_TYPE_ACTIVE, \
+    .dir = ITERATOR_DIR_FORWARD
+#define ITERATOR_CONFIG(...) CONFIG(iterator_config_t, ITERATOR_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 typedef struct {
     iterator_t base;
@@ -193,7 +215,7 @@ typedef struct __container {
     component_log_t *log;
 #endif
     code_t (*container_item_init)(container_t *self, container_item_t *item, void *value);
-    code_t (*get_iterator)(struct __container *self, iterator_t *itr, iterator_target_t target, iterator_dir_t dir);
+    code_t (*get_iterator)(struct __container *self, iterator_t *itr, iterator_target_t target, iterator_item_type_t item_type, iterator_dir_t dir);
     code_t (*remove_item)(struct __container *self, void *item);
     impl_t impl;
 } container_t;
@@ -214,7 +236,7 @@ typedef struct {
     log_config_t *log_config;
 #endif
     code_t (*container_item_init)(container_t *self, container_item_t *item, void *value);
-    code_t (*get_iterator)(struct __container *self, iterator_t *itr, iterator_target_t target, iterator_dir_t dir);
+    code_t (*get_iterator)(struct __container *self, iterator_t *itr, iterator_target_t target, iterator_item_type_t item_type, iterator_dir_t dir);
     code_t (*remove_item)(container_t *self, void *item);
     impl_t impl;
 } container_config_t;
@@ -258,17 +280,21 @@ extern container_item_t *container_get_item(container_t *self, container_index_t
 extern void *container_get_value(container_t *self, container_index_t index);
 extern code_t container_set_value(container_t *self, container_index_t index, void *value);
 extern void *container_find_first_item(container_t *self, void *item);
-extern void *container_find_first(container_t *self, iterator_target_t target, linq_predicate_t predicate, void *args);
+extern void *container_find_first(container_t *self, iterator_target_t target, iterator_item_type_t item_type, linq_predicate_t predicate, void *args);
 extern void *container_find_last_item(container_t *self, void *item);
-extern void *container_find_last(container_t *self, iterator_target_t target, linq_predicate_t predicate, void *args);
-extern len_t container_remove_all(container_t *self, iterator_target_t target, linq_predicate_t predicate, void *args);
+extern void *container_find_last(container_t *self, iterator_target_t target, iterator_item_type_t item_type, linq_predicate_t predicate, void *args);
+// a positive return value indicates the number of items removed, while a negative return value indicates an error code
+extern code_t container_remove_all(container_t *self, iterator_target_t target, iterator_item_type_t item_type, linq_predicate_t predicate, void *args);
 
 // TODO: interface/linq functions?...
-extern code_t iterator_remove_all(iterator_t *it, linq_predicate_t predicate, void *args);
-extern code_t container_get_iterator(container_t *self, iterator_t *itr, iterator_target_t target, iterator_dir_t dir);
-extern code_t container_remove_item(container_t *self, iterator_target_t target, void *item);
+extern code_t container_get_iterator(container_t *self, iterator_t *itr, iterator_target_t target, iterator_item_type_t item_type, iterator_dir_t dir);
+extern code_t container_remove(container_t *self, iterator_target_t target, void *item);
+extern code_t container_remove_item(container_t *self, void *item);
+extern code_t container_remove_value(container_t *self, void *value);
+extern code_t container_remove_at(container_t *self, container_index_t index);
 
-extern void iterator_init(iterator_t *self, void *container_impl, iterate_func_t next, iterator_target_t target, iterator_dir_t dir);
+extern code_t iterator_init(iterator_t *self, void *container_impl, iterate_func_t next, iterator_target_t target, iterator_item_type_t item_type, iterator_dir_t dir);
+extern code_t iterator_config(iterator_t *self, iterator_config_t *config);
 extern void iterator_simple_init(iterator_simple_t *self, void *items, size_t item_size, len_t item_count, iterator_dir_t dir, iterate_func_t next);
 extern bool iterator_next(iterator_t *self);
 extern void *iterator_end(iterator_t *self);

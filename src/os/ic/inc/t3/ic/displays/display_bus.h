@@ -13,7 +13,7 @@
 #if OS_CAPS(IC_DISPLAYS)
 
 
-#define CFG_IC_DISPLAYS_LOG_DBUS_DATA 0
+#define CFG_IC_DISPLAYS_LOG_DBUS_DATA 1
 
 
 typedef enum {
@@ -63,6 +63,7 @@ typedef enum {
 #define DBUS_CAA(cmd, a0, a1) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0), (DBUS_OP_ARG), (a1)
 #define DBUS_CAAA(cmd, a0, a1, a2) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0), (DBUS_OP_ARG), (a1), (DBUS_OP_ARG), (a2)
 #define DBUS_CAAAA(cmd, a0, a1, a2, a3) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0), (DBUS_OP_ARG), (a1), (DBUS_OP_ARG), (a2), (DBUS_OP_ARG), (a3)
+#define DBUS_CAAAAA(cmd, a0, a1, a2, a3, a4) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0), (DBUS_OP_ARG), (a1), (DBUS_OP_ARG), (a2), (DBUS_OP_ARG), (a3), (DBUS_OP_ARG), (a4)
 #define DBUS_CVA(cmd, nargs, ...) (DBUS_OP_CMD), (cmd), (DBUS_OP_VARGS), (nargs), __VA_ARGS__
 
 
@@ -99,10 +100,13 @@ typedef enum {
 #define DBUS_PIN_SET(pin, value) (value ? DBUS_OP_PIN_HIGH : DBUS_OP_PIN_LOW), (pin)
 #define DBUS_PIN_ACTIVE(pin) (DBUS_OP_ACTIVE), (pin)
 #define DBUS_PIN_INACTIVE(pin) (DBUS_OP_INACTIVE), (pin)
+// run a predefined sequence of bus operations. must be of type: dbus_seq_type_t
 #define DBUS_SEQ(seq_type) (DBUS_OP_RUN_SEQ), (seq_type)
 
+// potentially common to all interfaces
 #define DBUS_PINS_RST 0
 
+// common to all SPI interfaces
 #define DBUS_PINS_SPI_CS 1
 
 #define DBUS_PINS_SPI4_RST DBUS_PINS_RST
@@ -119,12 +123,39 @@ typedef enum {
 
 #define DBUS_PINS_MAX_COUNT 3
 
+// ensure default active/inactive and command/data mode macros are defined if not user-defined
+#ifndef DBUS_PINS_SPI_CS_ACTIVE
+#ifdef DBUS_PINS_SPI_CS_INACTIVE
+#define DBUS_PINS_SPI_CS_ACTIVE (!DBUS_PINS_SPI_CS_INACTIVE)
+#else
 #define DBUS_PINS_SPI_CS_ACTIVE 0
-#define DBUS_PINS_SPI_CS_INACTIVE 1
-#define DBUS_PINS_SPI4_DC_CMD_MODE 0
-#define DBUS_PINS_SPI4_DC_DATA_MODE 1
+#endif
+#endif
+#ifndef DBUS_PINS_SPI_CS_INACTIVE
+#define DBUS_PINS_SPI_CS_INACTIVE (!DBUS_PINS_SPI_CS_ACTIVE)
+#endif
+
+#ifndef DBUS_PINS_SPI3_DC_CMD_MODE
+#ifdef DBUS_PINS_SPI3_DC_DATA_MODE
+#define DBUS_PINS_SPI3_DC_CMD_MODE (!DBUS_PINS_SPI3_DC_DATA_MODE)
+#else
+#define DBUS_PINS_SPI3_DC_CMD_MODE 0
+#endif
+#endif
+#ifndef DBUS_PINS_SPI3_DC_DATA_MODE
+#define DBUS_PINS_SPI3_DC_DATA_MODE (!DBUS_PINS_SPI3_DC_CMD_MODE)
+#endif
+
+#ifndef DBUS_PINS_RST_ACTIVE
+#ifdef DBUS_PINS_RST_INACTIVE
+#define DBUS_PINS_RST_ACTIVE (!DBUS_PINS_RST_INACTIVE)
+#else
 #define DBUS_PINS_RST_ACTIVE 0
-#define DBUS_PINS_RST_INACTIVE 1
+#endif
+#endif
+#ifndef DBUS_PINS_RST_INACTIVE
+#define DBUS_PINS_RST_INACTIVE (!DBUS_PINS_RST_ACTIVE)
+#endif
 
 
 typedef struct __display_bus_custom_interface display_bus_custom_interface_t;
@@ -143,7 +174,6 @@ typedef enum {
 } dbus_pin_type_t;
 
 
-
 typedef enum {
     DBUS_SEQ_NONE,
     DBUS_SEQ_INIT,
@@ -156,8 +186,6 @@ typedef enum {
     DBUS_SEQ_SET_ADDR_WIN,
     DBUS_SEQ_CUSTOM
 } dbus_seq_type_t;
-
-
 
 typedef struct {
     io_pin_t *pin;
@@ -179,16 +207,23 @@ typedef struct {
     display_bus_interface_t interface;
     display_bus_custom_interface_t *custom_interface;
     serial_config_t *serial_config;
+    // serial clock in Hz for this display's wiring. 0 keeps what the driver (or
+    // serial_config) set, which is normally the controller's maximum. never raised above
+    // the driver's max_speed_hz. lower it for long or noisy wiring.
+    uint32_t baudrate;
     void *impl;
     log_config_t *log_config;
     component_log_t *log;
 } display_bus_config_t;
+
+
 
 #define DISPLAY_BUS_CONFIG_DEFAULTS \
     .pins = NULL, \
     .interface = DISPLAY_BUS_INTERFACE_UNKNOWN, \
     .custom_interface = NULL, \
     .serial_config = NULL, \
+    .baudrate = 0, \
     .impl = NULL, \
     .log_config = NULL, \
     .log = NULL
@@ -223,8 +258,16 @@ typedef struct __display_bus_custom_interface {
 
 
 code_t display_bus_init(display_bus_t *self, display_driver_t *driver, display_bus_config_t *params);
+code_t display_bus_set_mode(display_bus_t *self, dbus_mode_t mode);
 code_t display_bus_write_data(display_bus_t *self, void *data, len_t len);
 code_t display_bus_reset(display_bus_t *self);
+// true when the bus can tell whether the display is there (display_bus_probe). I2C
+// can, because a device acknowledges its address. SPI and parallel displays only
+// listen, so there is nothing to ask.
+bool display_bus_can_probe(display_bus_t *self);
+// asks the display whether it is there, without sending it anything. CODE_SUCCESS if
+// it answers, CODE_NOT_CONNECTED if not, CODE_UNSUPPORTED on a bus that can't tell.
+code_t display_bus_probe(display_bus_t *self);
 code_t display_bus_run_seq(display_bus_t *self, display_bus_seq_t seq, byte_t *data_args);
 
 #endif

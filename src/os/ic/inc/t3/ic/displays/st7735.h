@@ -7,6 +7,7 @@
 #include "t3/gui/canvas.h"
 #include "t3/io/spi.h"
 #include "t3/io/pwm.h"
+#include "t3/ic/displays/st77x.h"
 
 
 #if OS_CAPS(IC_DISPLAYS_ST7735)
@@ -257,8 +258,8 @@ typedef struct
 #define LCD_ASCII_OFFSET 0x20 // 0x20, ASCII character for Space, The font table starts with this character
 
 #if OS_CAPS(IO_SPI)
-code_t st7735_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst,
-                       io_pin_t *blk, drawing_surface_rotation_t rot, size2_t *resolution);
+code_t st7735_spi4_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst,
+                       io_pin_t *blk, display_config_t *config);
 #endif
 // code_t st7735_spi_init2(st7735_t *self, spi_bus_t *spi, pin_number_t sck_pin, pin_number_t sda_pin, pin_number_t cs_pin);
 // display_madctl_t st7735_madctl_from_reg(uint8_t reg);

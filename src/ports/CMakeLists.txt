@@ -87,6 +87,11 @@ port_invoke(pre_hal_lib)
 #     warn("no config.h found in port dir")
 # endif()
 
+
+if ("${HAL_CPU}" STREQUAL "arm")
+    t3_add_subdirectory(${T3_PORTS_PATH}/arm)
+endif()
+
 info("importing PORT dir: ${T3_PORT_PATH}")
 t3_add_subdirectory(${T3_PORT_PATH})
 

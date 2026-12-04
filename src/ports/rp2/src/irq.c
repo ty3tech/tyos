@@ -118,10 +118,17 @@ inst_num_t hal_irq_get_type_inst(irq_type_t irq_type, inst_num_t sub_inst_num) {
     return rp2_irq_type_to_num(irq_type, sub_inst_num);
 }
 
+static code_t __validate_irq_inst_num(inst_num_t inst_num) {
+    if (inst_num > RP2_IRQ_MAX) {
+        return error(CODE_INVALID_PARAM, "irq number %i is out of range", inst_num);
+    }
+    return CODE_SUCCESS;
+}
+    
 static code_t __validate_irq(irq_t *irq) {
-    if (irq->inst_num > RP2_IRQ_MAX) {
-        return error(CODE_INVALID_PARAM, "irq number %i is out of range", irq->inst_num);
-    } else if (irq->type == IRQ_TYPE_USER && irq->inst_num < RP2_USER_IRQ_MIN) {
+    try_fail(__validate_irq_inst_num(irq->inst_num));
+    
+    if (irq->type == IRQ_TYPE_USER && irq->inst_num < RP2_USER_IRQ_MIN) {
         return error(CODE_INVALID_PARAM, "user irq number %i is out of range", irq->inst_num);
     }
 
@@ -212,17 +219,10 @@ code_t hal_irq_enable(irq_t *self) {
         //     return CODE_UNHANDLED;
         // }
 
-        inst_num_t dma_inst; // = DMA_IRQ_INST_TO_DMA_CH(self->inst_num);
-        result = rp2_dma_ch_irq_set_enabled(self, true, &dma_inst);
-
-        if (self->sub_inst_num != dma_inst) {
-            warn("hal_irq_enable: DMA IRQ inst %i does not match expected dma channel %i", self->inst_num, dma_inst);
-            self->sub_inst_num = dma_inst;
-        }
-        // // return error(CODE_INVALID_ACTION, "hal_irq_enable: DMA IRQ must be enabled using hal_dma_ch_irq_set_enabled instead of hal_irq_enable");
-        // warn("hal_irq_enable: DMA IRQ must be enabled using hal_dma_ch_irq_set_enabled instead of hal_irq_enable");
-        // // result = rp2_dma_ch_irq_set_enabled(self, true);
-        // return CODE_UNHANDLED;
+        // a DMA line is shared by several channels. only the line is set up here (its
+        // handler; the NVIC enable follows below). each channel's own enable bit is
+        // switched by the DMA layer through hal_dma_ch_irq_set_enabled.
+        result = rp2_dma_irq_line_prepare(self);
 #endif
     } else if (self->type == IRQ_TYPE_USER) {
         if (self->inst_num < RP2_USER_IRQ_MIN) {
@@ -254,6 +254,7 @@ code_t hal_irq_enable(irq_t *self) {
             warn("no handler specified for irq%i.%i", self->inst_num, self->sub_inst_num);
         }
         set_flags(self->flags, IRQ_FLAG_ENABLED, true);
+        hal_irq_set_priority(self->inst_num, __translate_priority(self->priority));
         irq_set_enabled(self->inst_num, true);
         result = CODE_SUCCESS;
     }
@@ -278,6 +279,8 @@ code_t hal_irq_disable(irq_t *self) {
         result = rp2_gpio_irq_enable(self->sub_inst_num, self->event_types, false);
 #endif
     } else if (self->type == IRQ_TYPE_DMA) {
+        // nothing channel-specific: the DMA layer has already switched off the last
+        // channel on this line (hal_dma_ch_irq_set_enabled). the line goes off below.
     } else if (self->type == IRQ_TYPE_PIO) {
         
     } else {
@@ -290,50 +293,33 @@ code_t hal_irq_disable(irq_t *self) {
         } else if (has_flags(self->flags, RP2_IRQ_FLAGS_HANDLER_SET)) {
             // TODO: should we assume we're clearing here? or should we just leave whatever is set alone?
             irq_handler_t handler = irq_get_exclusive_handler(self->inst_num);
-            irq_remove_handler(self->inst_num, handler);
+
+            if (handler != NULL) {
+                irq_remove_handler(self->inst_num, handler);
+            } else {
+                warn("no exclusive handler set for irq%i", self->inst_num);
+            }
         }
         set_flags(self->flags, IRQ_FLAG_ENABLED | RP2_IRQ_FLAGS_HANDLER_SET, false); 
         irq_set_enabled(self->inst_num, false);
+        hal_irq_set_priority(self->inst_num, PICO_LOWEST_IRQ_PRIORITY);
         result = CODE_SUCCESS;
     }
 
     return result;
 }
 
-code_t hal_irq_set_priority(irq_t *irq, priority_t new_priority) {
-    irq->priority = new_priority;
-    code_t result = __validate_irq(irq);
+code_t hal_irq_set_priority(inst_num_t inst_num, priority_t new_priority) {
+    code_t result = __validate_irq_inst_num(inst_num);
     if (result != CODE_UNHANDLED) {
         return result;
     }
 
-    irq_set_priority(irq->inst_num, __translate_priority(irq->priority));
+    irq_set_priority(inst_num, __translate_priority(new_priority));
 
     return CODE_SUCCESS;
 }
 
-static bool __irq_state_saved = false;
-static volatile uint32_t __irq_iser_state = 0;
-
-code_t hal_irq_disable_all() {
-    if (__irq_state_saved) {
-        return error(CODE_INVALID_STATE, "hal_irq_disable_all: irq state has already been saved, must call hal_irq_enable_all before calling hal_irq_disable_all again");
-    }
-    __irq_iser_state = nvic_hw->iser; // save current state
-    __irq_state_saved = true;
-    nvic_hw->iser = 0; // disable all interrupts
-    return CODE_SUCCESS;
-}
-
-code_t hal_irq_enable_all() {
-    if (!__irq_state_saved) {
-        return error(CODE_INVALID_STATE, "hal_irq_enable_all: irq state was not previously saved by calling hal_irq_disable_all");
-    }
-    nvic_hw->iser = __irq_iser_state; // restore previous state
-    __irq_iser_state = 0;
-    __irq_state_saved = false;
-    return CODE_SUCCESS;
-}
 
 //**** IRQ EVENTS ****//
 // void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler) {

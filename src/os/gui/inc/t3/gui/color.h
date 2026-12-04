@@ -443,14 +443,18 @@ code_t color_convert_from(color_t *src_color, color_mode_t src_color_mode, color
 vlen_t color_to_string(color_t color, char *buf, len_t buf_len, color_mode_t color_mode);
 #if OS_CAPS(CORE_RAND)
 color_channels_t color_channels_random(bool rand_alpha);
-color_t color_random(color_mode_t color_mode);
+// Returns a random color in the native color mode. if alpha is supported, it will be set to MAX(255).
+// If random alpha is also desired, use color_channels_random(true) and convert to the desired color mode.
+color_t color_random();
 #endif
 
 len_t color_get_bytes(color_t *color, color_mode_t color_mode, len_t *out_px_cnt, slen_t *out_bits_per_px, uint8_t *buf);
 len_t color_pack_bytes(color_t *color, color_mode_t color_mode, dim_t total_px, 
     pt1_t px_start, pt1_t *px_offset, uint8_t *px_buf);
 bitdepth_t color_mode_bitdepth(color_mode_t color_mode);
-// returns negative value to indicate bits per pixel instead of bytes per pixel for bit depths < 8
+// may return a positive value to indicate bytes per pixel, 
+// or negative value to indicate bits per pixel for bit depths < 8.
+// a return value of 0 indicates an invalid color mode or internal error.
 int8_t color_mode_bytes_per_px(color_mode_t color_mode);
 void color_set_mono_threshold(color_t threshold);
 datatype_t bitdepth_to_datatype(bitdepth_t bd);

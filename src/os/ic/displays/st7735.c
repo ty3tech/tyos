@@ -207,8 +207,8 @@
 
 
 //     spi->config.baudrate = 1000000; // 1Mhz
-//     spi->config.phase = SPI_PHASE_0;
-//     spi->config.polarity = SPI_POLARITY_0;
+//     spi->config.phase = SERIAL_PHASE_0;
+//     spi->config.polarity = SERIAL_POLARITY_0;
 //     spi_bus_configure(spi);
     
 //     // io_pin_set_function(self->cs->pin_num, IO_PIN_FUNC_GPIO);
@@ -472,16 +472,16 @@ static code_t __st7735_display_init_rotation(display_t *self, drawing_surface_ro
     return __st7735_set_rotation((st7735_t*)self->impl, r, false);
 }
 
-static byte_t *__st7735_get_init_args(display_t *display, byte_t init_args_data[DISPLAY_INIT_ARGS_LEN]) {
+static code_t __st7735_get_init_args(display_t *display, byte_t init_args_data[DISPLAY_INIT_ARGS_LEN]) {
     st7735_t *self = display->impl;
     __st7735_set_rotation(self, display->surface.rotation, false);
     init_args_data[0] = __st7735_madctl_to_reg(self->madctl);
-    return init_args_data;
+    return CODE_SUCCESS;
 }
 
 #if OS_CAPS(IO_SPI)
-code_t st7735_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, 
-    io_pin_t *blk, drawing_surface_rotation_t rot, size2_t *resolution) {
+code_t st7735_spi4_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst,
+    io_pin_t *blk, display_config_t *config) {
     // TODO: make impl an arg so we don't alloc here?
     st7735_t *self = mem->alloc(sizeof(st7735_t));
     self->madctl = __st7735_madctl_from_reg(0b00000000);
@@ -493,19 +493,11 @@ code_t st7735_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc,
 
     self->display = display;
 
-    display_config_t params = {
-        .display_impl = self,
-        .resolution = resolution,
-        .rotation = rot,
-        .set_rotation = __st7735_display_init_rotation,
-        .set_backlight = NULL,
-        .init_args = (byte_t[1]){ __st7735_madctl_to_reg(self->madctl)},
-        .get_init_args = __st7735_get_init_args,
-        .bus_params = {
-            .interface = DISPLAY_BUS_INTERFACE_SPI4,
-            .impl = spi_slave,
-        }
-    };
+    if (config == NULL) {
+        config = &DISPLAY_CONFIG();
+    }
+
+    config->set_rotation = __st7735_display_init_rotation;
 
 #if HAL_CAPS(PWM_OUT)
     if (blk != NULL) {
@@ -521,12 +513,12 @@ code_t st7735_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc,
                     self->backlight_pwm = pwm;
 
                     st7735_set_backlight(self, 1.0);
-                    params.set_backlight = __st7735_display_set_backlight;
+                    config->set_backlight = __st7735_display_set_backlight;
                 } else {
                     error(CODE_ERROR, "failed to create pwmout for backlight, pwmout_result: %i", result);
                 }
             } else {
-                error(_os_code, "st7735_spi_init: failed to configure PWM for backlight");
+                error(_os_code, "st7735_spi4_init: failed to configure PWM for backlight");
             }
 
             if (self->backlight_pwm == NULL && pwm != NULL) {
@@ -538,9 +530,11 @@ code_t st7735_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc,
     }
 #endif
     
-    display_init_spi4(display, &display_driver_st7735, spi_slave, dc, rst, &params);
+    try_fail(__st7735_set_rotation(self, config->rotation, false));
+    
+    try_fail(st77x_spi4_config(&display_driver_st7735, &spi_slave->config));
 
-    display->set_rotation = __st7735_display_set_rotation;
+    display_init_spi4(display, &display_driver_st7735, spi_slave, dc, rst, config);
 
     return CODE_SUCCESS;
 }
@@ -570,6 +564,10 @@ display_driver_t display_driver_st7735 = {
         .len = 4,
     },
     .max_speed_hz = FREQ_MHZ(40),
+    .serial_config = SERIAL_CONFIG(
+        .baudrate = FREQ_MHZ(40),
+        .bitorder = BIT_ORDER_MSB
+    ),
     .supported_color_modes = {
         .len = 4,
         .modes = (color_mode_t[]){
@@ -580,10 +578,16 @@ display_driver_t display_driver_st7735 = {
         }
     },
     .default_color_mode = COLOR_MODE_RGB565,
+    .get_init_args = __st7735_get_init_args,
     .init_seq = __st7735_init_seq,
     .reset_seq = __st7735_hw_reset_seq,
     .set_addr_win_seq = __st7735_set_addr_win_seq,
     .addr_win_bitdepth = 16,
+    // D/C low for a command, high for its arguments and for pixel data
+    .mode_change = {
+        .mode_change_type = DBUS_MODE_CHANGE_TYPE_PIN,
+        .pins_cad = DBUS_CAD_011,
+    },
 };
 
 #endif

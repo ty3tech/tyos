@@ -14,8 +14,8 @@ void hal_spi_default_config(serial_config_t *config) {
     config->baudrate = SPI_DEF_BAUDRATE;
     config->bitorder = BIT_ORDER_MSB;
     config->data_bits = SERIAL_DATABITS_8;
-    config->phase = SPI_PHASE_0;
-    config->polarity = SPI_POLARITY_0;
+    config->phase = SERIAL_PHASE_0;
+    config->polarity = SERIAL_POLARITY_0;
 }
 
 code_t hal_spi_init(spi_bus_t *self) {

@@ -1,0 +1,722 @@
+tyos session notes: SPI loopback test (2026-11-17)
+===================================================
+
+Status: sections 1 to 8 are the diagnosis from 2026-11-17, made by reading the code.
+Section 9 covers 2026-11-18: the real wiring, the code changes, and the discovery that
+the board had been running a week-old image. Nothing has been run on hardware yet.
+Raw notes, not maintained. Lasting items are in TODO.md section 9, the rp2 port README
+and the spi_loopback README.
+
+
+1. Why this came up (context from Tye)
+--------------------------------------
+
+- The drivers in src/os/ic/displays all worked at one time. A higher-level system
+  (display manager, display bus, frame buffer) was added later to reduce duplication.
+  Today no display shows anything, although the code compiles and runs.
+- The old display_test module has decayed as well, so it can't tell us where the break is.
+  It could be display init, display management, GUI code or the comm bus.
+- Most displays are SPI, and the SPI bus code was refactored at some point. So the plan
+  is: prove SPI end to end first, then go back to displays.
+- The proof is a new test module, src/modules/tests/spi_loopback. It uses two SPI
+  instances on one board: SPI0 as master and SPI1 as slave. It should send data and
+  verify it arrives.
+- Symptom: the master appears to send, but the slave's receive handler never reports
+  data.
+- Target: rp2pico2 (RP2350), set in tyos.env.
+- The framework is for quick prototyping of new devices. Tye is the only contributor, so
+  areas decay while others move forward. Expect leftovers.
+
+
+2. How the SPI stack fits together (current code)
+-------------------------------------------------
+
+Types, in src/os/hal/inc/t3/hal/spi.h:
+
+- spi_bus_t: one hardware SPI instance. It owns a local_device.
+- spi_device_t: one device on a bus, with a mode (MASTER or SLAVE) and a pointer to a
+  spi_master_t or spi_slave_t (a union).
+- spi_master_t: the local master. Holds the current target and a list of slaves.
+- spi_slave_t: used for two different things. (a) A remote peripheral that the local
+  master talks to; its cs is a GPIO output. (b) The local instance when it runs in slave
+  mode.
+
+Layers:
+
+- src/os/io/spi.c: bus init and activation, master target selection (drives chip
+  select), slave select, serial_interface wrappers.
+- src/ports/rp2/src/spi.c: pico-sdk calls, the stream functions, the IRQ handler.
+
+Flow:
+
+- Board init (src/os/io/board.c) calls spi_bus_init for each instance. hal_spi_init
+  sets the stream function pointers and looks up the IRQ record. No hardware is touched
+  until a bus is activated.
+- Activation (hal_spi_activate): claims SCK, MOSI and MISO, sets them to the SPI pin
+  function, calls spi_init at 115200, then hal_spi_configure with the port's default
+  config. hal_spi_configure sets master or slave mode and, for a slave, enables the
+  SPI interrupt.
+- Master write: stream_write -> __spi_stream_write -> assert the target's CS ->
+  spi_write_blocking -> deassert CS. The whole message goes out under one CS assertion.
+- Slave receive: SPI interrupt -> __spi_irq_rx_handler -> emits IRQ_EVENT_RX on the
+  irq_t's event manager. The emit is synchronous, so subscribers run in interrupt
+  context. The subscriber calls stream.read_to_end -> __spi_read_to_end, which reads one
+  byte at a time with spi_read_blocking. If nobody handles the event, the handler drains
+  the FIFO and throws the data away.
+
+The event plumbing was checked and looks sound: irq_enable registers the supported
+events, auto-create is on by default, and subscribe and emit use the same key.
+
+
+3. Pins the test uses
+---------------------
+
+SPI0, master. Pico 2 defaults from the pico-sdk board header:
+    SCK GPIO18, TX GPIO19, RX GPIO16, CSn GPIO17
+
+SPI1, slave. Hard-coded in src/ports/rp2/src/spi.c (SPI_GET_DEF_*):
+    SCK GPIO10, "MOSI" GPIO11 (the SPI1 TX pin), "MISO" GPIO8 (the SPI1 RX pin),
+    CS GPIO9 (the SPI1 CSn pin)
+
+The test passes GPIO17 as the slave's CS pin (SPI_CS_PIN in module.h).
+
+On RP2 the pin directions don't change with master/slave mode. TX is always an output
+and RX is always an input. So the correct wiring is:
+
+    GPIO19 (SPI0 TX)  -> GPIO8  (SPI1 RX)     data, master to slave
+    GPIO11 (SPI1 TX)  -> GPIO16 (SPI0 RX)     data, slave to master
+    GPIO18 (SPI0 SCK) -> GPIO10 (SPI1 SCK)
+    GPIO17 (CS out)   -> GPIO9  (SPI1 CSn)
+
+How the board is actually wired is not known yet (open question).
+
+
+4. Findings
+-----------
+
+A. Reasons the slave can't receive as the code stands
+
+A1. The slave's chip-select input is never connected to a pin.
+    hal_spi_activate sets only SCK, MOSI and MISO to the SPI function. The CS block is
+    commented out (rp2 spi.c, around line 521). spi_slave_init turns the CS pin it is
+    given into a GPIO output, and the test gives it GPIO17. GPIO9 stays a plain GPIO.
+    So SPI1's CSn input isn't attached to any pad. My understanding is that it then reads
+    constant 0 (the datasheet says a peripheral input sees the OR of the GPIOs that
+    select it). Not verified on hardware.
+
+A2. The RP2 SPI block (ARM PL022) can't take a multi-byte message under one CS assertion
+    when it is a slave in mode 0 or 2 (CPHA=0). CS must go high between every byte.
+    The reported symptom is that only the first byte arrives. Both ends of the test use
+    mode 0, and the master holds CS low for the whole message.
+    Workarounds: use mode 1 or 3 on both ends; or pulse CS per byte (the master's
+    hardware CSn pin does this by itself); or use a PIO slave.
+
+A3. The pin labels are reversed for a slave. The code calls SPI1's TX pin "MOSI", but on
+    a slave TX is the output (really MISO). Wiring by label (MOSI to MOSI) connects two
+    outputs together and two inputs together.
+
+A4. Only the receive-timeout interrupt is enabled (RTIM). It fires after the line has
+    been idle for 32 bit periods. The receive FIFO holds 8 bytes and the test sends 4 to
+    32 bytes in one burst, so anything past 8 bytes is lost before the interrupt fires.
+    There is no software buffer: __spi0_rx_bytes and __spi1_rx_bytes exist but the IRQ
+    handler doesn't use them.
+
+A5. The slave reads with spi_read_blocking. For each byte read, that function also
+    pushes a dummy byte into the TX FIFO and loops until it can. On a slave the TX FIFO
+    only drains when the master clocks, so this can hang inside the interrupt handler.
+    It also queues zeros as the slave's reply. A slave should read the data register
+    directly.
+
+A6. The slave bus ignores the slave's config. hal_spi_activate always applies
+    __spi_default_config, so a config passed to spi_slave_init never reaches SPI1. This
+    matters as soon as the mode is changed for A2.
+
+B. Test module
+
+B1. spi_loopback_update only re-sends, and only checks for a timeout, when
+    last_receive_time > 0. If the first message never arrives, the test prints one
+    "sending" line and then goes silent. The condition should be on last_send_time.
+B2. The received data is never compared with what was sent.
+B3. The receive handler runs in interrupt context and logs from there.
+B4. The result of event_manager_subscribe isn't checked.
+B5. README.md describes a single-bus test with a MOSI-to-MISO jumper. The code uses
+    two buses. t3_mod.yaml still lists display caps from the template and doesn't match
+    caps.cmake.
+
+C. Other bugs found on the way (not the cause; tracked in TODO.md section 9)
+
+C1. Reading a pin changes it. io_pin_get_value and hal_io_pin_read both switch an output
+    pin to an input before reading. spi_slave_is_selected reads CS this way. When the
+    result is "no change", the pin is left as an input.
+C2. Board init makes every unreserved GPIO an output driving low (io/board.c:109).
+    With jumper wires this can put two outputs against each other, e.g. GPIO9 low
+    against GPIO17 high.
+C3. __spi_stream_write ends by dereferencing local_device.master->target->cs even when
+    the bus is a slave. master and slave share a union, so that reads garbage.
+C4. hal_irq_set_priority never sets a priority. It returns early unless the validator
+    returns CODE_UNHANDLED, and the validator returns CODE_SUCCESS. The priority value
+    is also inverted more than once along the way.
+C5. irq_ctrl_set_irq_active uses the IRQ number as a bit mask instead of 1 << n. The
+    mask is 32 bits, and RP2350 has 52 IRQs.
+C6. irq_event_t is an unsigned char, but the IRQ event manager uses HASHTABLE_KEY_INT,
+    which hashes and compares 4 bytes at the key pointer. It works only because of how
+    the variables happen to be laid out. IRQ_EVENT_ERROR has no value and is never
+    registered.
+C7. hal_spi_activate has error branches that print and then fall off the end of the
+    function without returning a value.
+C8. __spi_read_to_end reports an overflow when the data exactly fills the buffer, and
+    keeps pointers to variables declared in an inner block.
+C9. spi_slave_init: the NULL-device branch can't be reached; a struct is passed to %i
+    in the debug name; the slave index is taken from the master's list but the slave is
+    never added to it.
+
+
+5. Design question this raises
+------------------------------
+
+The test uses one spi_slave_t for both ends of the wire: it is SPI1's local device and
+also the SPI0 master's target. A spi_slave_t has one cs field, so there is one CS pin,
+and it is configured as the master's output. But a real link has two CS pins: the
+master's output and the slave's input.
+
+Recommendation (not yet agreed): keep the two meanings apart in the test. One
+spi_slave_t is the master's view of the peripheral (bus SPI0, cs = GPIO17 as GPIO
+output). A second one is SPI1's local device (cs = GPIO9, set to the SPI function, an
+input). In the framework, spi_slave_init should not make CS a GPIO output when the
+slave is the bus's own local device, and the port should set that pin to the SPI
+function on activation.
+
+
+6. Proposed fix order (not started)
+-----------------------------------
+
+1. Confirm the wiring (section 3).
+2. Port: for a local slave, set its CS pin to the SPI function, and apply the slave's
+   own config on activation (A1, A6).
+3. Test: use mode 1 or 3 on both ends (A2). Record in the port docs that an rp2 slave
+   needs CPHA=1 for multi-byte messages.
+4. Port: enable the receive-level interrupt as well as the timeout, drain the data
+   register into the bus's rx buffer inside the handler, and hand that buffer to
+   subscribers (A4, A5).
+5. Test: fix the send/timeout gating, compare sent and received bytes, report pass or
+   fail (B1, B2).
+6. Update the module README with the real wiring.
+
+
+7. Open questions for Tye
+-------------------------
+
+- How is the board wired today? Which GPIOs are joined, and is GPIO9 connected?
+- Is the two-object CS model in section 5 acceptable, or is one spi_slave_t meant to
+  cover both ends?
+
+
+8. Sources for the PL022 slave limitation
+-----------------------------------------
+
+- https://github.com/raspberrypi/pico-examples/issues/115
+- https://forums.raspberrypi.com/viewtopic.php?t=368098
+- https://forums.raspberrypi.com/viewtopic.php?t=376101
+- https://forums.raspberrypi.com/viewtopic.php?t=325538&start=25
+- https://forums.raspberrypi.com/viewtopic.php?t=300589
+- ARM PL022 TRM, "Motorola SPI frame format": with SPH=0 the frame-select input "must
+  be pulsed HIGH between each data word transfer". The RP2040 and RP2350 datasheets
+  repeat this text.
+
+
+9. 2026-11-18: wiring, code changes, and a stale firmware image
+---------------------------------------------------------------
+
+9.1 The wiring as Tye had it
+
+    SCK   GPIO18 -> GPIO10    correct
+    MOSI  GPIO19 -> GPIO11    wrong: both are TX pins (two outputs joined)
+    MISO  GPIO20 -> GPIO12    wrong: the code uses GPIO16 (SPI0 RX) and GPIO8 (SPI1 RX),
+                              and both ends are RX-type pins in any case
+    CS    GPIO17 -> GPIO9     correct wire, but the code never set up the GPIO9 end
+
+The wiring followed the code's labels: SPI1's TX pin was called "MOSI". Tye's own
+summary of the fix was right: the master needs a CS pin configured as an output and the
+slave needs its own CS pin configured as an input.
+
+Correct wiring (also in the module README):
+
+    SCK   GPIO18 -> GPIO10
+    MOSI  GPIO19 (SPI0 TX) -> GPIO8  (SPI1 RX)
+    MISO  GPIO16 (SPI0 RX) <- GPIO11 (SPI1 TX)
+    CS    GPIO17 -> GPIO9
+
+9.2 The board was running a week-old image
+
+- build/src/tyos.elf was dated 2026-11-12 16:00:27, and so was the object file for
+  src/os/io/spi.c. The object for src/ports/rp2/src/spi.c was dated 16:09 the same day.
+- A direct `cmake --build` on 2026-11-18 failed with compile errors that were already in
+  the tree:
+    - src/os/io/spi.c called verbose() without including t3/core/log.h.
+    - src/ports/rp2/src/spi.c defined hal_spi_write and hal_spi_read with a len_t size
+      argument, while t3/hal/spi.h declares size_t. On this toolchain those are
+      different types, which is an error.
+- So no build had linked since 12 Nov 16:00. tools/sh/build.sh reports success when the
+  compile fails (TODO 1a), which is how this went unnoticed. Whatever was observed on
+  the board in that week came from the 12 Nov source, not the current source.
+- With those two fixed, plus an include for t3/io/board.h that Tye's in-progress edit
+  needs, the tree built and linked at 07:39 on 2026-11-18. `make -k` showed no other
+  compile errors in the spi_loopback configuration.
+
+9.3 Code changes made by Claude on 2026-11-18 (build verified, hardware not)
+
+src/os/io/spi.c
+- __spi_slave_is_local(): a spi_slave_t is "local" when its device is the bus's own
+  local_device. Otherwise it is a remote peripheral. Every existing caller that creates
+  a remote slave passes its own spi_device_t, so this matches how the type was used.
+- spi_slave_init: a local slave's CS pin becomes an input with a pull towards inactive.
+  A remote slave's CS pin stays a GPIO output, now starting at its inactive level for
+  either polarity.
+- spi_slave_is_selected: for a remote slave it uses the last written level instead of
+  reading the pin (reading switched the pin to an input).
+- __spi_slave_select refuses to drive a local slave's CS.
+
+src/ports/rp2/src/spi.c
+- Default pins are named TX and RX. hal_spi_bus_get_default_pins maps them to MOSI and
+  MISO by mode.
+- hal_spi_activate: sets a local slave's CS pin to the SPI function, applies the slave's
+  own config, and returns a code from its error branches.
+- hal_spi_configure: enables the slave interrupt only once.
+- Interrupt: receive-level, receive-timeout and overrun are all enabled. The handler
+  drains the FIFO into the per-bus buffer and raises IRQ_EVENT_RX.
+- __spi_read_to_end reads from that buffer. It no longer calls spi_read_blocking.
+- __spi_stream_write only releases CS on a master bus.
+- hal_spi_write and hal_spi_read take size_t, matching the HAL header.
+
+src/modules/tests/spi_loopback
+- Two slave objects (__target for the master's view, __slave for SPI1 itself), SPI mode
+  3 on both ends, an init order that keeps the lines quiet, data comparison, and PASS or
+  FAIL logging from update(). Uses SPI_MASTER_CS_PIN and SPI_SLAVE_CS_PIN from module.h,
+  which Tye added.
+
+9.4 Editing at the same time
+
+Tye was editing src/os/io/spi.c while these changes were being made: the pin claim and
+pin function code is being moved from hal_spi_activate (port) into __spi_bus_activate
+(io layer). One of Tye's saves dropped the two include lines Claude had added to that
+file (t3/core/log.h and t3/io/board.h), so the file on disk doesn't compile until they
+are added back. Claude stopped editing that file at that point.
+
+Things to settle in that move:
+- The port still claims and sets up the same pins, so the second claim warns.
+- In __spi_bus_activate the slave branch configures MOSI as an input and MISO as an
+  output. That is right by signal name now that the default pins follow the mode.
+- io_pin_config_in is given IO_DRIVE_DEFAULT where it expects a pull.
+
+9.5 Lead for the display work
+
+display_mgr.c, tests/display_test/simple_st7789.c and the gtrpal app still call the old
+SPI API (spi_bus_activate_master_mode, spi_bus_add_slave, and spi_slave_init with the
+old argument order). They can't compile against the current SPI headers. Since builds
+were silently failing, part of "displays show nothing" may simply be that newer display
+code never reached the board.
+
+9.6 Build facts learned
+
+- Running cmake directly needs T3_DIR, TYOS_DIR, TYOS_PRESET and PICO_SDK_PATH in the
+  environment.
+- Every configure runs the Python post_build step, which sets the two constants in
+  src/os/core/mem.c to 0.
+- A Raspberry Pi Debug Probe was attached to the dev machine as /dev/ttyACM1 on
+  2026-11-18. tyos.env has COMM_PORT=/dev/ttyACM0.
+
+9.7 Next steps
+
+1. Add the two includes back to src/os/io/spi.c and finish the pin-setup move.
+2. Rewire as in 9.1, build, check the image time, flash, and read the PASS/FAIL output.
+3. Then slave to master, then back to displays.
+
+
+10. 2026-11-18, later: first hardware run, slave still receives nothing
+=======================================================================
+
+10.1 What Tye reported
+
+After applying the changes in section 9 and rewiring, the master appears to send but
+nothing reaches the slave, by interrupt or by polling read_to_end each update. Tye
+tried several chip-select variations (toggling, leaving it active, GPIO function).
+The image on disk was current this time (tyos.elf 10:04:41, sources 10:04:39).
+
+Tye had also finished moving the pin claim and pin function code out of the port:
+hal_spi_activate no longer touches pins, __spi_bus_activate (src/os/io/spi.c) does it.
+The two includes are back in src/os/io/spi.c.
+
+10.2 Cause: SPI1 was a master
+
+hal_spi_activate (src/ports/rp2/src/spi.c) called
+    spi_set_slave(...)
+    spi_init(...)
+in that order. The pico-sdk's spi_init starts with spi_reset() / spi_unreset()
+(hardware_spi/spi.c:21), which clears every register in the block, including the
+master/slave bit in CR1. So SPI1 came out as a master in every run.
+
+At the last commit the call was in hal_spi_configure, which runs after spi_init, so the
+order was right there. It moved in the working tree. Claude did not move it (no edit
+in this session's transcript touches that line), and did not notice the new position
+when reading the function on the 17th or 18th.
+
+What a "slave" that is really a master does:
+- It only shifts data in while it is sending, so its RX FIFO stays empty. No
+  interrupt, nothing to poll. This matches what Tye saw exactly.
+- It drives its SCK (GPIO10) and CSn (GPIO9) pins as outputs. Both are wired to the
+  real master's outputs (GPIO18, GPIO17), so two outputs were set against each other
+  whenever the levels differed (every clock pulse, and whenever CS was asserted).
+  No damage is expected at the default drive strength, but it is one more reason not
+  to leave an old image running with the wires on.
+
+Fix: spi_set_slave moved to straight after spi_init, with a comment saying why.
+
+10.3 Tye's two questions
+
+"Do these need to run on separate cores?" No. The two SPI blocks shift in hardware.
+The master's write (spi_write_blocking) runs with interrupts on, so the SPI1 interrupt
+preempts it on the same core and empties the FIFO. The FIFO holds 8 bytes and the
+interrupt fires at 4, which leaves about 280us at 115200 baud. stream_write takes no
+lock and masks nothing here (CFG_CORE_STREAM_ATOMIC_OPS is off).
+
+"Does the slave need CS toggled for each byte?" Yes in SPI modes 0 and 2 (CPHA = 0),
+no in modes 1 and 3. This is finding A2 in section 4. The test already uses mode 3 on
+both ends for this reason, so CS can stay low for a whole message.
+
+10.4 Second problem found in the test before it could bite
+
+Tye had added a polled read to spi_loopback_update as a diagnostic. It read into the
+start of test_data_rx while the interrupt handler appended at rx_count. Once the slave
+works, the last (size mod 4) bytes of a message sit in the FIFO for about 280us
+waiting for the timeout interrupt, and the next update would have read them to offset
+0 over the first bytes: a data mismatch on about three messages in four.
+
+Changed so only the update loop collects data (__collect_rx appends at rx_count). The
+interrupt handler now only counts IRQ_EVENT_RX events. The diagnostic is kept in a
+form that can't misfire: a message that arrives with zero events logs a warning.
+
+10.5 Chip select on the master: now driven by the SPI block, probably by accident
+
+spi_master_add_slave now calls io_pin_config_out(cs, IO_PIN_FUNC_SPI, ...). At the last
+commit CS was IO_PIN_FUNC_GPIO. With the SPI function on GPIO17 (SPI0's CSn pin) the
+PL022 drives CS itself: low during a burst, high when idle. spi_slave_select still
+runs but only changes the SIO register, which is not connected to the pad any more.
+That is fine for this test in mode 3. It is a trap for displays: a CS on a pin that
+is not the block's CSn gets some other SPI signal and is never asserted. Recorded in
+TODO 9a. Worth checking first when the display work resumes.
+
+10.6 State at the end of this step
+
+- Built at 11:18:52 on 2026-11-18, exit 0. Not flashed by Claude.
+- Changed: src/ports/rp2/src/spi.c (one call moved), spi_loopback.c (collection).
+  src/os/io/spi.c not touched.
+- Docs updated: rp2 port README (slave mode order, master CS, polling, one core),
+  spi_loopback README, TODO 9a.
+
+
+11. 2026-11-18: spi_loopback passes on hardware, and chip select on a master
+=============================================================================
+
+11.1 Result
+
+Tye flashed the 11:18 build and reported: all tests pass, the data sent is received,
+and the interrupts raise their events as expected. So the fix in 10.2 (slave mode set
+after spi_init) was the missing piece, and the changes from section 9 are confirmed on a
+Pico 2 for master to slave in mode 3.
+
+One qualification: in that run the master's CS pin (GPIO17) was on the SPI function, so
+the SPI0 block drove CS. The GPIO select path in spi_slave_select did nothing.
+
+11.2 Tye's question: hardware CS or GPIO CS on a master?
+
+Tye asked whether a pin on the SPI function ignores manual writes, whether that limits
+the bus to one device, and whether to go back to GPIO or switch the pin function each
+time the target changes.
+
+Answer given:
+- Yes. A pad has one function at a time. On the SPI function the block drives the pad
+  and gpio_put writes a register that is not connected to it.
+- The block's own CS rules: low for a burst and high when the transmit FIFO empties in
+  modes 1 and 3; a pulse high between every byte in modes 0 and 2; no way to hold CS
+  across two calls; one CS signal per block, only on that block's CSn pins.
+- Switching the pin function per target only removes the one-device limit, only for
+  devices on those few pins, and puts rp2 behaviour in generic code. Not recommended.
+- The usual pattern everywhere (Arduino, pico-sdk examples, MicroPython, Zephyr, Linux)
+  is software CS on a GPIO around a transaction: take the bus, apply the device's
+  config while every CS is inactive, assert CS, transfer one or more times, release CS,
+  release the bus. All CS pins are driven inactive at init. Holding CS low for a
+  single-device bus is a per-device option.
+
+Recommendation for tyos (Tye has not decided yet):
+- spi_master_add_slave: IO_PIN_FUNC_SPI back to IO_PIN_FUNC_GPIO.
+- CS belongs to a transaction. spi_slave_write and spi_slave_read_write already assert
+  CS only if needed and release it only if they asserted it. Make __spi_stream_write
+  match, and have spi_master_set_target pick the device and apply its config without
+  asserting CS.
+- Re-run spi_loopback afterwards, because the GPIO CS path has not run on hardware.
+
+Recorded in TODO 9a and in the rp2 port README ("Chip select on a master").
+
+11.3 Next
+
+1. CS change above, re-run the loopback.
+2. Slave to master.
+3. Back to displays: port the display callers to the current SPI API (9.5), and check
+   their CS pins first.
+
+
+12. 2026-11-18: chip select moved to GPIO and one transfer pattern
+==================================================================
+
+12.1 Decision
+
+Tye agreed with the recommendation in 11.2 and asked for it to be implemented: CS back
+on GPIO, and one consistent assert/release pattern. Tye stayed out of the files while
+this was done.
+
+12.2 What changed
+
+src/os/io/spi.c and inc/t3/io/spi.h
+- spi_master_add_slave: the target's CS is IO_PIN_FUNC_GPIO again.
+- spi_master_set_target: sets the target and applies its config. It no longer asserts
+  CS. The old rule "fails if there is already a target, unless force" became "fails if
+  the current target is still selected, unless force". Under the old meaning "has a
+  target" and "is selected" were the same thing, so this keeps the protection and lets
+  a bus with several devices switch between them without force.
+- spi_slave_select(true): sets the target if needed, then asserts CS. The old code fell
+  off the end of the function without selecting (and without a return value) when
+  another target was set.
+- New spi_slave_begin_transfer / spi_slave_end_transfer: take the bus, assert CS if it
+  isn't already, and release CS only if begin asserted it. spi_slave_write and
+  spi_slave_read_write now use the pair (same behaviour as before, lock now taken
+  before CS).
+- __spi_serial_select goes through spi_slave_select and not the pin.
+
+src/ports/rp2/src/spi.c
+- The four stream functions (write, read, write_byte, read_byte) run between the same
+  begin/end pair, on the master's current target or on the local slave.
+- __spi_stream_write releases CS at the end again (if it asserted it), on every exit
+  path.
+- __spi_stream_write_byte passed stream->input as its read buffer. That is the bytes_t
+  describing the rx buffer, so each call wrote the received byte over the struct's buf
+  pointer. It is now a plain write.
+- __spi_stream_read no longer dereferences a NULL target, and no longer returns a
+  status code as a length.
+- hal_spi_activate applies the config of a target that was set before activation.
+
+spi_loopback: step 4 of init only sets the target. Each stream_write frames one message
+with CS.
+
+12.3 How the display bus fits (not compiled yet, read only)
+
+display_bus.c already does: __display_bus_select(true) -> spi_slave_select, then
+slave->bus->stream.write, then __display_bus_select(false). That is the multi-transfer
+form of the new rules, so it needs no change for chip select. It still needs porting
+to the current SPI API (9.5).
+
+12.4 Found while doing this, recorded in TODO 9a, not fixed
+
+- A master can't read through the bus stream: __spi_stream_read waits for rx data
+  before clocking, which never comes.
+- The SPI serial interface is unused; its write overwrites the caller's buffer, and its
+  master mode never touches CS.
+- The bus lock covers one transfer, not a select...deselect transaction. The two
+  ATOMIC_OPS config flags are defined nowhere and their code can't compile.
+
+12.5 State
+
+Built at 11:51:11 on 2026-11-18, exit 0. Not run on hardware: the GPIO CS path is new.
+New doc: src/os/io/README.md (SPI objects, chip select and transfer rules).
+
+12.6 Result
+
+Tye flashed the 11:51 build and reported that spi_loopback still passes. So the GPIO
+chip-select path and the begin/end transfer pair are confirmed on a Pico 2 for single
+stream writes, master to slave, mode 3. Not yet exercised on hardware: the select-first
+form (several transfers under one CS), a bus with more than one target, and slave to
+master.
+
+Next: slave to master, then back to displays (9.5, 12.3).
+
+
+13. 2026-11-20: moving generic SPI logic out of the rp2 port (proposal)
+=======================================================================
+
+13.1 What Tye changed on 2026-11-19 and 20 (read from the tree, not built by Claude)
+
+- spi_loopback alternates between the stream and the direct calls (spi_bus_write,
+  spi_bus_read) for both sending and receiving.
+- New flags: spi_master_flag_t (AUTO_SET_TARGET, AUTO_CLEAR_TARGET) and spi_slave_flag_t
+  (AUTO_SELECT, AUTO_DESELECT). begin/end transfer no longer track "did I assert CS";
+  the slave's flags decide. This replaces the "release only if begin asserted it" rule
+  from section 12.
+- A "bool blocking" argument on hal_spi_write/read/read_write, spi_bus_write/read/
+  read_write/write_byte and spi_slave_write/read_write.
+- Port: hal_spi_write/read now branch on blocking; new __spi_write_to_end.
+- build/src/tyos.elf is from 2026-11-19 18:56. The sources changed after that
+  (2026-11-20 12:07), so the tree as it stands has not been built or run.
+
+13.2 Tye's goals (in Tye's words, condensed)
+
+The alternating test showed a hang: a blocking read of a fixed length when the amount
+of data is unknown. Tye wants three things:
+1. Slave transfers (begin/end) belong in the framework and should wrap the HAL call for
+   any hardware. The HAL only moves the data.
+2. The stream functions are mostly wrappers that unpack the stream and call the HAL.
+   Set them up generically, and let a port override them or hook in.
+3. A blocking option. Blocking: wait until the whole request is done (usual for
+   writes). Non-blocking: a write sends what the hardware accepts and returns the
+   count; a read returns what is available and its count. Open question from Tye:
+   function argument, or config on the bus or device?
+
+13.3 What Claude found in the current tree that bears on this
+
+- begin/end transfer is called from six places in the port, and two nest:
+  __spi_stream_write begins, then calls spi_bus_write(..., false) -> hal_spi_write ->
+  __spi_write_to_end, which begins and ends again. With AUTO_DESELECT that releases CS
+  after the first chunk.
+- hal_spi_write and hal_spi_read: the blocking slave branches are empty (no return
+  value). hal_spi_read blocking on a master does no begin/end; hal_spi_write does.
+- The non-blocking write sends one byte at a time with spi_write_blocking, which waits
+  for each byte to leave the shift register. On a master that is the same as blocking,
+  only slower. On a slave it waits until the master clocks.
+- spi_slave_select(true) with AUTO_SET_TARGET sets the target, then falls off the end
+  of the function: CS is not asserted and nothing is returned.
+- The flag enums have no explicit values (1 and 2 work as bits by accident).
+- stream_config_t already has read_behavior, write_behavior (stream_behavior_t:
+  BLOCK_WAIT, BLOCK_TIMEOUT, AVAILABLE, ALL_OR_NOTHING) and timeout. The rp2 I2C stream
+  already honours them. stream_init defaults both to BLOCK_WAIT.
+- No other port implements SPI (esp32 only has prototypes), so nothing else constrains
+  the HAL contract yet. ESP-IDF's SPI driver is transaction based, which argues for a
+  HAL contract at "transfer" level and not at FIFO level.
+
+13.4 Proposal given to Tye
+
+One rule for the HAL: a HAL call never waits for the other end of the wire.
+- Master: it owns the clock, so a transfer of len bytes always finishes in a known
+  time. The HAL does the whole transfer and returns. There is no "available" on a
+  master: a read always returns exactly len bytes.
+- Slave: the HAL takes what has arrived, or queues what fits, and returns the count.
+Waiting (forever, or with a timeout) is then a loop in the generic layer, written once.
+So "unknown length" is only a slave-side problem, and the blocking argument can leave
+the HAL.
+
+Where the option lives: in the stream config that already exists (read_behavior,
+write_behavior, timeout on bus->stream.cfg), read by one generic transfer function that
+both the stream and the direct calls use. A bool can't say "wait with a timeout" or
+"all or nothing", it would run through every signature, and it means nothing for a
+master. If a per-call choice is wanted, make the argument a stream_behavior_t in the
+generic layer only.
+
+Order of work, each step keeping spi_loopback passing:
+1. One generic transfer function in src/os/io/spi.c (find device, begin, HAL, end).
+   Remove begin/end from the port.
+2. The rx buffer moves to the bus (ring buffer). The port's interrupt handler only
+   pushes bytes into it.
+3. Generic stream functions, assigned in spi_bus_init; hal_spi_init may replace them.
+4. Behaviours and timeout in the generic layer, plus a non-blocking "load the slave's
+   transmit FIFO" call (also closes the slave-to-master TODO).
+
+Not decided yet. Tye's message was cut off before the end of the question.
+
+
+14. 2026-11-20: the refactor, as built
+======================================
+
+14.1 Decisions from Tye
+
+- Behaviour lives in the stream config, and the per-call "blocking" arguments go.
+  Tye asked whether that config would also cover the direct (non-stream) calls. It
+  does: the stream is a member of the bus, and both kinds of call run the same code.
+- Work from the tree as Tye left it. (The last commit has none of this week's SPI
+  work, so going back to it was never an option.)
+
+14.2 What was built
+
+HAL contract (src/os/hal/inc/t3/hal/spi.h). hal_spi_write, hal_spi_read and
+hal_spi_read_write are gone. In their place, four calls that never wait for the other
+end of the wire:
+    hal_spi_transfer        master: clock len bytes out and/or in
+    hal_spi_slave_rx_count  slave: bytes received and not collected
+    hal_spi_slave_take_rx   slave: copy out up to max_len of them
+    hal_spi_slave_load_tx   slave: queue up to len bytes for the master to clock out
+Also: SPI_DEF_TIMEOUT_MS moved here from the port, and the two flag enums got explicit
+bit values.
+
+Generic layer (src/os/io/spi.c).
+- __spi_transfer is the one path for moving data: find the device (target, or local
+  slave), begin transfer, HAL, end transfer. spi_bus_*, spi_slave_* and the stream all
+  call it. begin/end is no longer called from anywhere else except the stream's
+  read_to_end.
+- Master: __spi_master_transfer, chunked by the device's write/read chunk size.
+- Slave: __spi_local_read and __spi_local_write implement the four stream_behavior_t
+  values with a tick-based timeout. The waits spin (no yield yet).
+- The five stream functions are generic and assigned in spi_bus_init before
+  hal_spi_init, so a port can replace them. Defaults: BLOCK_TIMEOUT for read and
+  write, 2 s.
+- SPI_MASTER_FLAG_AUTO_SET_TARGET for a bus-level call now follows the flag's own
+  description: with no target and exactly one slave, that slave becomes the target
+  (through spi_master_set_target, so the bus is configured for it); with more, it fails.
+- spi_slave_select(true): sets the target when the flag allows, then asserts CS. It
+  used to stop after setting the target.
+- spi_slave_end_transfer skips the local slave (it has no CS to release).
+
+Port (src/ports/rp2/src/spi.c): 874 lines to 538. Gone: both wait loops, the device
+lookup, all five stream functions, __spi_write_to_end, the three old hal data calls,
+the tx buffers and the stream setup in hal_spi_init. Kept unchanged: the rx drain, the
+interrupt handler, activation, configure, pins. __spi_read_to_end became
+hal_spi_slave_take_rx with the same body.
+
+Test: the two "blocking" arguments removed, SPI1's read_behavior set to
+STREAM_BEHAVIOR_AVAILABLE, and the "stream" / "direct read" names in the three log
+lines swapped (they were the wrong way round for the call actually used).
+
+14.3 What was left out, and why
+
+The slave receive buffer stayed in the port. The proposal (13.4, step 2) was to make it
+a ring buffer owned by the bus. That needs generic code to keep the rx interrupt out
+while a reader copies, and there is nothing to do that with yet:
+- hal_irq_disable_all on rp2350 writes 0 to the NVIC set-enable register, which does
+  nothing, and it can't be nested.
+- ring_buffer_t keeps length counters that both sides update, so it isn't safe with an
+  interrupt on one side.
+The port has save_and_disable_interrupts, and its buffer code has run on hardware, so
+it keeps the job behind hal_spi_slave_take_rx. Recorded in TODO 9a and 9b.
+
+14.4 Things learned
+
+- stream_config_t already had read_behavior, write_behavior and timeout, and the rp2
+  I2C stream honours them. SPI now does too. UART does not use them.
+- The PL022 has no "TX FIFO level" register, only "not full" and "empty" flags. So a
+  slave can't know in advance whether len bytes will fit, and ALL_OR_NOTHING writes
+  are refused.
+- yield() is declared in the HAL but implemented in the sys layer, and what it does
+  depends on the build (threads, procs, or just the event queue). Not used in the
+  waits until it is known to be safe everywhere.
+- The edits were made with two small scripts that check each line range before
+  replacing it, because Edit can't match the whitespace-only lines reliably. The
+  scripts and a copy of the five files as they were are in the session scratch
+  folder, which a reboot may clear.
+
+14.5 State
+
+Built at 13:16:47 on 2026-11-20, exit 0. Not flashed, not run on hardware.
+Docs: src/os/io/README.md (new "Moving data" section), rp2 port README, spi_loopback
+README, TODO 9a and 9b.
+
+14.6 Result
+
+Tye changed the test's stream receive from stream_read_to_end to stream_read, rebuilt
+(14:15), flashed, and reported that all tests pass. So the refactored data path is
+confirmed on a Pico 2 for: master writes through the stream and spi_bus_write, and
+slave reads with STREAM_BEHAVIOR_AVAILABLE through stream_read and spi_bus_read.
+
+Still never run on hardware: a master read, the stream's byte functions, the waiting
+behaviours on a slave, and any write on a slave bus (TODO 9a).
+
+Tye agreed the rx buffer move is a TODO for when the framework has a critical section
+that generic code can use.
+
+Next candidates: the slave replying to the master (covers the slave write and the
+master read in one test), or back to displays (port the display callers to the current
+SPI API, 9.5 and 12.3).

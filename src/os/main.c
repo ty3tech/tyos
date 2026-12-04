@@ -1,5 +1,5 @@
 #include "t3_common.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 
 
 #if OS_CAPS(SYS_MAIN)
@@ -37,7 +37,7 @@ int CFG_SYS_ENTRY_POINT_NAME(void *args) {
 #if CFG_SYS_SYSTICK_ENABLED
     // TODO: any way to do a sleep that can be interrupted (on exit)?
     while (sys.state < OS_STATE_STOPPING) {
-        wait_for_os_exit();
+        wait_for_os_exit(); 
     }
 #endif
 

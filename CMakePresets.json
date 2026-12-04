@@ -19,7 +19,6 @@
             },
             "environment": {
                 "DEBUG": "1",
-                "HA_API_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJjZTliZWVlNzE2N2Y0NDYwYjFlOTBkMDEwM2FjMzk5NCIsImlhdCI6MTcxODEyOTMxNCwiZXhwIjoyMDMzNDg5MzE0fQ.-GdbWji2HhQrtf2VkF-02SNG33x9NwqcBY_VkVZfJso",
                 "RUST_BACKTRACE": "full"
             },
             "vendor": {

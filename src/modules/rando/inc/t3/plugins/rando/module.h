@@ -1,7 +1,7 @@
 #pragma once
 
 
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 #include "t3/sys/modules.h"
 #include "t3/audio/sn76489.h"
 #include "t3/audio/playback.h"

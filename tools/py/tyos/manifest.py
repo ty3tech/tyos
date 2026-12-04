@@ -1,4 +1,3 @@
-from matplotlib.pylab import f
 from tyos import vscode
 from tyos.__init__ import *
 from ty3.text import *
@@ -38,6 +37,8 @@ class T3Manifest:
         self.__port: str = None
         self.__type: T3ManifestType = T3ManifestType.UNKNOWN
         self.__inherits: list[T3Manifest] = []
+        self.__components: list[T3Component] = []
+        self.__includes: list[T3Manifest] = []
         self.__cfg: T3ConfigDoc = None
         self.__caps: Caps = None
         self.__reqs: Caps = None
@@ -649,8 +650,13 @@ class T3Configurator:
             log(f"adding CAPS to config_generated: {caps}")
             
             header += _header_section_comment("BEGIN CAPS DEFINITIONS")
+            
             for cap in caps.all:
-                header += f"\n#define CAPS_{cap} 1"
+                if cap.reqs and len(cap.reqs) > 0:
+                    for req in cap.reqs:
+                        header += f"\n#define {req} 1"
+                        
+                header += f"\n#define {cap} 1"
 
             header += _header_section_comment("END CAPS DEFINITIONS")
         else:
@@ -732,21 +738,41 @@ class T3Configurator:
         
         return header
     
-    def generate_cmake_manifest(self):
+    def generate_cmake_config(self):
         cmake = ""
-        caps = self.__gather_caps(verify_reqs=True)
+        opts = self.__gather_cfgs()
         defs = self.__gather_defs()
         specs = self.__gather_specs()
-        opts = self.__gather_cfgs()
         
         if len(opts) > 0:
-            cmake += "beginsection(\"T3_MANIFEST_CAPS\")\n\n"
+            cmake += "beginsection(\"T3_MANIFEST_CONFIG\")\n\n"
             for _, opt in opts.items():
                 if opt.value_type == T3ConfigType.BOOL:
                     cmake += f"set({opt.full_name} {'True' if opt.value else 'False'} CACHE BOOL \"{opt.desc if opt.desc else '(no description)'}\")\n"
                 else:
                     cmake += f"set({opt.full_name} \"{opt.value}\" CACHE STRING \"{opt.desc if opt.desc else '(no description)'}\")\n"
             cmake += "\nendsection()\n"
+            
+        if specs is not None and specs.has_any:
+            cmake += "\n\nbeginsection(\"T3_MANIFEST_SPECS\")\n\n"
+            for spec in specs.all:
+                cmake += f"t3_add_board_specs({spec.name} {spec.value})\n"
+            cmake += "\nendsection()\n"
+        
+        if len(defs) > 0:
+            cmake += "\n\nbeginsection(\"T3_MANIFEST_DEFS\")\n\n"
+            for compdef in defs:
+                if compdef.value is not None:
+                    cmake += f"t3_add_def({compdef.name}={compdef.value})\n"
+                else:
+                    cmake += f"t3_add_def({compdef.name})\n"
+            cmake += "\nendsection()\n"
+
+        return cmake
+
+    def generate_cmake_reqs(self):
+        cmake = ""
+        caps = self.__gather_caps(verify_reqs=True)
 
         if caps is not None and caps.has_any:
             hw_caps, hal_caps, os_caps = "", "", ""
@@ -774,19 +800,182 @@ class T3Configurator:
                 
             cmake += "\nendsection()\n"
 
-        if specs is not None and specs.has_any:
-            cmake += "\n\nbeginsection(\"T3_MANIFEST_SPECS\")\n\n"
-            for spec in specs.all:
-                cmake += f"t3_add_board_specs({spec.name} {spec.value})\n"
-            cmake += "\nendsection()\n"
-        
-        if len(defs) > 0:
-            cmake += "\n\nbeginsection(\"T3_MANIFEST_DEFS\")\n\n"
-            for compdef in defs:
-                if compdef.value is not None:
-                    cmake += f"t3_add_def({compdef.name}={compdef.value})\n"
-                else:
-                    cmake += f"t3_add_def({compdef.name})\n"
-            cmake += "\nendsection()\n"
-
         return cmake
+
+
+
+
+type T3ComponentData = dict[str, dict | list | str | int | bool | float | None]
+
+
+class T3ComponentType(str, Enum):
+    UNKNOWN = "unknown"
+    BOARD = "board"
+    CPU = "cpu"
+    DEVICE = "device"
+    MODULE = "module"
+
+
+class T3ComponentDef:
+    def __init__(self, name: str, value: str = None, desc: str = None):
+        self.name = name
+        self.value = value
+        self.desc = desc
+
+    
+    
+class T3Component:
+    @staticmethod
+    def load(manifest: T3Manifest, component_type: T3ComponentType, component_data: T3ComponentData) -> "T3Component | None":
+        if not component_data:
+            raise Exception("invalid component data, None")
+        
+        results = []
+        
+        if component_type == T3ComponentType.BOARD:
+            info("loading board from component manifest")
+            return T3BoardComponent(manifest, component_data)
+        elif component_type == T3ComponentType.CPU:
+            info("loading cpu from component manifest")
+            return T3CpuComponent(manifest, component_data)
+        else:
+            warn(f"unexpected root element in manifest yaml: '{component_type}', expected 't3'")
+
+
+    def __init__(self, manifest: T3Manifest, component_type: T3ComponentType, component_data: T3ComponentData):
+        self._manifest = manifest
+        self._type = component_type
+        self._inherits: list[T3Component] = []
+        self._name: str = None
+        self._id: str = None
+        self._desc: str = None
+
+        if component_data is not None:
+            try:
+                self._load_common_data(component_data)
+                self._load_data(component_data)
+            except Exception as ex:
+                error(f"failed to load component data for component type '{component_type}': {ex}")
+        else:
+            warn("no component data provided, creating empty component with type: " + str(component_type))
+    
+    @property
+    def manifest(self) -> T3Manifest:
+        return self._manifest
+    
+    @property
+    def file_path(self) -> PathNode:
+        return self.manifest.file_path if self.manifest else None
+    
+    @property
+    def type(self) -> T3ComponentType:
+        return self._type
+    
+    @property
+    def name(self) -> str:
+        return self._name
+    
+    @property
+    def desc(self) -> str:
+        return self._desc
+
+    @property
+    def inherits(self) -> list["T3Component"]:
+        return self._inherits
+
+    def _load_common_data(self, data: T3ComponentData):
+        self._name = data.get("name", None)
+        self._id = data.get("id", None)
+        self._desc = data.get("desc", None)
+    
+    def _load_data(self, data: T3ComponentData):
+        raise NotImplementedError(f"{self.__class__.__name__}._load_data() not implemented")
+    
+    def _inherit_from(self, parent: "T3Component"):
+        pass
+
+    def inherit_from(self, parent: "T3Component"):
+        if not parent:
+            raise Exception("invalid parent manifest to inherit from")
+
+        self._inherits.append(parent)
+        self._inherit_from(parent)    
+
+
+class T3DeviceComponent(T3Component):
+    def __init__(self, manifest: T3Manifest, component_type: T3ComponentType, component_data: T3ComponentData):
+        super().__init__(manifest, component_type, component_data)
+
+    def _load_data(self, data: T3ComponentData):
+        raise NotImplementedError(f"{self.__class__.__name__}._load_data() not implemented")
+
+
+class T3BoardComponent(T3Component):
+    def __init__(self, manifest: T3Manifest, component_data: T3ComponentData):
+        super().__init__(manifest, T3ComponentType.BOARD, component_data)
+
+    def _load_data(self, data: T3ComponentData):
+        raise NotImplementedError(f"{self.__class__.__name__}._load_data() not implemented")
+
+
+class T3ComponentValueType(str, Enum):
+    STR = "str"
+    INT = "int"
+    BOOL = "bool"
+    ENUM = "enum"
+    DEF = "def"
+
+class T3ComponentProp:
+    def __init__(self, name: str, value_type: T3ComponentValueType | list[T3ComponentValueType], 
+                desc: str = None, is_required: bool = False, default_value: str | int | bool = None,
+                can_read: bool = True, can_write: bool = True, can_delegate: bool = False):
+        self.__name = name
+        self.__value_type = [value_type] if isinstance(value_type, T3ComponentValueType) else value_type
+        self.__desc = desc
+        self.__is_required = is_required
+        self.__default_value = default_value
+        self.__can_read = can_read
+        self.__can_write = can_write
+        self.__can_delegate = can_delegate
+
+
+class T3CpuComponent(T3Component):
+    # cpu:
+    #     id: arm_cortex_m0plus
+    #     brand: "arm"
+    #     model: "cortex_m0plus"
+    #     name: "Cortex M0+"
+    #     core_count: 2
+    #     clock_speed: 133000000
+    #     architecture: "ARMv6-M"
+    #     instruction_set: "thumb16"
+    #     fpu: false
+    #     mpu: false
+    #     dsp: false
+    #     register_width: 32
+    #     register_count: 8
+    def __init__(self, manifest: T3Manifest, component_data: T3ComponentData):
+        super().__init__(manifest, T3ComponentType.CPU, component_data)
+        self.__brand: str = component_data.get("brand", None)
+        self.__model: str = component_data.get("model", None)
+        self.__core_count: int = component_data.get("core_count", None)
+        self.__clock_speed: int = component_data.get("clock_speed", None)
+        self.__architecture: str = component_data.get("architecture", None)
+        self.__instruction_set: str = component_data.get("instruction_set", None)
+        self.__fpu: bool = component_data.get("fpu", None)
+        self.__mpu: bool = component_data.get("mpu", None)
+        self.__dsp: bool = component_data.get("dsp", None)
+
+    
+
+    def _load_data(self, data: T3ComponentData):
+        raise NotImplementedError(f"{self.__class__.__name__}._load_data() not implemented")
+
+
+
+if __name__ == "__main__":
+    comp_path = TYOS_DATA_DIR["components/test_manifest.yaml"]
+    component = T3Component(comp_path)
+
+    info(f"Successfully loaded component manifest from: {comp_path}")
+    info(f"{component}")

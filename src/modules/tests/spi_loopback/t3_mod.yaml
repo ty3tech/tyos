@@ -1,0 +1,38 @@
+---
+t3: 
+    cfg:
+        # config values for this module. keys can be absolute (CFG_CORE_LOG_DEF_LOG_SEVERITY),
+        # or hierarchical and relative to the section they are in (cfg.core.log.DEF_LOG_SEVERITY)
+    caps:
+        # capabilities that this module requires. these are used to determine if a module can be
+        # included in a build based on the target platform's capabilities. 
+        # including any caps with dependencies will automatically include those dependencies.
+        - CORE_TIME
+        - CORE_RAND
+        - CORE_MATH2DF
+        - CORE_PERF
+        - CORE_LOG
+        - CORE_CLI
+
+        - IO_BOARD
+        - IO_UART
+        - IO_SPI
+        - IO_I2C
+        - IO_DMA
+        - IO_IRQ
+        - IO_ADC
+        - IO_PWM_OUT
+        - IO_CONTROLS
+
+        - IC_DISPLAYS
+        - IC_DISPLAY_MGR
+        - IC_DISPLAYS_SSD1306
+        - IC_DISPLAYS_FRAME_BUF
+
+        - GUI_TYUI
+    resx:
+        # resources that this module requires. these are used to ensure that resources are only
+        # included in a build if they are needed by at least one module.
+        - FONT_FAMILY_ROBOTO_REGULAR
+        - FONT_FAMILY_ROBOTO_BOLD
+...

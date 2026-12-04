@@ -4,4 +4,4 @@
 #include "t3/io/dma.h"
 
 
-code_t rp2_dma_ch_irq_set_enabled(irq_t *self, bool enabled, inst_num_t *out_dma_inst);
+code_t rp2_dma_irq_line_prepare(irq_t *irq);

@@ -4,18 +4,26 @@
             "name": "CMake RP2",
             "includePath": [
                 "${env:TYOS_DIR}/src/**",
-                "/usr/lib/gcc/arm-none-eabi/**",
-                "${workspaceFolder}/src/ports/rp2/sdk/**",
-                "${workspaceFolder}/src/ports/esp32/sdk/**"
+                "/usr/lib/gcc/arm-none-eabi/**"
             ],
             "compilerPath": "/usr/bin/arm-none-eabi-gcc",
             "cStandard": "gnu11",
             "cppStandard": "gnu++11",
-            "intelliSenseMode": "gcc-arm",
+            "intelliSenseMode": "linux-gcc-arm",
             "compileCommands": [
-                "${config:cmake.buildDirectory}/compile_commands.json"
+                "/home/tye/src/t3/tyos/build/compile_commands.json"
             ],
-            "configurationProvider": "ms-vscode.cmake-tools"
+            "configurationProvider": "ms-vscode.cmake-tools",
+            "compilerPathInCppPropertiesJson": "/usr/bin/arm-none-eabi-gcc",
+            "compileCommandsInCppPropertiesJson": [
+                "${config:cmake.default.buildDirectory}/compile_commands.json"
+            ],
+            "configurationProviderInCppPropertiesJson": "ms-vscode.cmake-tools",
+            "mergeConfigurations": false,
+            "recursiveIncludes": {},
+            "browse": {
+                "limitSymbolsToIncludedHeaders": true
+            }
         },
         {
             "name": "CMake ESP32",
@@ -24,24 +32,27 @@
                 "${workspaceFolder}/src/common/**",
                 "${workspaceFolder}/src/modules/**",
                 "${workspaceFolder}/src/ports/esp32/sdk/components/**",
-                "${workspaceFolder}/src/ports/esp32/compilers/include/**",
+                "${workspaceFolder}/src/ports/esp32/compilers/include/**"
             ],
             "defines": [],
             "compilerPath": "${workspaceFolder}/src/ports/esp32/compilers/bin/xtensa-esp-elf-gcc",
             "cStandard": "gnu17",
             "cppStandard": "gnu++20",
             "intelliSenseMode": "gcc-arm",
-            "compileCommands": "${config:cmake.buildDirectory}/compile_commands.json",
+            "compileCommands": [
+                "${config:cmake.default.buildDirectory}/compile_commands.json"
+            ],
             "configurationProvider": "ms-vscode.cmake-tools"
-            
         },
         {
             "name": "ESP-IDF2",
             "compilerPath": "${workspaceFolder}/src/ports/esp32/compilers/bin/xtensa-esp32s3-elf-gcc",
-            "compileCommands": "${config:cmake.buildDirectory}/compile_commands.json",
+            "compileCommands": [
+                "${config:cmake.default.buildDirectory}/compile_commands.json"
+            ],
             "includePath": [
-                "${config:t3.esp32.idfPath}",
-                "${config:t3.esp32.idfPathWin}/components/**",
+                "${config:cmake.default.buildDirectory}/src/ports/esp32/sdk",
+                "${config:cmake.default.buildDirectory}/src/ports/esp32/sdk/components/**",
                 "${workspaceFolder}/**"
             ],
             "browse": {
@@ -56,7 +67,9 @@
         {
             "name": "ESP-IDF",
             "compilerPath": "${workspaceFolder}/src/ports/esp32/compilers/bin/xtensa-esp32s3-elf-gcc",
-            "compileCommands": "${config:idf.buildPath}/compile_commands.json",
+            "compileCommands": [
+                "${config:idf.buildPath}/compile_commands.json"
+            ],
             "includePath": [
                 "${config:idf.espIdfPath}/components/**",
                 "${config:idf.espIdfPathWin}/components/**",

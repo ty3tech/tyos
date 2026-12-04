@@ -3,6 +3,7 @@
 #include "t3/core.h"
 #include "t3/core/events.h"
 #include "t3/math2d.h"
+#include "t3/shapes.h"
 #include "t3/gui/color.h"
 
 
@@ -67,8 +68,15 @@ typedef code_t (*surface_draw_t)(struct __drawing_surface *self, rect2_t *area, 
 
 typedef struct __drawing_surface {
     drawing_surface_type_t surface_type;
+    // the surface as it is drawn to now: the coordinate space of every draw call. it is
+    // kept up to date by drawing_surface_rotate, so at 90 or 270 its width and height
+    // are those of native_rect swapped. read it directly; don't rotate it again.
     rect2_t rect;
+    // the surface at rotation 0, as given to drawing_surface_init. only code that deals
+    // with the physical layout (a display driver, say) should need it.
+    rect2_t native_rect;
     color_mode_t color_mode;
+    // set with drawing_surface_rotate, which also updates rect
     drawing_surface_rotation_t rotation;
     alpha_compositing_t alpha_compositing_op;
     surface_draw_px_t draw_px;
@@ -131,9 +139,13 @@ code_t drawing_surface_init(drawing_surface_t *self, drawing_surface_type_t surf
 void drawing_surface_set_wrap(drawing_surface_t *self, text_wrap_t wrap_text);
 // can be called by an external component to signal that asynchronous drawing is complete
 code_t drawing_surface_async_draw_completed(drawing_surface_t *self);
+// in these three, rotate=true gives the surface as it is drawn to now (the same as
+// reading self->rect), and rotate=false gives it at rotation 0 (native_rect).
 size2_t drawing_surface_get_dimensions(drawing_surface_t *self, bool rotate);
 rect2_t drawing_surface_get_rect(drawing_surface_t *self, bool rotate);
 bounds2_t drawing_surface_get_bounds(drawing_surface_t *self, anchor_t anchor, bool rotate);
+// sets the rotation, measured from the native orientation (not added to the current one),
+// and updates self->rect to match. calling it twice with the same value changes nothing.
 code_t drawing_surface_rotate(drawing_surface_t *self, drawing_surface_rotation_t rotation);
 
 #endif

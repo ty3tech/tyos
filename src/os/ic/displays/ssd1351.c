@@ -1,6 +1,8 @@
 #include "t3/ic/displays/ssd1351.h"
 
 
+#if OS_CAPS(IC_DISPLAYS_SSD1351)
+
 // static const byte_t __ssd1351_std_init_seq[] = {
 //     DBUS_BEGIN_SEQ(),
 
@@ -282,6 +284,8 @@ display_driver_t display_driver_ssd1351 = {
         .pins_cad = DBUS_CAD_011,
     },
     .default_color_mode = COLOR_MODE_RGB565,
+    // the remap command (0xa0) in the init sequence has bit 0 clear: horizontal increment
+    .default_addressing_mode = DISPLAY_ADDRESSING_MODE_HORIZONTAL,
     .init_seq = __ssd1351_std_init_seq,
     .set_addr_win_seq = __ssd1351_set_addr_win_seq,
     // use default sequences for the rest
@@ -293,3 +297,5 @@ display_driver_t display_driver_ssd1351 = {
     .use_seq_for_pin_ops = false,
     .rst_interval_ms = 200,
 };
+
+#endif

@@ -125,8 +125,12 @@ WEAK cpu_t *hal_cpu_get_current() {
 #if BOARD_CPU_COUNT == 1
     board_get_cpu(&BOARD_LOCAL, 0);
 #else
-    error(CODE_UNSUPPORTED, "hal_cpu_get_current: multiple CPUs not supported or not implemented for this port");
-    return NULL;
+    inst_num_t core_num = cpu_get_current_core_num();
+    if (core_num < 0 || core_num >= BOARD_CPU_CORE_COUNT) {
+        error(CODE_INDEX_OUT_OF_RANGE, "hal_cpu_get_current: core number %i is out of range (0-%i)", core_num, BOARD_CPU_CORE_COUNT - 1);
+        return NULL;
+    }
+    return &BOARD_LOCAL.cpu[core_num];
 #endif
 }
 
@@ -205,6 +209,7 @@ code_t cpu_core_add_proc(cpu_core_t *core, proc_t *proc) {
 #if OS_CAPS(CORE_EVENTS)
         event_emit(&core->on_proc_added, core, proc);
 #endif
+        info("added proc %x (%s) to cpu core %i", proc->id, proc->name, core->id);
         return CODE_SUCCESS;
     } else {
         return error(CODE_OUT_OF_MEMORY, "failed to add proc %x to cpu core %i", proc->id, core->id);
@@ -216,7 +221,7 @@ code_t cpu_core_remove_proc(cpu_core_t *core, proc_t *proc) {
     validate(proc != NULL);
 
     if (proc->cpu_core == core) {
-        info("removing proc %x from cpu core %i", proc->id, core->id);
+        info("removing proc %x (%s) from cpu core %i", proc->id, proc->name, core->id);
         
         if_try(sortlist_remove(&core->procs, proc)) {
             proc->cpu_core = NULL;

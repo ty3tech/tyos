@@ -19,12 +19,13 @@ static code_t __atomic_op_init(atomic_op_t *op, atomic_op_flags_t flags);
 static component_log_t __atomic_ops_log = {0};
 static pool_t __transient_ops_pool = {0};
 static pool_t __locks_pool = {0};
-static atomic_op_t __transient_ops[MIN_TRANSIENT_OPS] = {0};
-static unsigned char __transient_op_index = 0;
 static idgen_t __atomic_op_idgen = { .__next_id = 1 };
 
-__attribute__((weak))
-id32_t hal_atomic_op_assign_id(atomic_op_t *op) {
+#if STATIC_TRANSIENT_OPS
+static atomic_op_t __transient_ops[MAX_TRANSIENT_OPS] = {0};
+#endif
+
+WEAK id32_t hal_atomic_op_assign_id(atomic_op_t *op) {
     return idgen_next(&__atomic_op_idgen);
 }
 
@@ -37,15 +38,22 @@ bool __atomic_ops_initialized() {
 void __init_atomic_ops() {
     if (__atomic_initialize_status != INITIALIZATION_STATUS_UNINITIALIZED) return;
     __atomic_initialize_status = INITIALIZATION_STATUS_INITIALIZING;
-    
-#if ATOMIC_OPS_POOL_ENABLED
+
+#if CFG_CORE_ATOMIC_OPS_POOLING_ENABLED
     {
         pool_config_t pool_args = POOL_CONFIG();
         debug_name_set(&pool_args, "transient_ops_pool");
+#if STATIC_TRANSIENT_OPS
+        pool_args.auto_expand = false;
+        pool_args.init_capacity = MAX_TRANSIENT_OPS;
+        pool_args.max_capacity = MAX_TRANSIENT_OPS;
+        pool_args.item_init.values = (void **)__transient_ops;
+#else
         pool_args.auto_expand = MAX_TRANSIENT_OPS > MIN_TRANSIENT_OPS;
         pool_args.init_capacity = MIN_TRANSIENT_OPS;
         pool_args.max_capacity = MAX_TRANSIENT_OPS;
         pool_args.item_init.prealloc = true;
+#endif
         pool_args.preserve_returned_values = true;
         pool_args.item_type.datatype = DATATYPE_OBJECT;
         pool_args.item_type.size_hint = sizeof(atomic_op_t);
@@ -57,7 +65,7 @@ void __init_atomic_ops() {
     }
 #endif
 
-#if LOCKS_POOL_ENABLED
+#if CFG_CORE_ATOMIC_LOCKS_POOLING_ENABLED
     {
         pool_config_t pool_args = POOL_CONFIG();
         debug_name_set(&pool_args, "locks_pool");
@@ -86,7 +94,7 @@ void __init_atomic_ops() {
 // STARTUP_TASK(__init_atomic_ops, SET_PRIORITY(PRIORITY_MAX, -1), NULL);
 
 static void __atomic_op_reset(atomic_op_t *self) {
-    self->id = 0;
+    self->id = ID_INVALID;
     self->impl = NULL;
     self->start = 0;
     self->wait_timeout = 0;
@@ -94,7 +102,7 @@ static void __atomic_op_reset(atomic_op_t *self) {
 }
 
 bool atomic_op_is_initialized(atomic_op_t *self) {
-    return self->impl != NULL && self->id != 0;
+    return self->impl != NULL && self->id != ID_INVALID;
 }
 
 static code_t __atomic_op_init(atomic_op_t *op, atomic_op_flags_t flags) {
@@ -104,13 +112,15 @@ static code_t __atomic_op_init(atomic_op_t *op, atomic_op_flags_t flags) {
     
     __atomic_op_reset(op);
     op->flags = flags;
-    try_fail(hal_atomic_op_init(op));
-    if (op->id == 0) {
+
+    if (op->id == ID_INVALID) {
         op->id = hal_atomic_op_assign_id(op);
     }
-    if (op->id == 0) {
+    if (op->id == ID_INVALID) {
         op->id = idgen_next(&__atomic_op_idgen);
     }
+
+    try_fail(hal_atomic_op_init(op));
     
     return CODE_SUCCESS;
 }
@@ -121,15 +131,7 @@ atomic_op_t *atomic_op_create() {
     return op;
 }
 
-code_t atomic_op_init(atomic_op_t *self) {
-    return __atomic_op_init(self, ATOMIC_OP_FLAG_ASSIGNED);
-}
-
-code_t atomic_op_begin(atomic_op_t *self) {
-    return atomic_op_begin_timeout(self, ATOMIC_OP_WAIT_TIMEOUT_DEF_TICKS);
-}
-
-code_t atomic_op_begin_timeout(atomic_op_t *self, ticks_t wait_timeout) {
+static code_t __atomic_op_begin(atomic_op_t *self, ticks_t wait_timeout) {
     if (atomic_op_is_active(self)) {
         return error(CODE_INVALID_ACTION, "atomic_op is already active, must call atomic_op_end first");
     }
@@ -142,13 +144,35 @@ code_t atomic_op_begin_timeout(atomic_op_t *self, ticks_t wait_timeout) {
     return result;
 }
 
-/*  transient atomic_op_t objects are used for short-lived operations that are not expected to be re-entrant
-    they are stored in a static array and are not disposed of when the operation ends */
-atomic_op_t *atomic_transient_begin() {
-    return atomic_transient_begin_timout(ATOMIC_OP_WAIT_TIMEOUT_DEF_TICKS);
+
+code_t atomic_op_init(atomic_op_t *self) {
+    return __atomic_op_init(self, ATOMIC_OP_FLAG_ASSIGNED);
 }
 
-atomic_op_t *atomic_transient_begin_timout(ticks_t wait_timeout) {
+code_t atomic_op_begin(atomic_op_t *self) {
+    set_flags(self->flags, ATOMIC_OP_FLAG_DISABLE_IRQ, true);
+    return __atomic_op_begin(self, ATOMIC_OP_WAIT_TIMEOUT_DEF_TICKS);
+}
+
+code_t atomic_op_begin_timeout(atomic_op_t *self, ticks_t wait_timeout) {
+    set_flags(self->flags, ATOMIC_OP_FLAG_DISABLE_IRQ, true);
+    return __atomic_op_begin(self, wait_timeout);
+}
+
+code_t atomic_op_begin_unsafe(atomic_op_t *self) {
+    set_flags(self->flags, ATOMIC_OP_FLAG_DISABLE_IRQ, false);
+    return __atomic_op_begin(self, ATOMIC_OP_WAIT_TIMEOUT_DEF_TICKS);
+}
+
+code_t atomic_op_begin_unsafe_timeout(atomic_op_t *self, ticks_t wait_timeout) {
+    set_flags(self->flags, ATOMIC_OP_FLAG_DISABLE_IRQ, false);
+    return __atomic_op_begin(self, wait_timeout);
+}
+
+/*  transient atomic_op_t objects are used for short-lived operations that are not expected to be re-entrant
+    they are stored in a static array and are not disposed of when the operation ends */
+
+static atomic_op_t *__atomic_transient_begin(atomic_op_flags_t flags, ticks_t wait_timeout) {
     atomic_op_t *op = pool_take(&__transient_ops_pool);
     if (op == NULL) {
         error(CODE_RESOURCE_UNAVAILABLE, "transient_ops_pool is exhausted");
@@ -169,19 +193,36 @@ atomic_op_t *atomic_transient_begin_timout(ticks_t wait_timeout) {
             return NULL;
         }
     }
-    __atomic_op_init(op, ATOMIC_OP_FLAG_TRANSIENT | ATOMIC_OP_FLAG_ASSIGNED);
+    __atomic_op_init(op, flags | ATOMIC_OP_FLAG_TRANSIENT);
 #else
     // __atomic_op_reset(op);
     // op->flags |= ATOMIC_OP_FLAG_ASSIGNED;
 #endif
 
-    if (atomic_op_begin_timeout(op, wait_timeout) >= CODE_SUCCESS) {
+    if (__atomic_op_begin(op, wait_timeout) >= CODE_SUCCESS) {
         set_flags(op->flags, ATOMIC_OP_FLAG_ASSIGNED, true);
         return op;
     } else {
         pool_return(&__transient_ops_pool, op);
         return NULL;
     }
+}
+    
+atomic_op_t *atomic_transient_begin() {
+    return __atomic_transient_begin(ATOMIC_OP_FLAG_DISABLE_IRQ, ATOMIC_OP_WAIT_TIMEOUT_DEF_TICKS);
+}
+
+atomic_op_t *atomic_transient_begin_timeout(ticks_t wait_timeout) {
+    return __atomic_transient_begin(ATOMIC_OP_FLAG_DISABLE_IRQ, wait_timeout);
+}
+
+atomic_op_t *atomic_transient_begin_unsafe() {
+    return __atomic_transient_begin(ATOMIC_OP_FLAG_NONE, ATOMIC_OP_WAIT_TIMEOUT_DEF_TICKS);
+}
+
+
+atomic_op_t *atomic_transient_begin_unsafe_timeout(ticks_t wait_timeout) {
+    return __atomic_transient_begin(ATOMIC_OP_FLAG_NONE, wait_timeout);
 }
 
 static code_t __atomic_op_end(atomic_op_t *self) {
@@ -265,6 +306,7 @@ void atomic_op_dispose(atomic_op_t *self) {
 
 static code_t __lock_verify_owner(lock_t *self, ptr_t requesting_owner) {
     if (self->owner == NULL && requesting_owner != NULL) {
+        // TODO: should we fail here? or claim the lock for the requesting owner? claiming the lock for the requesting owner would make it easier to use nullable locks, but it could also lead to accidental claims if the caller is not careful. for now, we'll just fail and require the caller to explicitly claim the lock before using it.
         return error(CODE_INVALID_STATE, "lock owner is not set");
     }
     if (self->owner != requesting_owner) {
@@ -296,7 +338,7 @@ static code_t __lock_claim(lock_t *self, ptr_t owner) {
 lock_t *lock_create(ptr_t owner) {
     lock_t *lock = NULL;
     bool allocd = false;
-#if LOCKS_POOL_ENABLED
+#if CFG_CORE_ATOMIC_LOCKS_POOLING_ENABLED
     lock = pool_take(&__locks_pool);
     if (lock == NULL) {
         // TODO: fallback to dynamic allocation if pool is exhausted?
@@ -314,18 +356,24 @@ lock_t *lock_create(ptr_t owner) {
         allocd = true;
     }
 
-    lock_reset(lock, NULL);
-    
-    if_try(__lock_claim(lock, owner)) {
-        return lock;
-    } else {
-        // if we fail to initialize the lock, we need to return it to the pool or free it
+    if_not_try(lock_initialize(lock, owner)) {
         if (allocd) {
             FREE(lock);
         } else {
             pool_return(&__locks_pool, lock);
         }
+        return NULL;
     }
+
+    return lock;
+}
+
+code_t lock_initialize(lock_t *self, ptr_t owner) {
+    validatec(self != NULL, CODE_NULL_REF);
+    
+    lock_reset(self, NULL);
+    
+    return __lock_claim(self, owner);
 }
 
 code_t lock_copy(lock_t *dest, lock_t *src, ptr_t owner, bool deep_copy) {
@@ -415,7 +463,7 @@ code_t lock_configure(lock_t *self, ptr_t owner, lock_config_t *config, atomic_o
     return CODE_SUCCESS;
 }
 
-code_t lock_acquire(lock_t *self, ptr_t owner) {
+code_t lock_acquire(lock_t *self, ptr_t requester) {
     if (self == NULL) {
         // don't throw an error to make it easier to use nullable locks
         return CODE_UNHANDLED;
@@ -425,7 +473,7 @@ code_t lock_acquire(lock_t *self, ptr_t owner) {
         return CODE_SUCCESS;
     }
     
-    try_fail(__lock_verify_owner(self, owner));
+    try_fail(__lock_verify_owner(self, requester));
 
     // TODO: other types of locks
     

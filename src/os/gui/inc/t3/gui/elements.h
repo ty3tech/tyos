@@ -244,7 +244,7 @@ typedef struct {
     gui_element_t *elem;
     gui_container_t base;
     shape_t shape;
-    bounds2_t shape_bounds;
+    bounds2_t shape_get_bounds;
     gui_shape_scaling_t scaling_mode;
 } gui_shape_t;
 
@@ -409,12 +409,12 @@ void gui_container_add_child(gui_container_t *self, gui_element_t *child);
 
 // code_t gui_slider_init(gui_slider_t *slider, slider_params_t *config);
 
-void gui_scene_elements_init(gui_scene_elements_t *self, char *name, gui_theme_t *theme);
+code_t gui_scene_elements_init(gui_scene_elements_t *self, char *name, gui_theme_t *theme);
 void gui_scene_add_element(gui_scene_elements_t *self, gui_element_t *elem);
 // void gui_scene_update(gui_scene_t *self);
 // void gui_scene_draw(gui_scene_t *self);
 
-void gui_interface_elements_init(gui_interface_elements_t *self);
+code_t gui_interface_elements_init(gui_interface_elements_t *self);
 
 gui_border_t gui_border_uniform(dim_t size, color_t color, border_placement_t placement, line_style_t style);
 

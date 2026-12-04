@@ -34,7 +34,7 @@ cli_heading_t cli_heading2 = {
     .open = __heading_eq,
     .close = __heading_eq,
     .walls = "||",
-    .newline_before = true,
+    .newline_before = false,
     .newline_after = false
 };
 
@@ -43,7 +43,7 @@ cli_heading_t cli_heading3 = {
     .close = __heading_dash,
     .walls = "|",
     .newline_before = true,
-    .newline_after = false
+    .newline_after = true
 };
 
 
@@ -2016,7 +2016,7 @@ static void __cli_init(void *args) {
 
 #if OS_CAPS(CORE_LOG)
     iterator_t it;
-    if_try(container_get_iterator(&__cli_cmd_pool.base, &it, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD)) {
+    if_try(container_get_iterator(&__cli_cmd_pool.base, &it, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_ITEM_TYPE_ACTIVE, ITERATOR_DIR_FORWARD)) {
         while (iterator_next(&it)) {
             cli_cmd_t *cmd = it.current;
 

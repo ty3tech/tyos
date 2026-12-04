@@ -23,16 +23,22 @@ void *queued_event_dispose_args(event_args_t *eargs) {
 
 event_t *event_create() {
     event_t *self = (event_t*)mem->alloc(sizeof(event_t));
-    return event_init(self);
+    code_t result = event_init(self);
+    if (result != CODE_SUCCESS) {
+        mem->free(self);
+        return NULL;
+    }
+    return self;
 }
 
-event_t *event_init(event_t *self) {
+code_t event_init(event_t *self) {
+    validate_not_null(self);
     self->subscriptions = NULL;
     self->subscriber_count = 0;
     self->on_emit_result = NULL;
     self->chain_event = NULL;
     self->chain_handler = NULL;
-    return self;
+    return CODE_SUCCESS;
 }
 
 code_t event_subscribe(event_t *event, event_handler_t callback, void *state) {
@@ -104,7 +110,6 @@ code_t event_emit_args(event_t *event, event_args_t *eargs) {
     validatec(event != NULL && eargs != NULL, CODE_NULL_REF);
     validatec(eargs->sender != NULL, CODE_INVALID_PARAM);
 
-    code_t result = CODE_SUCCESS;
     slen_t error_count = 0;
     slen_t success_count = 0;
 
@@ -113,7 +118,8 @@ code_t event_emit_args(event_t *event, event_args_t *eargs) {
     }
 
     eargs->event = event;
-    eargs->return_code = CODE_SUCCESS;
+    // TODO: allow the emitter to set the default return_code? or default to SUCCESS?
+    // eargs->return_code = CODE_SUCCESS;
     eargs->result = NULL;
     eargs->state = NULL;
 
@@ -138,12 +144,19 @@ code_t event_emit_args(event_t *event, event_args_t *eargs) {
         eargs->return_code = CODE_SUCCESS;
     }
 
+    // TODO: should we take eargs.return_code into account when determining the final result?
+    // or is that only for communicating back to the evebt emitter?
     if (event->chain_event != NULL) {
-        result = event_emit(event->chain_event, eargs->sender, eargs->args);
+        code_t result = event_emit(event->chain_event, eargs->sender, eargs->args);
+        if (result != CODE_SUCCESS) {
+            error_count++;
+        } else {
+            success_count++;
+        }
     }
 
     if (event->chain_handler != NULL) {
-        event->chain_handler(eargs);
+        event->chain_handler(eargs); 
     }
 
     if (error_count > 0 && success_count > 0) {
@@ -181,6 +194,47 @@ void event_dispose(event_t *self) {
 int __key_compare_def(void *a, void *b) {
     return (int)a - (int)b;
 }
+
+
+
+//**** ASYNC_EVENT *****/
+
+static int64_t __async_event_alarm_callback(async_alarm_t *alarm) {
+    async_event_t *aevent = (async_event_t*)alarm->state;
+    try(event_emit(&aevent->event, aevent, alarm));
+    return aevent->frequency;
+}
+
+code_t async_event_init(async_event_t *self, int64_t frequency) {
+    event_init(&self->event);
+    async_alarm_init(&self->alarm, __async_event_alarm_callback, self);
+    self->alarm.callback = NULL;
+    self->alarm.flags = ASYNC_ALARM_ALLOW_PAST_TIME; // by default allow past time so if the event is emitted while the system is busy it will still be emitted immediately when the system is free instead of being dropped
+    self->frequency = frequency;
+    return CODE_SUCCESS;
+}
+
+code_t async_event_subscribe(async_event_t *self, event_handler_t callback, void *state) {
+    return event_subscribe(&self->event, callback, state);
+}
+
+bool async_event_unsubscribe(async_event_t *self, event_handler_t callback) {
+    return event_unsubscribe(&self->event, callback);
+}
+
+bool async_event_is_subscribed(async_event_t *self, event_handler_t callback) {
+    return event_is_subscribed(&self->event, callback);
+}
+
+void async_event_dispose(async_event_t *self) {
+    event_dispose(&self->event);
+    async_alarm_dispose(&self->alarm);
+}
+
+
+
+
+//**** EVENT_MANAGER *****/
 
 void __event_manager_init_hash(event_manager_t *self, hashtable_key_type_t key_type) {
     if (!hashtable_is_initialized(&self->events)) {
@@ -238,7 +292,7 @@ code_t event_manager_set_supported_events(event_manager_t *self, sequence_t *sup
     }
 
     iterator_t it;
-    try_fail(hashtable_get_iterator(&self->events, &it, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_DIR_REVERSE));
+    try_fail(hashtable_get_iterator(&self->events, &it, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_ITEM_TYPE_ACTIVE, ITERATOR_DIR_REVERSE));
     while (iterator_next(&it)) {
         hashtable_entry_t *entry = (hashtable_entry_t*)it.current;
         event_t *event = (event_t*)entry->value;
@@ -267,13 +321,24 @@ bool event_manager_is_empty(event_manager_t *self) {
     return self->count == 0;
 }
 
+event_t *event_manager_create_event(event_manager_t *self, void *event_id) {
+    event_t *event = event_create();
+    if (event == NULL) {
+        error(CODE_OUT_OF_MEMORY, "event_manager_create_event failed to create event for id %p", event_id);
+        return NULL;
+    }
+    return event_manager_add_event(self, event_id, event);
+}
 
-event_t *event_manager_add_event(event_manager_t *self, void *event_id) {
+event_t *event_manager_add_event(event_manager_t *self, void *event_id, event_t *event) {
     if (!__event_manager_is_initialized(self)) {
         error(CODE_NULL_REF, "event_manager uninitialized");
         return NULL;
     }
-    event_t *event = event_create();
+    if (event == NULL) {
+        warn("event_manager_add_event received NULL event, creating a new one");
+        event = event_create();
+    }
     if (hashtable_insert(&self->events, event_id, event) == CODE_SUCCESS) {
         self->count++;
         return event;
@@ -313,7 +378,7 @@ code_t event_manager_subscribe(event_manager_t *self, void *event_id, event_hand
                     return error(CODE_INVALID_STATE, "event_manager_subscribe event id %p not supported", event_id);
                 }
             }
-            event = event_manager_add_event(self, event_id);
+            event = event_manager_create_event(self, event_id);
         }
     }
     if (event != NULL) {
@@ -354,6 +419,24 @@ void event_manager_emit(event_manager_t *self, void *event_id, void *sender, voi
         event_emit(event, sender, args);
     }
 }
+
+code_t event_manager_emit_args(event_manager_t *self, void *event_id, event_args_t *eargs) {
+    if (!self->is_enabled) {
+        return CODE_UNHANDLED;
+    } else if (self->events.length < 1) {
+        return CODE_KEY_NOT_FOUND;
+    } else if (!event_manager_is_supported(self, event_id)) {
+        return error(CODE_INVALID_STATE, "event_manager_emit_args event id %p not supported", event_id);
+    }
+
+    event_t *event = hashtable_get(&self->events, event_id);
+    if (event != NULL) {
+        return event_emit_args(event, eargs);
+    } else {
+        return CODE_KEY_NOT_FOUND;
+    }
+}
+
 
 void event_manager_dispose(event_manager_t *self) {
     if (__event_manager_is_initialized(self)) {

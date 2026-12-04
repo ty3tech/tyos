@@ -1,7 +1,7 @@
 
 
 #include "t3/sys/thread.h"
-#include "t3/sys/os.h"
+#include "t3/sys/kernel.h"
 
 
 #if OS_CAPS(SYS_THREAD)

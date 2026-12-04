@@ -2,6 +2,7 @@
 
 #include "t3_common.h"
 #include "t3/events.h"
+#include "t3/core/time.h"
 #include "t3/containers/hashtable.h"
 #include "t3/containers/queue.h"
 #include "t3/containers/pool.h"
@@ -46,6 +47,15 @@ typedef struct __queued_event {
     event_handler_t dispose_callback;
 } queued_event_t;
 
+// TODO: async_event_t would be like an async_alarm that can have multiple subscribers and can be emitted immediately or scheduled like an alarm. 
+// could be useful for things like a systick event that you want to subscribe to but don't want to handle in an IRQ handler, 
+// instead you want to handle it in the main loop when it's safe to do so.
+typedef struct __async_event {
+    event_t event;
+    async_alarm_t alarm;
+    int64_t frequency;
+} async_event_t;
+
 typed_queue_def(event, queued_event);
 typed_pool_def(event, queued_event);
 
@@ -63,7 +73,7 @@ extern event_coordinator_t *event_coordinator;
 
 
 event_t *event_create();
-event_t *event_init(event_t *self);
+code_t event_init(event_t *self);
 code_t event_subscribe(event_t *event, event_handler_t callback, void *state);
 bool event_unsubscribe(event_t *event, event_handler_t callback);
 bool event_is_subscribed(event_t *event, event_handler_t callback);
@@ -71,15 +81,25 @@ code_t event_emit(event_t *event, void *sender, void *args);
 code_t event_emit_args(event_t *event, event_args_t *eargs);
 void event_dispose(event_t *event);
 
+code_t async_event_init(async_event_t *self, int64_t frequency);
+code_t async_event_subscribe(async_event_t *event, event_handler_t callback, void *state);
+bool async_event_unsubscribe(async_event_t *event, event_handler_t callback);
+bool async_event_is_subscribed(async_event_t *event, event_handler_t callback);
+code_t async_event_emit(async_event_t *event, void *sender, void *args);
+code_t async_event_emit_args(async_event_t *event, event_args_t *eargs);
+void async_event_dispose(async_event_t *event);
 
 code_t event_manager_init(event_manager_t *self, event_manager_config_t *config);
 len_t event_manager_event_count(event_manager_t *self);
 len_t event_manager_subscriber_count(event_manager_t *self, void *event_id);
-event_t *event_manager_add_event(event_manager_t *self, void *id);
+// ALLOCS
+event_t *event_manager_create_event(event_manager_t *self, void *id);
+event_t *event_manager_add_event(event_manager_t *self, void *id, event_t *event);
 event_t *event_manager_get_event(event_manager_t *self, void *event_id);
 code_t event_manager_subscribe(event_manager_t *self, void *id, event_handler_t callback, void *state);
 bool event_manager_unsubscribe(event_manager_t *self, void *id, event_handler_t callback);
 void event_manager_emit(event_manager_t *self, void *id, void *sender, void *args);
+code_t event_manager_emit_args(event_manager_t *self, void *event_id, event_args_t *eargs);
 void event_manager_set_enabled(event_manager_t *self, bool enabled);
 code_t event_manager_add_supported_event(event_manager_t *self, void *event_id);
 code_t event_manager_remove_supported_event(event_manager_t *self, void *event_id);

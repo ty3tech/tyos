@@ -43,7 +43,7 @@ uart_t *board_get_uart(board_t *self, inst_num_t inst_num);
 spi_bus_t *board_get_spi(board_t *self, inst_num_t inst_num);
 #endif
 #if OS_CAPS(IO_I2C)
-i2c_t *board_get_i2c(board_t *self, inst_num_t inst);
+i2c_bus_t *board_get_i2c(board_t *self, inst_num_t inst);
 #endif
 #if OS_CAPS(IO_ADC)
 input_adc_t *board_get_adc(board_t *self, inst_num_t inst_num);
