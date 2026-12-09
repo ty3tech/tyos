@@ -68,6 +68,7 @@ set(impl_sources
     font_test.c
     shapes_test.c
     rel_shapes_test.c
+    lvgl_test.c
     simple_st7789.c
     st7789_diag.c
     ssd1309_diag.c

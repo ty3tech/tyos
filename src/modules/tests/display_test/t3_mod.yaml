@@ -71,6 +71,7 @@ t3:
             - GUI_GFX_FONTS
             - GUI_MCU_FONTS
             - GUI_NUKLEAR
+            - GUI_LVGL
 
             - SYS_KERNEL
             - SYS_PROC

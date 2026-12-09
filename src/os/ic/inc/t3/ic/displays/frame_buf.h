@@ -73,6 +73,7 @@ typedef struct {
 typedef struct __frame_buf_config {
     ibuf_t *buffers[CFG_IC_DISPLAYS_FRAME_BUF_MAX_BUFFERS];
     size_t buffer_offset;
+    // TODO: buffer_count instead? allow more than 2?
     bool double_buffer;
     drawing_surface_rotation_t rotation;
     display_addressing_mode_t addressing_mode;

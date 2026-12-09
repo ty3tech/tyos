@@ -23,6 +23,7 @@ if (TARGET ${LVGL_TARGET})
 else()
     error("failed to create expected LVGL target: ${LVGL_TARGET}")
 endif()
+
 # target_link_libraries(${LVGL_LIB_PREFIX}lvgl PRIVATE t3_common)
 # file(GLOB_RECURSE SOURCES 
 #                         ${CMAKE_CURRENT_LIST_DIR}/lv_conf.h

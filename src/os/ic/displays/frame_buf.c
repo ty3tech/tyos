@@ -569,6 +569,7 @@ static code_t __frame_buf_surface_draw(drawing_surface_t *surface, rect2_t *area
     dim_t yend = area->br.y + h;
     uint8_t bpp = color_mode_bytes_per_px(surface->color_mode);
 
+    code_t result = CODE_NO_CHANGE;
     // TODO: this assumes we are drawing in 'row mode' (left to right, then top to bottom)
     // which needs to be tested to ensure it aligns with display modes, etc. 
     // we can make the rule that frame_buf always draws this way, then determines how to
@@ -576,12 +577,19 @@ static code_t __frame_buf_surface_draw(drawing_surface_t *surface, rect2_t *area
     // not sure right now that all the assumptions on drawing are the same...
     for (dim_t y = area->tl.y; y < yend; y++) {
         for (dim_t x = area->tl.x; x < xend; x++) {
-            __frame_buf_draw_px(surface, x, y, px_map[((y * w) + x) * bpp]);
+            result = __frame_buf_draw_px(surface, x, y, px_map[((y * w) + x) * bpp]);
+
+            if (result != CODE_SUCCESS) {
+                try(result);
+                break;
+            }
         }
     }
     
     // return __frame_buf_write_to_display_area(self, self->display, __frame_buf_current_write_index(self), area, px_map, 
     //     rect2_width(area) * rect2_height(area) * color_mode_bytes_per_px(surface->color_mode));
+    
+    return result;
 }
 
 static code_t __validate_buffer(ibuf_t *buf, len_t required_size) {

@@ -246,10 +246,9 @@ code_t gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene) {
     return CODE_SUCCESS;
 }
 
-void gui_engine_dispose(gui_engine_t *self) {
+code_t gui_engine_dispose(gui_engine_t *self) {
     if (self->is_locked) {
-        error(CODE_LOCKED, "gui_engine_dispose: engine is locked");
-        return;
+        return error(CODE_LOCKED, "gui_engine_dispose: engine is locked");
     }
 
     if (self->iface != NULL && self->iface->dispose != NULL) {
@@ -260,11 +259,13 @@ void gui_engine_dispose(gui_engine_t *self) {
     self->iface = NULL;
     // TODO: dispose scenes here? or let the caller handle it?
     // TODO: should we add scenes to the engine so it has a complete list of scenes?
-    gui_engine_set_scene(self, NULL);
+    return gui_engine_set_scene(self, NULL);
 }
 
 
 code_t gui_scene_init(gui_scene_t *self, char *name, gui_scene_config_t *config) {
+    validate_not_null(self);
+
     if (config == NULL) {
         config = &GUI_SCENE_CONFIG();
     }
@@ -341,6 +342,26 @@ code_t gui_scene_set_bounds(gui_scene_t *self, bounds2_t *bounds) {
     self->bounds = *bounds;
 
     return CODE_SUCCESS;
+}
+
+code_t gui_scene_dispose(gui_scene_t *self) {
+    validate_not_null(self);
+
+    if (self->engine != NULL && self->engine->scene == self) {
+        if_not_try(gui_engine_set_scene(self->engine, NULL)) {
+            // make sure the engine ptr didn't get cleared by gui_engine_set_scene
+            // before forcing it's scene pointer to NULL if set_scene failed
+            if (self->engine != NULL) {
+                self->engine->scene = NULL;
+            }
+        }
+    }
+
+    if (self->on_scene_dispose != NULL) {
+        return self->on_scene_dispose(self);
+    } else {
+        return CODE_SUCCESS;
+    }
 }
 
 #endif

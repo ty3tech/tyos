@@ -403,7 +403,7 @@
 			"display_mgr.h": "c"
 		},
 		"search.useIgnoreFiles": false,
-		"cortex-debug.variableUseNaturalFormat": true,
+		"cortex-debug.variableUseNaturalFormat": false,
 		"cSpell.language": "en,en-US",
 		"cSpell.words": [
 			"digihell",

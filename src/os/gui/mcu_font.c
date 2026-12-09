@@ -31,6 +31,29 @@ bool mcu_font_can_scale(font_t *font) {
     return false;
 }
 
+static const uint8_t *find_glyph(const struct mf_rlefont_s *font, uint16_t character)
+{
+    unsigned i, index;
+    const struct mf_rlefont_char_range_s *range;
+    for (i = 0; i < font->char_range_count; i++)
+    {
+        range = &font->char_ranges[i];
+        index = character - range->first_char;
+        if (character >= range->first_char && index < range->char_count)
+        {
+            uint16_t offset = pgm_read_word(range->glyph_offsets + index);
+            return &range->glyph_data[offset];
+        }
+    }
+
+    return 0;
+}
+
+void *font_get_glyph(font_t *font, uint16_t character) {
+    const struct mf_rlefont_s *mf = (const struct mf_rlefont_s *)font->impl;
+    return (void *)find_glyph(mf, character);
+}
+
 static void __mf_pixel_callback(int16_t x, int16_t y, uint8_t count, uint8_t alpha, void *s) {
     mcu_font_state_t *state = (mcu_font_state_t *)s;
     // alpha = COLOR_CH_MAX - alpha;

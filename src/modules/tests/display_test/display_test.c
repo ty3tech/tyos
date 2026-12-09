@@ -55,9 +55,9 @@ static uint8_t __i2c_display_index = 0;
 
 #define DISPLAY_DRIVER_COUNT ARRAY_LEN(__disp_driver_types)
 
-#define FRAME_BUF_TYPE (CFG_MOD_USE_FRAME_BUF ? FRAME_BUF_INIT_TYPE_ALLOC : FRAME_BUF_INIT_TYPE_NONE)
+#define FRAME_BUF_TYPE (CFG_MOD_FRAME_BUF_COUNT ? FRAME_BUF_INIT_TYPE_ALLOC : FRAME_BUF_INIT_TYPE_NONE)
 
-#define FRAME_BUF_CONFIG_ARGS FRAME_BUF_CONFIG(.dma_config = { .use_dma = CFG_MOD_USE_DMA })
+#define FRAME_BUF_CONFIG_ARGS FRAME_BUF_CONFIG(.dma_config = { .use_dma = CFG_MOD_USE_DMA }, .double_buffer = (CFG_MOD_FRAME_BUF_COUNT > 1))
 
 static bool __use_perf_counters = false;
 static bool __is_enabled = true;
@@ -82,6 +82,7 @@ static void __next_frame(event_args_t *eargs);
     type == DISPLAY_TEST_PIXEL_FLOOD ? "PIXEL_FLOOD" : \
     type == DISPLAY_TEST_SHAPES ? "SHAPES" : \
     type == DISPLAY_TEST_GUI ? "GUI" : \
+    type == DISPLAY_TEST_LVGL ? "LVGL" : \
     type == DISPLAY_TEST_FONTS ? "FONTS" : \
     type == DISPLAY_TEST_REL_SHAPES ? "REL_SHAPES" : \
     type == DISPLAY_TEST_INVALID ? "INVALID" : "UNKNOWN")
@@ -315,6 +316,10 @@ static code_t __start_test(uint8_t display_index, index_t test_index) {
                 info(">>>> starting GUI test for display %d", tester->state->display_index);
                 result = gui_test_init(tester);
                 break;
+            case DISPLAY_TEST_LVGL:
+                info(">>>> starting LVGL test for display %d", tester->state->display_index);
+                result = lvgl_test_init(tester);
+                break;
             case DISPLAY_TEST_FONTS:
                 info(">>>> starting font test for display %d", tester->state->display_index);
                 result = font_test_init(tester);
@@ -352,13 +357,15 @@ static code_t __start_test(uint8_t display_index, index_t test_index) {
 
 static code_t __end_test(display_tester_t *tester) {
     display_test_state_t *state = tester->state;
-    // clear anything that was left on the canvas/frame_buf from the previous test
-    canvas_clear(&state->canvas);
 
     if (tester->state->mgd_display->frame_buf != NULL && frame_buf_is_locked(tester->state->mgd_display->frame_buf)) {
         // if the frame buffer from the previous test hasn't finished, wait for it to complete
         try(frame_buf_await(tester->state->mgd_display->frame_buf, TICKS_FROM_SEC(2)));
     }
+
+    // clear anything that was left on the canvas/frame_buf from the previous test
+    canvas_clear(&state->canvas);
+    
     if (tester->dispose) {
         tester->dispose(tester);
     }

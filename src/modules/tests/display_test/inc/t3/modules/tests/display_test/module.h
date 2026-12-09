@@ -33,6 +33,7 @@ typedef enum {
     DISPLAY_TEST_PIXEL_FLOOD,
     DISPLAY_TEST_SHAPES,
     DISPLAY_TEST_GUI,
+    DISPLAY_TEST_LVGL,
     DISPLAY_TEST_FONTS,
     // shapes drawn with the canvas's float functions, relative to the surface size
     DISPLAY_TEST_REL_SHAPES,
@@ -186,7 +187,7 @@ typedef enum {
 // the SSD1306 can only do 0 and 180 (see src/os/ic/displays/README.md)
 #define DISPLAY_SSD1306_ROTATION DRAWING_SURFACE_ROTATION_0
 
-#define CFG_MOD_USE_FRAME_BUF 1
+#define CFG_MOD_FRAME_BUF_COUNT 1
 #define CFG_MOD_USE_DMA 1
 // set to 1 to run the ST7789 bring-up check in st7789_diag.c instead of the tests.
 // it bypasses the display stack and uses the DISPLAY_ST7789_SPI0_* pins above.
@@ -206,6 +207,7 @@ typedef enum {
 // any module that uses displays is likely to copy a lot of this logic
 
 #define DISPLAY_TESTS_AVAILABLE { \
+    DISPLAY_TEST_LVGL, \
     DISPLAY_TEST_FLASH_FILL, \
     DISPLAY_TEST_PIXEL_FLOOD, \
     DISPLAY_TEST_SHAPES, \
@@ -297,6 +299,7 @@ code_t shapes_test_init(display_tester_t *tester);
 code_t gui_test_init(display_tester_t *tester);
 code_t font_test_init(display_tester_t *tester);
 code_t rel_shapes_test_init(display_tester_t *tester);
+code_t lvgl_test_init(display_tester_t *tester);
 
 code_t simple_st7789_test();
 #if CFG_MOD_ST7789_DIAG

@@ -57,6 +57,15 @@ cfg:
             default: HASHTABLE_KEY_STRATEGY_CHAINING
             desc: the key collision strategy used by the hashtable implementation
     gui:
+        lvgl:
+            MULTI_DISPLAY:
+                type: bool
+                default: false
+                desc: whether to enable support for multiple LVGL displays per lvgl interface
+            REFRESH_TIMER:
+                type: bool
+                default: false
+                desc: whether to use the LVGL refresh timer for draws. if disabled, refresh will happen normally within the GUI engine update/draw loop.
         ENGINE_MODE:
             type: enum.gui_mode_t
             default: GUI_MODE_IMMEDIATE

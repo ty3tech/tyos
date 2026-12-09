@@ -226,6 +226,36 @@ code_t font_draw_text_bounds16(font_t *font, drawing_surface_t *surface, bounds2
     return font->draw_text_bounds16(font, surface, bounds, text, wrap, color, bg_color, font_size, line_spacing);
 }
 
+size2_t font_measure_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+    char c, font_size_t font_size) {
+    if (font == NULL || surface == NULL) {
+        error(CODE_NULL_REF, "font_measure_char16: font or surface is NULL");
+        return SIZE2_ZERO;
+    }
+
+    if (font->measure_text == NULL) {
+        error(CODE_UNIMPLEMENTED, "font_measure_char16: font does not support measuring characters");
+        return SIZE2_ZERO;
+    }
+
+    return font->measure_text(font, surface, x, y, &c, font_size, 1);
+}
+
+size2_t font_measure_char16(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+    uint16_t c, font_size_t font_size) {
+    if (font == NULL || surface == NULL) {
+        error(CODE_NULL_REF, "font_measure_char: font or surface is NULL");
+        return SIZE2_ZERO;
+    }
+
+    if (font->measure_text16 == NULL) {
+        error(CODE_UNIMPLEMENTED, "font_measure_char: font does not support measuring characters");
+        return SIZE2_ZERO;
+    }
+
+    return font->measure_text16(font, surface, x, y, &c, font_size, 1);
+}
+
 size2_t font_measure_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
     const char *text, font_size_t font_size, len_t str_len) {
     if (font == NULL || surface == NULL || text == NULL) {

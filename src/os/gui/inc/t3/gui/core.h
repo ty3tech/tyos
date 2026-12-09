@@ -30,6 +30,10 @@ typedef enum {
 } gui_mode_t;
 
 typedef enum {
+    GUI_ENGINE_FLAG_NONE = 0,
+} gui_engine_flag_t;
+
+typedef enum {
     GUI_IMPL_NONE,
 #if OS_CAPS(GUI_TYUI)
     GUI_IMPL_TYUI,
@@ -110,6 +114,7 @@ typedef struct __gui_engine {
     gui_interface_t *iface;
     canvas_t *canvas; // TODO: change this to drawing_surface_t, since canvas is not the only possible surface for it
     gui_scene_t *scene;
+    gui_engine_flag_t flags;
 #if OS_CAPS(GUI_INPUT)
     gui_input_mgr_t *input_mgr;
 #endif
@@ -134,6 +139,7 @@ typedef struct {
     gui_scene_handler_t on_begin_scene;
     gui_scene_handler_t on_before_scene_draw;
     gui_scene_handler_t on_after_scene_draw;
+    gui_engine_flag_t flags;
 #if OS_CAPS(GUI_INPUT)
     gui_engine_input_handler_fn on_handle_input;
 #endif
@@ -146,7 +152,8 @@ typedef struct {
 #if OS_CAPS(GUI_INPUT)
 #define __GUI_ENGINE_CONFIG_INPUT_DEFAULTS \
     .input_mgr = NULL, \
-    .on_handle_input = NULL,
+    .on_handle_input = NULL, \
+    .flags = GUI_ENGINE_FLAG_NONE,
 #else
 #define __GUI_ENGINE_CONFIG_INPUT_DEFAULTS
 #endif
@@ -171,7 +178,7 @@ code_t gui_engine_update(gui_engine_t *self);
 code_t gui_engine_draw(gui_engine_t *self);
 code_t gui_engine_lock(gui_engine_t *self);
 code_t gui_engine_unlock(gui_engine_t *self);
-void gui_engine_dispose(gui_engine_t *self);
+code_t gui_engine_dispose(gui_engine_t *self);
 code_t gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene);
 
 code_t gui_scene_init(gui_scene_t *self, char *name, gui_scene_config_t *config);
@@ -179,5 +186,6 @@ bool gui_scene_is_active(gui_scene_t *self);
 canvas_t *gui_scene_get_canvas(gui_scene_t *self);
 code_t gui_scene_set_engine(gui_scene_t *self, gui_engine_t *engine);
 code_t gui_scene_set_bounds(gui_scene_t *self, bounds2_t *bounds);
+code_t gui_scene_dispose(gui_scene_t *self);
 
 #endif

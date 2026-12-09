@@ -1,7 +1,7 @@
 #include "t3/modules/tests/display_test/module.h"
 
 
-#define PX_INCREMENT_CNT 100
+#define PX_INCREMENT_CNT 20
 
 typedef struct {
     int ipx;

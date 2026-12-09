@@ -155,8 +155,8 @@ extern int _native_code;
 // try_cleanup evaluates the expression and if it fails, sets the result to the current _os_code and jumps to the cleanup label.
 // expects a variable named 'result' to be defined in the current scope and a 'cleanup' label to jump to on failure.
 #define try_cleanup(_expr) \
+    result = _os_code; \
     if_not_try(_expr) { \
-        result = _os_code; \
         goto cleanup; \
     }
 #define try_catch(_expr, _catch) \
