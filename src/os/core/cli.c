@@ -1158,7 +1158,7 @@ code_t cli_writer_create_log(cli_writer_t *self, icli_log_writer_t *log_writer, 
 
 
 /********* CLI_READER *********/
-#define __MAX_CMD_IMPL_SIZE_STACK 4
+#define __MAX_CMD_IMPL_SIZE_STACK 0
 
 
 static code_t __cli_cmd_init(cli_cmd_t *cmd, cli_t *cli) {
@@ -1177,6 +1177,7 @@ static void __cli_reader_process_queue(cli_reader_t *self) {
     impl_t impl = NULL;
     cli_msg_t *msg = NULL;
 
+    // TODO: any response text should be routed through the CLI writer instead of using the basic logging calls
     if (!self->auto_invoke_cmds && self->on_cmd.subscriber_count == 0) {
         error(CODE_INVALID_STATE, "cli_reader: have %i queued commands but no subscribers for on_cmd, dropping them", self->cmd_queue.count);
         while (self->cmd_queue.count > 0) {
@@ -1224,7 +1225,7 @@ static void __cli_reader_process_queue(cli_reader_t *self) {
                     if (cmd->info->parse_cmd != NULL && cmd->info->invoke_cmd != NULL) {
                         if (cmd->info->impl_size <= __MAX_CMD_IMPL_SIZE_STACK) {
                             // TODO: use a stack buffer instead of heap for small impls?
-                            byte_t tmp[cmd->info->impl_size];
+                            byte_t tmp[cmd->info->impl_size + 4];
                             impl = (impl_t)tmp;
                         } else {
                             impl = mem->alloc0(cmd->info->impl_size);
@@ -1964,6 +1965,13 @@ code_t cli_init(cli_t *cli, cli_reader_t *reader, cli_writer_t *writer) {
     validate(reader != NULL || writer != NULL);
     cli->reader = reader;
     cli->writer = writer;
+    
+    if (reader != NULL) {
+        reader->cli = cli;
+    }
+    if (writer != NULL) {
+        writer->cli = cli;
+    }
 
 #if OS_CAPS(CORE_LOG)
     log_config_t log_config = LOG_CONFIG();

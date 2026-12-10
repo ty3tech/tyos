@@ -109,14 +109,14 @@ storage_bounds_t storage_partition_bounds(storage_partition_t *partition, storag
     storage_ptr_t start, storage_ptr_t end);
 bool storage_bounds_contains_addr(storage_bounds_t *self, storage_addr_t addr);
 bool storage_bounds_contains(storage_bounds_t *self, storage_bounds_t *other);
-storage_addr_t storage_bounds_start_addr(storage_bounds_t *self);
-storage_addr_t storage_bounds_end_addr(storage_bounds_t *self);
 index_t storage_bounds_get_offset_at(storage_bounds_t *self, storage_addr_t *addr);
 storage_addr_t storage_bounds_get_addr_at(storage_bounds_t *self, storage_ptr_t rel_addr);
 storage_addr_t storage_bounds_get_addr_from(storage_bounds_t *self, len_t offset);
 bool storage_bounds_overlap(storage_bounds_t *self, storage_bounds_t *other);
 len_t storage_bounds_get_len(storage_bounds_t *self);
 code_t storage_bounds_validate(storage_bounds_t *self, bool allow_cross_partition);
+storage_addr_t storage_bounds_start_addr(storage_bounds_t *self);
+storage_addr_t storage_bounds_end_addr(storage_bounds_t *self);
 
 void storage_op_reset(storage_op_t *self);
 code_t storage_op_validate(storage_op_t *self);
@@ -129,6 +129,8 @@ code_t storage_partition_init(storage_partition_t *self, const char *name, slen_
 mlen_t storage_partition_get_count(storage_partition_t *self, storage_segment_unit_t segment_unit);
 index_t storage_partition_get_index(storage_partition_t *self, storage_segment_unit_t segment_unit, ptr_t addr);
 code_t storage_partition_validate_addr(storage_partition_t *self, storage_addr_t *addr, uint32_t offset, len_t len);
+storage_addr_t storage_partition_get_start_addr(storage_partition_t *self);
+storage_addr_t storage_partition_get_end_addr(storage_partition_t *self);
 storage_addr_t storage_partition_get_addr(storage_partition_t *self, storage_addressing_t out_addressing, 
     storage_addr_t in_addr);
 ptr_t storage_partition_get_rel_addr(storage_partition_t *self, storage_ptr_t abs_addr);

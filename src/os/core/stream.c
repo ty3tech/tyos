@@ -23,14 +23,14 @@ id32_t STREAM_EVENT_ERROR = 0x0507;
 /******** NANOPRINTF *********/
 
 static void npf_streamputc(int c, void *ctx) {
-    npf_bufputc_ctx_t *bpc = (npf_bufputc_ctx_t *)ctx;
+    npf_stream_putc_ctx_t *bpc = (npf_stream_putc_ctx_t *)ctx;
     if (bpc->cur < bpc->len) { 
         ((stream_t*)bpc->dst)->write_byte(bpc->dst, &c); 
         bpc->cur++;
     }
 }
 
-code_t npf_begin_stream(npf_bufputc_ctx_t *bufputc_ctx, npf_cnt_putc_ctx_t *pc_cnt, stream_t *stream, len_t streamsz) {
+code_t npf_begin_stream(npf_stream_putc_ctx_t *bufputc_ctx, npf_stream_cnt_putc_ctx_t *pc_cnt, stream_t *stream, len_t streamsz) {
     validate(stream != NULL);
 
     if (bufputc_ctx) {
@@ -39,7 +39,7 @@ code_t npf_begin_stream(npf_bufputc_ctx_t *bufputc_ctx, npf_cnt_putc_ctx_t *pc_c
             bufputc_ctx->len = SIZE_MAX;
         } else {
             bufputc_ctx->len = (streamsz > 0 ? streamsz : 
-                (stream->can_seek(stream, STREAM_CHANNEL_WRITE) ? stream->get_len(stream, STREAM_CHANNEL_WRITE) : 
+                (stream->can_seek(stream, STREAM_CHANNEL_WRITE) ? stream->get_size(stream, STREAM_CHANNEL_WRITE) : 
                 SIZE_MAX));
         }
         bufputc_ctx->cur = (stream->can_seek(stream, STREAM_CHANNEL_WRITE) ? stream->get_pos(stream, STREAM_CHANNEL_WRITE) : 0);
@@ -52,6 +52,30 @@ code_t npf_begin_stream(npf_bufputc_ctx_t *bufputc_ctx, npf_cnt_putc_ctx_t *pc_c
     }
     
     return CODE_SUCCESS;
+}
+
+int npf_vnstreamf(stream_t *stream, bool terminate, len_t streamsz, char const *format, va_list vlist) {
+    if (stream == NULL) {
+        error(CODE_NULL_REF, "npf_vnstreamf: stream cannot be NULL");
+    }
+    
+    npf_stream_putc_ctx_t bufputc_ctx;
+    npf_begin_stream(&bufputc_ctx, NULL, stream, streamsz);
+
+    npf_putc const pc = npf_streamputc;
+    int const n = npf_vpprintf(pc, &bufputc_ctx, format, vlist);
+
+    if (terminate) {
+        if (!stream->can_write(stream)) {
+            error(CODE_STREAM_NOT_WRITABLE, "npf_vnstreamf: failed to terminate str - stream not writable");
+        } else {
+            if_not_try(stream->write_byte(stream, (void*)"\0")) {
+                error(_os_code, "npf_vnstreamf: failed to terminate str");
+            }
+        }
+    }
+
+    return n;
 }
 
 int npf_streamf(stream_t *stream, bool terminate, const char *format, ...) {
@@ -73,31 +97,6 @@ int npf_nstreamf(stream_t *stream, bool terminate, len_t streamsz, const char *f
 int npf_vstreamf(stream_t *stream, bool terminate, char const *format, va_list vlist) {
     return npf_vnstreamf(stream, terminate, 0, format, vlist);
 }
-
-int npf_vnstreamf(stream_t *stream, bool terminate, len_t streamsz, char const *format, va_list vlist) {
-    if (stream == NULL) {
-        error(CODE_NULL_REF, "npf_vnstreamf: stream cannot be NULL");
-    }
-    
-    npf_bufputc_ctx_t bufputc_ctx;
-    npf_begin_stream(&bufputc_ctx, NULL, stream, streamsz);
-
-    npf_putc const pc = npf_streamputc;
-    int const n = npf_vpprintf(pc, &bufputc_ctx, format, vlist);
-
-    if (terminate) {
-        if (!stream->can_write(stream)) {
-            error(CODE_STREAM_NOT_WRITABLE, "npf_vnstreamf: failed to terminate str - stream not writable");
-        } else {
-            if_not_try(stream->write_byte(stream, (void*)"\0")) {
-                error(_os_code, "npf_vnstreamf: failed to terminate str");
-            }
-        }
-    }
-
-    return n;
-}
-
 
 
 

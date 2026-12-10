@@ -5,7 +5,7 @@
 #include "t3/io/storage.h"
 #include "t3/containers/hashtable.h"
 #if OS_CAPS(IO_LITTLEFS)
-#include "t3/io/littlefs/lfs.h"
+#include "littlefs/lfs.h"
 #endif
 
 

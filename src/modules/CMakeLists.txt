@@ -14,9 +14,6 @@ beginsection("T3_MODULES")
 # include($ENV{GTRPA_DIR}/src/lib/yaml-cpp/yaml-cpp-config.h)
 
 
-
-
-
 if (NOT DEFINED T3_ACTIVE_ENV_PATH)
     info("no T3_ACTIVE_ENV_PATH defined, looking for global MODULES_ENABLED")
     if (DEFINED MODULES_ENABLED)

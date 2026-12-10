@@ -60,7 +60,6 @@ bool irq_is_pending(irq_t *self);
 
 
 code_t irq_ctrl_init(irq_ctrl_t *self);
-code_t irq_ctrl_set_irq_active(irq_ctrl_t *self, irq_inst_num_tr irq_mask, bool active);
 bool irq_ctrl_is_irq_active(irq_ctrl_t *self, irq_inst_num_tr irq_num);
 bool irq_ctrl_is_any_irq_active(irq_ctrl_t *self);
 irq_mask_tr irq_ctrl_get_user_mask(irq_ctrl_t *self);

@@ -6,6 +6,13 @@
 
 #if OS_CAPS(IO_GPIO)
 
+
+
+#ifndef CFG_IO_INIT_UART_PINS
+#define CFG_IO_INIT_UART_PINS 1
+#endif
+
+
 static bool __io_dir_convert(io_dir_t io_dir) {
     return io_dir == IO_DIR_OUT;
 }
@@ -207,7 +214,7 @@ bool hal_io_pin_reserved(pin_nums_t *pins) {
     //     return true;
     // }
 
-#ifndef INIT_UART
+#if !CFG(IO_INIT_UART_PINS)
     // don't init 0/1 as they are used for UART debugging
     if (pins->gpio < 2) {
         return true;

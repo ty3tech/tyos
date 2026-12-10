@@ -2,8 +2,6 @@
 
 #include "t3/core.h"
 #include "t3/stream.h"
-#include "t3/lib/nanoprintf.h"
-
 
 // TODO: any way this stuff can live in the io lib?
 
@@ -15,11 +13,11 @@ typedef struct __stream_provider {
 } stream_provider_t;
 
 
-NPF_VISIBILITY int npf_streamf(stream_t *stream, bool terminate, const char *format, ...);
-NPF_VISIBILITY int npf_nstreamf(stream_t *stream, bool terminate, len_t streamsz, const char *format, ...);
-NPF_VISIBILITY int npf_vstreamf(stream_t *stream, bool terminate, char const *format, va_list vlist);
-NPF_VISIBILITY int npf_vnstreamf(stream_t *stream, bool terminate, len_t streamsz, char const *format, va_list vlist);
-code_t npf_begin_stream(npf_bufputc_ctx_t *bufputc_ctx, npf_cnt_putc_ctx_t *pc_cnt, stream_t *stream, len_t streamsz);
+// NPF_VISIBILITY int npf_streamf(stream_t *stream, bool terminate, const char *format, ...);
+// NPF_VISIBILITY int npf_nstreamf(stream_t *stream, bool terminate, len_t streamsz, const char *format, ...);
+// NPF_VISIBILITY int npf_vstreamf(stream_t *stream, bool terminate, char const *format, va_list vlist);
+// NPF_VISIBILITY int npf_vnstreamf(stream_t *stream, bool terminate, len_t streamsz, char const *format, va_list vlist);
+// code_t npf_begin_stream(npf_bufputc_ctx_t *bufputc_ctx, npf_cnt_putc_ctx_t *pc_cnt, stream_t *stream, len_t streamsz);
 
 
 

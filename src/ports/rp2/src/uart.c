@@ -599,7 +599,9 @@ static void __uart1_irq_handler() {
 
 
 static void __uart_stream_init(uart_t *self, code_t (*base_init)(uart_t *self, bool alloc_buffers)) {
+    if (base_init != NULL) {
     base_init(self, false);
+    }
 
     if (self->config.use_rbufs) {
         bin_init_t init = {
@@ -767,14 +769,15 @@ static code_t __setup_irq(uart_t *self) {
     if (self->irq == NULL) {
         // TODO: don't fail here but need to notify and find out why...
         // should we attempt to set it from the board again here?
-        error(CODE_ERROR, "uart%i irq is not initialized", self->inst_num);
+        warn("uart%i irq is not initialized, attempting to get it from the board", self->inst_num);
         self->irq = board_get_irq_type(sys.board, IRQ_TYPE_UART, self->inst_num);
+
+        if (self->irq == NULL) {
+            return error(CODE_ERROR, "uart%i irq is not initialized", self->inst_num);
+        }
     }
     
-    irq_set_exclusive_handler(UART_IRQ(self->inst_num), UART_IRQ_HANDLER(self->inst_num));
-    irq_set_priority(UART_IRQ(self->inst_num), self->irq->priority);
-    irq_set_enabled(UART_IRQ(self->inst_num), self->irq->enabled);
-    uart_set_irq_enables(inst, has_flags(self->irq->flags, IRQ_FLAG_RX), has_flags(self->irq->flags, IRQ_FLAG_TX));
+    irq_set_handler(self->irq, UART_IRQ_HANDLER(self->inst_num));
     return CODE_SUCCESS;
 }
 
@@ -791,5 +794,19 @@ code_t rp2_uart_irq_enable(irq_t *irq, bool enable) {
 
     return __setup_irq(irq->impl);
 }
+
+static code_t __rp2_uart_irq_post_enable(irq_t *irq, bool enable) {
+    uart_t *self = irq->impl;
+    uart_inst_t *inst = self->impl;
+    uart_set_irq_enables(inst, enable && has_flags(irq->flags, IRQ_FLAG_RX), enable && has_flags(irq->flags, IRQ_FLAG_TX));
+    return CODE_SUCCESS;
+}
+
+
+INITIALIZER void __rp2_uart_init() {
+    // any necessary initialization for rp2 uart port
+    rp2_irq_register_irq_init(IRQ_TYPE_UART, rp2_uart_irq_enable, __rp2_uart_irq_post_enable);
+}
+
 
 #endif

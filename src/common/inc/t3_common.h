@@ -424,8 +424,8 @@ typedef char *debug_name_ref_t;
 #define USR_CFG(_name) CFG_USR_##_name
 #define MOD_CFG(_name) CFG_MOD_##_name
 
-#define CFG(_name) (USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name))
-#define CFGD(_name, _default) (USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name) || _default)
+#define CFG(_name) ((CFG_ ## _name) || USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name))
+#define CFGD(_name, _default) ((CFG_ ## _name) || USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name) || _default)
 
 
 
@@ -483,9 +483,10 @@ typedef void(*startup_task_handler_t)(void *args);
 
 extern void add_startup_task(startup_task_handler_t task_handler, priority_t priority, char *name, void *args);
 
+#define INITIALIZER __attribute__((constructor)) static
+
 #define STARTUP_TASK(_task, _pri, _args) \
-__attribute__((constructor)) \
-static void __add_startup_task_##_task() { \
+INITIALIZER void __add_startup_task_##_task() { \
     add_startup_task(_task, _pri, #_task, _args); \
 }
 
@@ -496,8 +497,7 @@ static void __add_startup_task_##_task() { \
 
 #define __initializer__(_name, _action) \
 static bool __##_name##is_initialized = false; \
-__attribute__((constructor)) \
-void __initialize_##_name() { \
+INITIALIZER void __initialize_##_name() { \
     if (__is_initialized__(_name)) return; \
     __##_name##is_initialized = true; \
     _action \

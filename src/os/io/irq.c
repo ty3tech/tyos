@@ -29,6 +29,79 @@ irq_event_t IRQ_EVENT_DMA_FINISHED = 10;
 irq_event_t IRQ_EVENT_ERROR;
 
 
+
+
+//******** IRQ_CTRL *********/
+code_t irq_ctrl_init(irq_ctrl_t *self) {
+    validatec(self != NULL, CODE_NULL_REF);
+    self->active_irqs = 0;
+    self->irq_cnt = BOARD_IRQ_COUNT;
+    memset(self->irqs, 0, sizeof(irq_t) * BOARD_IRQ_COUNT);
+
+    return CODE_SUCCESS;
+}
+
+static code_t __irq_ctrl_set_irq_active(irq_ctrl_t *self, irq_inst_num_tr irq_num, bool active) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(irq_num < BOARD_IRQ_COUNT, CODE_INVALID_PARAM);
+
+    if (has_flags(self->active_irqs, irq_num) == active) {
+        return CODE_NO_CHANGE;
+    }
+
+    set_flags(self->active_irqs, irq_num, active);
+
+    set_flags(CPU_CORE_CURRENT->active_irqs, irq_num, active);
+
+    return CODE_SUCCESS;
+}
+
+bool irq_ctrl_is_irq_active(irq_ctrl_t *self, irq_inst_num_tr irq_num) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(irq_num < BOARD_IRQ_COUNT, CODE_INVALID_PARAM);
+    return has_flags(self->active_irqs, irq_num);
+}
+
+bool irq_ctrl_is_any_irq_active(irq_ctrl_t *self) {
+    validatec(self != NULL, CODE_NULL_REF);
+    return self->active_irqs != 0;
+}
+
+irq_mask_tr irq_ctrl_get_active_mask(irq_ctrl_t *self) {
+    validatec(self != NULL, CODE_NULL_REF);
+    return self->active_irqs;
+}
+
+irq_mask_tr irq_ctrl_get_user_mask(irq_ctrl_t *self) {
+    irq_mask_tr mask = 0;
+    for (int i = 0; i < self->irq_cnt; i++) {
+        irq_t *irq = &self->irqs[i];
+        if (has_flags(irq->flags, IRQ_FLAG_USER)) {
+            set_flags(mask, i, true);
+        }
+    }
+    return mask;
+}
+
+irq_mask_tr irq_ctrl_get_hardware_mask(irq_ctrl_t *self) {
+    irq_mask_tr mask = 0;
+    for (int i = 0; i < self->irq_cnt; i++) {
+        irq_t *irq = &self->irqs[i];
+        if (has_flags(irq->flags, IRQ_FLAG_HARDWARE)) {
+            set_flags(mask, i, true);
+        }
+    }
+    return mask;
+}
+
+WEAK irq_mask_tr hal_irq_get_pending_mask() {
+    return BOARD_LOCAL.irq.active_irqs;
+}
+
+
+
+
+//******** IRQ *********/
 irq_t *irq_create(irq_inst_num_tr inst_num, irq_type_t type, irq_handler_tr handler) {
     irq_t *self = mem->alloc(sizeof(irq_t));
     irq_init(self, inst_num);
@@ -77,6 +150,10 @@ code_t irq_enable(irq_t *self) {
         } else if (self->type == IRQ_TYPE_DMA) {
             irq_set_event_types(self, IRQ_EVENT_TYPE_TRIGGERED | IRQ_EVENT_TYPE_DMA_FINISHED);
         } else if (self->type == IRQ_TYPE_SPI) {
+            irq_set_event_types(self, IRQ_EVENT_TYPE_TRIGGERED | IRQ_EVENT_TYPE_RX | IRQ_EVENT_TYPE_TX | IRQ_EVENT_TYPE_ERROR);
+        } else if (self->type == IRQ_TYPE_I2C) {
+            irq_set_event_types(self, IRQ_EVENT_TYPE_TRIGGERED | IRQ_EVENT_TYPE_RX | IRQ_EVENT_TYPE_TX | IRQ_EVENT_TYPE_ERROR);
+        } else if (self->type == IRQ_TYPE_UART) {
             irq_set_event_types(self, IRQ_EVENT_TYPE_TRIGGERED | IRQ_EVENT_TYPE_RX | IRQ_EVENT_TYPE_TX | IRQ_EVENT_TYPE_ERROR);
         } else {
             warn("irq[%i] event types not set, unable to set defaults", self->inst_num);
@@ -311,7 +388,7 @@ void irq_set_event_types(irq_t *self, irq_event_type_t event_types) {
 code_t irq_begin_active(irq_t *self) {
     validatec(self != NULL, CODE_NULL_REF);
     try_fail_seq(
-        irq_ctrl_set_irq_active(&BOARD_LOCAL.irq, self->inst_num, true),
+        __irq_ctrl_set_irq_active(&BOARD_LOCAL.irq, self->inst_num, true),
         stack_push(&__irq_stack, self)
     );
     return CODE_SUCCESS;
@@ -320,8 +397,9 @@ code_t irq_begin_active(irq_t *self) {
 // to be called by the HAL when an IRQ context is exited
 code_t irq_end_active(irq_t *self) {
     validatec(self != NULL, CODE_NULL_REF);
-    code_t result = irq_ctrl_set_irq_active(&BOARD_LOCAL.irq, self->inst_num, false);
+    code_t result = __irq_ctrl_set_irq_active(&BOARD_LOCAL.irq, self->inst_num, false);
     irq_t *top = stack_peek(&__irq_stack);
+    validate_not_null(top);
     validatecsf(top == self, CODE_INVALID_STATE, "irq_end_active: irq being ended is not at the top of the irq stack. got irq[%i], expected irq[%i]", self->inst_num, top != NULL ? top->inst_num : -1);
     stack_pop(&__irq_stack);
     return result;
@@ -340,74 +418,6 @@ code_t irq_enqueue_events_set(irq_t *self, bool enqueue) {
     return CODE_SUCCESS;
 }
 
-
-
-//******** IRQ_CTRL *********/
-code_t irq_ctrl_init(irq_ctrl_t *self) {
-    validatec(self != NULL, CODE_NULL_REF);
-    self->active_irqs = 0;
-    self->irq_cnt = BOARD_IRQ_COUNT;
-    memset(self->irqs, 0, sizeof(irq_t) * BOARD_IRQ_COUNT);
-
-    return CODE_SUCCESS;
-}
-
-code_t irq_ctrl_set_irq_active(irq_ctrl_t *self, irq_inst_num_tr irq_num, bool active) {
-    validatec(self != NULL, CODE_NULL_REF);
-    validatec(irq_num < BOARD_IRQ_COUNT, CODE_INVALID_PARAM);
-
-    if (has_flags(self->active_irqs, irq_num) == active) {
-        return CODE_NO_CHANGE;
-    }
-
-    set_flags(self->active_irqs, irq_num, active);
-
-    set_flags(CPU_CORE_CURRENT->active_irqs, irq_num, active);
-
-    return CODE_SUCCESS;
-}
-
-bool irq_ctrl_is_irq_active(irq_ctrl_t *self, irq_inst_num_tr irq_num) {
-    validatec(self != NULL, CODE_NULL_REF);
-    validatec(irq_num < BOARD_IRQ_COUNT, CODE_INVALID_PARAM);
-    return has_flags(self->active_irqs, irq_num);
-}
-
-bool irq_ctrl_is_any_irq_active(irq_ctrl_t *self) {
-    validatec(self != NULL, CODE_NULL_REF);
-    return self->active_irqs != 0;
-}
-
-irq_mask_tr irq_ctrl_get_active_mask(irq_ctrl_t *self) {
-    validatec(self != NULL, CODE_NULL_REF);
-    return self->active_irqs;
-}
-
-irq_mask_tr irq_ctrl_get_user_mask(irq_ctrl_t *self) {
-    irq_mask_tr mask = 0;
-    for (int i = 0; i < self->irq_cnt; i++) {
-        irq_t *irq = &self->irqs[i];
-        if (has_flags(irq->flags, IRQ_FLAG_USER)) {
-            set_flags(mask, i, true);
-        }
-    }
-    return mask;
-}
-
-irq_mask_tr irq_ctrl_get_hardware_mask(irq_ctrl_t *self) {
-    irq_mask_tr mask = 0;
-    for (int i = 0; i < self->irq_cnt; i++) {
-        irq_t *irq = &self->irqs[i];
-        if (has_flags(irq->flags, IRQ_FLAG_HARDWARE)) {
-            set_flags(mask, i, true);
-        }
-    }
-    return mask;
-}
-
-WEAK irq_mask_tr hal_irq_get_pending_mask() {
-    return BOARD_LOCAL.irq.active_irqs;
-}
 
 static bool __irq_initialized = false;
 static void __initialize_irq(void *args) {

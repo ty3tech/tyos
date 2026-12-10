@@ -113,12 +113,13 @@ os:
         - DISPLAYS_SSD1351:
             - OS_IO_SPI
             - OS_IC_DISPLAYS
+        - DISPLAYS_ST77x:
+            - OS_IO_SPI
+            - OS_IC_DISPLAYS
         - DISPLAYS_ST7735:
-            - OS_IO_SPI
-            - OS_IC_DISPLAYS
+            - DISPLAYS_ST77x
         - DISPLAYS_ST7789v2:
-            - OS_IO_SPI
-            - OS_IC_DISPLAYS
+            - DISPLAYS_ST77x
         - DISPLAYS_TM1637:
             - OS_IO_I2C
             - OS_IC_DISPLAYS

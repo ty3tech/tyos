@@ -341,6 +341,8 @@ typedef unsigned short str_dbl_t;
     X(CODE_LOAD_FAIL)                                                                      \
     X(CODE_ASSERT_FAIL)                                                                    \
     X(CODE_IRQ_ERROR)                                                                      \
+    /* errors related to synchronization mechanisms such as atomic_op, lock, etc. */       \
+    X(CODE_SYNC_ERROR)                                                                     \
     X(CODE_RESOURCE_UNAVAILABLE)                                                           \
     X(CODE_OUT_OF_MEMORY)                                                                  \
     X(CODE_RESERVED)                                                                       \
@@ -402,6 +404,8 @@ typedef unsigned short str_dbl_t;
     /* end of list */
 
 #define __CODE_ENUM_ENTRY(_name) _name,
+#define __ENUM_ENTRY(_prefix, _name) _prefix ## _ ## _name,
+#define __ENUM_NAME(_prefix, _name) case _prefix ## _ ## _name: return #_name;
 
 // ******** ENUMS ********
 typedef enum {

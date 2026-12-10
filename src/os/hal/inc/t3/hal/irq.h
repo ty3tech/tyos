@@ -31,6 +31,7 @@ typedef enum {
     IRQ_TYPE_SYSTEM, // for use by other system components
     IRQ_TYPE_OS, // for use by the OS
     IRQ_TYPE_USER, // for use by user code
+    IRQ_TYPE_COUNT, // total number of IRQ types
 } irq_type_t;
 
 typedef unsigned char irq_event_t;

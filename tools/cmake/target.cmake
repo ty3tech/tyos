@@ -523,6 +523,7 @@ function(t3_create_lib)
 
     var(__LIB_NAME)
     var(__LIB_SRC_PATH)
+    var(__IMPL_SOURCES)
     var(lib_full_name)
     var(headers_lib)
     var(impl_lib)
@@ -553,9 +554,12 @@ function(t3_create_lib)
     temp(has_caps TRUE)
     
     if ("${__INC_DIRS}" STREQUAL "")
+        info("no include dirs specified for lib: ${__LIB_NAME}, using default: ${__LIB_SRC_PATH}/inc")
         list(APPEND __INC_DIRS ${__LIB_SRC_PATH}/inc)
     endif()
     list(REMOVE_DUPLICATES __INC_DIRS)
+
+    var(__INC_DIRS)
 
     # if (__INC_DIRS)
     #     info("using custom include sources for lib ${__LIB_NAME}: ${__INC_DIRS}")

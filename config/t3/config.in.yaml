@@ -102,6 +102,10 @@ cfg:
                 type: int
                 default: 1
                 desc: default UART0 RX pin, normally to use communicating with debugger
+        INIT_UART_PINS:
+            type: bool
+            default: true
+            desc: whether or not to initialize UART pins normally during system startup. if sdk's, debuggers, probes, etc. depend on these pins being untouched, this can be set to false to prevent automatic initialization. which pins these affect are HAL specific, if any.
     ic:
         displays:
             FRAME_BUF_MAX_BUFFERS:

@@ -2,6 +2,8 @@
 #include "t3/io/spi.h"
 
 
+#if OS_CAPS(IC_DISPLAYS_ST77x)
+
 code_t st77x_spi_config(display_driver_t *driver, serial_config_t *config) {
     validate(config != NULL);
     // the controller's maximum. a display on wiring that can't take it sets a lower
@@ -23,3 +25,5 @@ code_t st77x_spi4_config(display_driver_t *driver, serial_config_t *config) {
     config->data_bits = SERIAL_DATABITS_8;
     return CODE_SUCCESS;
 }
+
+#endif

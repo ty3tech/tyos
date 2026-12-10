@@ -353,6 +353,26 @@ Still open:
       (`hal_irq_init`, `hal_irq_enable`, `hal_irq_set_priority`).
 - [ ] `irq_ctrl_set_irq_active` (`src/os/io/irq.c`) uses the IRQ number as a bit mask
       instead of `1 << n`, and `irq_mask_t` is 32 bits while RP2350 has 52 IRQs.
+- [ ] **IRQ-active tracking is global, but interrupts are per core.** `__irq_stack` and
+      `active_irqs` (`src/os/io/irq.c`) are shared by both cores, so an interrupt on
+      core 1 that overlaps one on core 0 breaks the "top of stack is me" check in
+      `irq_end_active`. Found 2026-12-10: core 1 had GPIO1 (uart0 rx) edge interrupts
+      enabled by mistake (fixed in `src/ports/rp2/src/cpu.c`), so every received byte ran
+      IRQ 21 on core 1 against IRQ 33 on core 0. Keep the stack and mask per core
+      (`CPU_CORE_CURRENT`). Masking interrupts or taking a fresh spin lock per call (what
+      a transient `atomic_op_t` does on rp2) does not exclude the other core.
+- [ ] `irq_begin_active` / `irq_end_active` return early on a failed check and leave the
+      stack unbalanced, and `__gpio_irq_handler` (`src/ports/rp2/src/io.c`) returns
+      without `irq_end_active` when its `MALLOC` fails. One slip leaves a stale entry
+      that every later interrupt trips over.
+- [ ] All GPIO pins share one `irq_t` (the IO_BANK0 line) and `board_get_irq_type`
+      overwrites its `sub_inst_num` on every lookup, so `irq_enable` on it enables
+      whichever pin was looked up last, with default edge events. GPIO interrupts need
+      per-pin state. Also on rp2 a GPIO interrupt is enabled for the calling core only.
+- [ ] `hal_irq_enable` (rp2) has no case for `IRQ_TYPE_PROC`, so the SIO fifo enable in
+      `__multicore_entry` (`src/ports/rp2/src/cpu.c`) fails as unimplemented. The line is
+      only on where the pico-sdk lockout code enabled it, with the SDK's handler, so the
+      `__coreN_sio_irq_handler` functions never run.
 - [ ] `irq_event_t` is `unsigned char` but the IRQ event manager uses `HASHTABLE_KEY_INT`,
       which reads 4 bytes at the key pointer. Make the id an `int` or set the key size.
       `IRQ_EVENT_ERROR` has no value and is never registered.

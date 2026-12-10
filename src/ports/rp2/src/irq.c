@@ -100,6 +100,14 @@
 // #endif
  
 
+typedef struct {
+    irq_type_t irq_type;
+    irq_enable_cb pre_cb;
+    irq_enable_cb post_cb;
+} irq_init_cb_entry_t;
+
+static irq_init_cb_entry_t __irq_init_cb_table[IRQ_TYPE_COUNT] = {0};
+
 
 // #define RP2_IRQ_MAX 31
 // #define RP2_USER_IRQ_MIN 26
@@ -185,6 +193,7 @@ __attribute__((weak)) code_t rp2_spi_irq_enable(irq_t *irq, bool enable) {
 
 code_t hal_irq_enable(irq_t *self) {
     code_t result = __validate_irq(self);
+
     if (result != CODE_UNHANDLED) {
         return result;
     }
@@ -192,44 +201,51 @@ code_t hal_irq_enable(irq_t *self) {
     if (self->inst_num > RP2_IRQ_MAX) {
         return error(CODE_INVALID_PARAM, "IRQ number %i is out of range", self->inst_num);
     }
-    
-    if (self->type == IRQ_TYPE_UART) {
-#if OS_CAPS(IO_UART)
-        result = rp2_uart_irq_enable(self, true);
-#endif
-    } else if (self->type == IRQ_TYPE_SPI) {
-#if OS_CAPS(IO_SPI)
-        result = rp2_spi_irq_enable(self, true);
-#endif
-    } else if (self->type == IRQ_TYPE_I2C) {
-#if OS_CAPS(IO_SPI)
-        // TODO: implement?
-#endif
-    } else if (self->type == IRQ_TYPE_GPIO) {
-#if OS_CAPS(IO_GPIO)
-        result = rp2_gpio_irq_enable(self->sub_inst_num, self->event_types, true);
-#endif
-    } else if (self->type == IRQ_TYPE_DMA) {
-#if OS_CAPS(IO_DMA)
-        // inst_num_t dma_inst = DMA_IRQ_INST_TO_DMA_CH(self->inst_num);
-        // dma_channel_t *dma = board_get_dma_ch(board_get_local(), dma_inst);
 
-        // if (dma == NULL) {
-        //     error(CODE_INVALID_INST, "hal_irq_enable: failed to get DMA channel for irq %i", self->inst_num);
-        //     return CODE_UNHANDLED;
-        // }
+    irq_enable_cb pre_cb = __irq_init_cb_table[self->type].pre_cb;
+    irq_enable_cb post_cb = __irq_init_cb_table[self->type].post_cb;
 
-        // a DMA line is shared by several channels. only the line is set up here (its
-        // handler; the NVIC enable follows below). each channel's own enable bit is
-        // switched by the DMA layer through hal_dma_ch_irq_set_enabled.
-        result = rp2_dma_irq_line_prepare(self);
-#endif
-    } else if (self->type == IRQ_TYPE_USER) {
-        if (self->inst_num < RP2_USER_IRQ_MIN) {
-            return error(CODE_INVALID_PARAM, "User IRQ number %i is out of range", self->inst_num);
-        }
+    if (pre_cb != NULL) {
+        result = pre_cb(self, true);
     } else {
-        return error(CODE_UNIMPLEMENTED, "unimplemented irq: inst=%i, type=%i", self->inst_num, self->type);
+        if (self->type == IRQ_TYPE_UART) {
+    #if OS_CAPS(IO_UART)
+            result = rp2_uart_irq_enable(self, true);
+    #endif
+        } else if (self->type == IRQ_TYPE_SPI) {
+    #if OS_CAPS(IO_SPI)
+            result = rp2_spi_irq_enable(self, true);
+    #endif
+        } else if (self->type == IRQ_TYPE_I2C) {
+    #if OS_CAPS(IO_SPI)
+            // TODO: implement?
+    #endif
+        } else if (self->type == IRQ_TYPE_GPIO) {
+    #if OS_CAPS(IO_GPIO)
+            result = rp2_gpio_irq_enable(self->sub_inst_num, self->event_types, true);
+    #endif
+        } else if (self->type == IRQ_TYPE_DMA) {
+    #if OS_CAPS(IO_DMA)
+            // inst_num_t dma_inst = DMA_IRQ_INST_TO_DMA_CH(self->inst_num);
+            // dma_channel_t *dma = board_get_dma_ch(board_get_local(), dma_inst);
+
+            // if (dma == NULL) {
+            //     error(CODE_INVALID_INST, "hal_irq_enable: failed to get DMA channel for irq %i", self->inst_num);
+            //     return CODE_UNHANDLED;
+            // }
+
+            // a DMA line is shared by several channels. only the line is set up here (its
+            // handler; the NVIC enable follows below). each channel's own enable bit is
+            // switched by the DMA layer through hal_dma_ch_irq_set_enabled.
+            result = rp2_dma_irq_line_prepare(self);
+    #endif
+        } else if (self->type == IRQ_TYPE_USER) {
+            if (self->inst_num < RP2_USER_IRQ_MIN) {
+                return error(CODE_INVALID_PARAM, "User IRQ number %i is out of range", self->inst_num);
+            }
+        } else {
+            return error(CODE_UNIMPLEMENTED, "unimplemented irq: inst=%i, type=%i", self->inst_num, self->type);
+        }
     }
 
     if (FAILURE) {
@@ -259,6 +275,10 @@ code_t hal_irq_enable(irq_t *self) {
         result = CODE_SUCCESS;
     }
 
+    if (post_cb != NULL) {
+        result = post_cb(self, true);
+    }
+
     return result;
 }
 
@@ -268,23 +288,30 @@ code_t hal_irq_disable(irq_t *self) {
         return result;
     }
 
-    if (self->type == IRQ_TYPE_UART) {
-#if OS_CAPS(IO_UART)
-        result = rp2_uart_irq_enable(self, false);
-#endif
-    } else if (self->type == IRQ_TYPE_SPI) {
-    } else if (self->type == IRQ_TYPE_I2C) {
-    } else if (self->type == IRQ_TYPE_GPIO) {
-#if OS_CAPS(IO_GPIO)
-        result = rp2_gpio_irq_enable(self->sub_inst_num, self->event_types, false);
-#endif
-    } else if (self->type == IRQ_TYPE_DMA) {
-        // nothing channel-specific: the DMA layer has already switched off the last
-        // channel on this line (hal_dma_ch_irq_set_enabled). the line goes off below.
-    } else if (self->type == IRQ_TYPE_PIO) {
-        
+    irq_enable_cb pre_cb = __irq_init_cb_table[self->type].pre_cb;
+    irq_enable_cb post_cb = __irq_init_cb_table[self->type].post_cb;
+
+    if (pre_cb != NULL) {
+        result = pre_cb(self, false);
     } else {
-        return error(CODE_UNIMPLEMENTED, "unimplemented irq: inst=%i, type=%i", self->inst_num, self->type);
+        if (self->type == IRQ_TYPE_UART) {
+    #if OS_CAPS(IO_UART)
+            result = rp2_uart_irq_enable(self, false);
+    #endif
+        } else if (self->type == IRQ_TYPE_SPI) {
+        } else if (self->type == IRQ_TYPE_I2C) {
+        } else if (self->type == IRQ_TYPE_GPIO) {
+    #if OS_CAPS(IO_GPIO)
+            result = rp2_gpio_irq_enable(self->sub_inst_num, self->event_types, false);
+    #endif
+        } else if (self->type == IRQ_TYPE_DMA) {
+            // nothing channel-specific: the DMA layer has already switched off the last
+            // channel on this line (hal_dma_ch_irq_set_enabled). the line goes off below.
+        } else if (self->type == IRQ_TYPE_PIO) {
+            
+        } else {
+            return error(CODE_UNIMPLEMENTED, "unimplemented irq: inst=%i, type=%i", self->inst_num, self->type);
+        }
     }
 
     if (result != CODE_HANDLED) {
@@ -306,6 +333,10 @@ code_t hal_irq_disable(irq_t *self) {
         result = CODE_SUCCESS;
     }
 
+    if (post_cb != NULL) {
+        result = post_cb(self, false);
+    }
+
     return result;
 }
 
@@ -317,6 +348,19 @@ code_t hal_irq_set_priority(inst_num_t inst_num, priority_t new_priority) {
 
     irq_set_priority(inst_num, __translate_priority(new_priority));
 
+    return CODE_SUCCESS;
+}
+
+code_t rp2_irq_register_irq_init(irq_type_t irq_type, irq_enable_cb pre_cb, irq_enable_cb post_cb) {
+    if (irq_type < 0 || irq_type >= IRQ_TYPE_COUNT) {
+        return error(CODE_INVALID_ARGS, "invalid irq type");
+    }
+    if (__irq_init_cb_table[irq_type].irq_type != IRQ_TYPE_UNKNOWN) {
+        warn("irq init callback already registered for irq type %i, overwriting", irq_type);
+    }
+    __irq_init_cb_table[irq_type].irq_type = irq_type;
+    __irq_init_cb_table[irq_type].pre_cb = pre_cb;
+    __irq_init_cb_table[irq_type].post_cb = post_cb;
     return CODE_SUCCESS;
 }
 

@@ -30,6 +30,14 @@ typedef enum {
 #define CORE1_SIO_IRQ (board_inst.rp2_cores[1].state.sio_irq)
 #define CORE_SIO_IRQ(_n) (board_inst.rp2_cores[_n].state.sio_irq)
 
+// irq number of the SIO fifo line for a core: one line per core on rp2040, one shared
+// line (banked per core in the NVIC) on rp2350
+#if __RP2040__
+#define RP2_SIO_IRQ_NUM(_n) ((_n) == 0 ? SIO_IRQ_PROC0 : SIO_IRQ_PROC1)
+#else
+#define RP2_SIO_IRQ_NUM(_n) SIO_IRQ_FIFO
+#endif
+
 #ifndef CFG_RP2_CPU_CORE_DEADLOCK_VICTIM
 #define CFG_RP2_CPU_CORE_DEADLOCK_VICTIM 1
 #endif
@@ -118,10 +126,17 @@ void rp2_cpu_core1_reset() {
 
 void rp2_cpu_init() {
     rp2_cpu_core1_reset();
-    board_inst.rp2_cores[0].state.sio_irq = board_get_irq_type(&BOARD_LOCAL, IRQ_TYPE_GPIO, 0);
+    // the SIO (inter-core fifo) irq line of each core. these must be looked up by irq
+    // number: IRQ_TYPE_GPIO with a sub instance is the IO_BANK0 line for that *pin*, and
+    // enabling it from core 1 turned on edge interrupts for GPIO1 (uart0 rx) on core 1.
+    board_inst.rp2_cores[0].state.sio_irq = board_get_irq(&BOARD_LOCAL, RP2_SIO_IRQ_NUM(0));
     irq_set_handler(board_inst.rp2_cores[0].state.sio_irq, __core0_sio_irq_handler);
-    board_inst.rp2_cores[1].state.sio_irq = board_get_irq_type(&BOARD_LOCAL, IRQ_TYPE_GPIO, 1);
+    board_inst.rp2_cores[1].state.sio_irq = board_get_irq(&BOARD_LOCAL, RP2_SIO_IRQ_NUM(1));
+#if __RP2040__
+    // rp2350 has one fifo line for both cores, so there is one irq_t and one handler slot.
+    // core 1 sets its own handler when it starts (__multicore_entry).
     irq_set_handler(board_inst.rp2_cores[1].state.sio_irq, __core1_sio_irq_handler);
+#endif
 }
 
 code_t hal_cpu_core_empty(cpu_core_t *core) {
@@ -275,8 +290,6 @@ static void __multicore_entry() {
         return;
     }
     
-    try(irq_enable(CORE_SIO_IRQ(core_num)));
-
     if (await_ready_timeout > 0) {
         __multicore_signal_send(MULTICORE_SIGNAL_READY);
         if_not_try(__multicore_signal_await(0, MULTICORE_SIGNAL_READY, await_ready_timeout)) {

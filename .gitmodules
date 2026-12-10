@@ -9,7 +9,7 @@
 	url = git@github.com:ty3tech/esp-idf.git
 	branch = release/v5.4
 [submodule "src/lib/littlefs"]
-	path = src/lib/littlefs
+	path = src/lib/littlefs/littlefs
 	url = git@github.com:ty3tech/littlefs.git
 [submodule "src/lib/zlib"]
 	path = src/lib/zlib
@@ -26,4 +26,3 @@
 [submodule "src/lib/lvgl"]
 	path = src/lib/lvgl/lvgl
 	url = git@github.com:ty3tech/lvgl.git
-	

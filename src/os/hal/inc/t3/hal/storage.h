@@ -10,14 +10,32 @@ typedef struct __storage_interface storage_interface_t;
 
 typedef void *storage_ptr_t;
 
+#ifndef CFG_IO_STORAGE_DEVICE_TYPE_NAMES
+#define CFG_IO_STORAGE_DEVICE_TYPE_NAMES 1
+#endif
+
+#define __STORAGE_DEVICE_TYPE_LIST(_prefix, X) \
+    X(_prefix, FLASH_NAND)                                                                \
+    X(_prefix, FLASH_NOR)                                                                 \
+    X(_prefix, SRAM)                                                                      \
+    X(_prefix, EEPROM)                                                                    \
+    X(_prefix, SDCARD)                                                                    \
+    X(_prefix, USB)
+
 typedef enum {
-    STORAGE_DEVICE_TYPE_FLASH_NAND,
-    STORAGE_DEVICE_TYPE_FLASH_NOR,
-    STORAGE_DEVICE_TYPE_SRAM,
-    STORAGE_DEVICE_TYPE_EEPROM,
-    STORAGE_DEVICE_TYPE_SDCARD,
-    STORAGE_DEVICE_TYPE_USB,
+    __STORAGE_DEVICE_TYPE_LIST(STORAGE_DEVICE_TYPE, __ENUM_ENTRY)
 } storage_device_type_t;
+
+const char *storage_device_type_to_string(storage_device_type_t os_code);
+
+// typedef enum {
+//     STORAGE_DEVICE_TYPE_FLASH_NAND,
+//     STORAGE_DEVICE_TYPE_FLASH_NOR,
+//     STORAGE_DEVICE_TYPE_SRAM,
+//     STORAGE_DEVICE_TYPE_EEPROM,
+//     STORAGE_DEVICE_TYPE_SDCARD,
+//     STORAGE_DEVICE_TYPE_USB,
+// } storage_device_type_t;
 
 typedef enum {
     STORAGE_SEGMENT_TYPE_DEVICE,
@@ -103,7 +121,6 @@ typedef struct __storage_partition {
     // feels more natural, but absolute is easier to work with.
     // or we could include a relative and absolute address?
     storage_bounds_t bounds;
-    storage_addr_t start_addr;
     size_t size;
     storage_partition_action_t permissions;
 } storage_partition_t;

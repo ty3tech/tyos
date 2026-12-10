@@ -2278,7 +2278,7 @@ static void __bin_print_bit(bit_order_t bit_order, byte_t *bytes, uint8_t byte, 
 }
 
 static void __bin_print_byte(bit_order_t bit_order, divmodu32_result_t divmod, byte_t *bytes, uint8_t byte, uint8_t bit) {
-    for (int bit = 0; bit < (byte == divmod.quotient ? (7 - divmod.remainder) : 8); bit++) {
+    for (int bit = 0; bit < (byte == divmod.quotient ? (divmod.remainder) : 8); bit++) {
         __bin_print_bit(bit_order, bytes, byte, bit);
     }
     bytes += 1;
@@ -2287,7 +2287,7 @@ static void __bin_print_byte(bit_order_t bit_order, divmodu32_result_t divmod, b
     }
 }
 
-char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order) {
+const char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order) {
     // TODO: add byte_order option? 
     // TODO: add spacing/format option?
     if (bits > PRINTB_BUF_SIZE) {
@@ -2299,7 +2299,7 @@ char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order
     }
 
     byte_t *bytes = (byte_t*)b;
-        divmodu32_result_t divmod = divmodu32(bits, 8);
+    divmodu32_result_t divmod = divmodu32(bits, 8);
 
     if (byte_order == CFG_SYS_BYTE_ORDER) {
         for (int byte = 0; byte < divmod.quotient; byte++) {
@@ -2328,12 +2328,25 @@ char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order
         }
     } 
 
-    __printb_buf[((bits / 8) * 9) - 1] = 0;
+    if (divmod.remainder > 0) {
+        __bin_print_byte(bit_order, divmod, bytes, divmod.quotient, 0);
+    }
 
-    return __printb_buf;
+    __printb_buf[(((divmod.quotient) + (divmod.remainder > 0 ? 1 : 0)) * 9) - 1] = 0;
+
+    if (divmod.remainder > 0) {
+        for (int i = 0; i < (8 - divmod.remainder); i++) {
+            // if less than 8 bits were printed, fill the remaining with 'x'
+            // otherwise whatever was left in the buffer will be returned and it could be
+            // inaccurate or uninitialized...
+            __printb_buf[i] = 'x';
+        }
+    }
+
+    return (const char *)__printb_buf;
 }
 
-char *bin8(char b) {
+const char *bin8(char b) {
     return bin(&b, 8, BYTE_ORDER_MSB, BIT_ORDER_LSB);
 }
 

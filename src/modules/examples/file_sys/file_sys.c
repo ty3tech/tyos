@@ -9,10 +9,14 @@ static char __uart_buf[256];
 static fs_t __fs[BOARD_STORAGE_DEVICE_COUNT];
 static struct lfs_config __lfs_cfg;
 
+typedef struct {
+    cli_cmd_t *cmd;
+} fs_cmd_lsblk_t;
 
 typedef struct {
     cli_cmd_t *cmd;
     index_t storage_device_index;
+    index_t partition_index;
     fs_impl_type_t fs_type;
 } fs_cmd_mount_t;
 
@@ -192,13 +196,35 @@ static cli_cmd_info_t fs_mount_cmd_info = {
     .usage = "mount [--fs <fs_type>] [--device <device_index>] path",
     .help = "Mount a filesystem at the given path. The filesystem type can be specified with --type. The device index can be specified with --device.",
     .impl_size = sizeof(fs_cmd_mount_t),
-    .arg_count = 3,
+    .arg_count = 2,
     .args = {
         CLI_ARG("--fs", CLI_ARG_DEFAULT("lfs"), CLI_ARG_VALID("lfs", "fatfs"), .description = "File system type"),
         CLI_ARG("--device", .short_name = "-d", .datatype = DATATYPE_UINT, CLI_ARG_DEFAULT("0"), CLI_ARG_VALID("0 - " STR(BOARD_STORAGE_DEVICE_COUNT)), .description = "Storage device index"),
     },
     .parse_cmd = __fs_mount_cmd_parse,
     .invoke_cmd = __fs_mount_cmd_invoke,
+};
+
+
+static code_t __fs_lsblk_cmd_parse(cli_cmd_t *cmd, impl_t impl) {
+    return CODE_SUCCESS;
+}
+
+static code_t __fs_lsblk_cmd_invoke(impl_t impl) {
+    return CODE_SUCCESS;
+}
+
+static cli_cmd_info_t fs_lsblk_cmd_info = {
+    .name = "lsblk",
+    .description = "List block devices",
+    .usage = "lsblk",
+    .help = "List all available block devices.",
+    .impl_size = sizeof(fs_cmd_lsblk_t),
+    .arg_count = 0,
+    .args = {
+    },
+    .parse_cmd = __fs_lsblk_cmd_parse,
+    .invoke_cmd = __fs_lsblk_cmd_invoke,
 };
 
 
@@ -286,16 +312,16 @@ static cli_cmd_info_t fs_mount_cmd_info = {
 //     return CODE_UNHANDLED;
 // }
 
-static void __cli_reader_unknown_handler(struct __event_args_t *eargs) {
-    cli_reader_t *cli_reader = (cli_reader_t *)state;
-    cli_msg_t *msg = (cli_msg_t *)args;
+static void __cli_reader_unknown_handler(event_args_t *eargs) {
+    cli_reader_t *cli_reader = (cli_reader_t *)eargs->state;
+    cli_msg_t *msg = (cli_msg_t *)eargs->args;
 
     error(CODE_INVALID_ARGS, "received unknown cmd or msg: %s", msg->name);
 }
 
-static void __cli_reader_cmd_handler(struct __event_args_t *eargs) {
-    cli_reader_t *cli_reader = (cli_reader_t *)state;
-    cli_msg_t *cmd = (cli_msg_t *)args;
+static void __cli_reader_cmd_handler(event_args_t *eargs) {
+    cli_reader_t *cli_reader = (cli_reader_t *)eargs->state;
+    cli_msg_t *cmd = (cli_msg_t *)eargs->args;
     if (cmd != NULL) {
         verbose("CLI_CMD: %s", cmd->name);
         for (int i = 0; i < cmd->arg_count; i++) {
@@ -306,9 +332,9 @@ static void __cli_reader_cmd_handler(struct __event_args_t *eargs) {
     }
 }
 
-static void __cli_reader_msg_handler(struct __event_args_t *eargs) {
-    cli_reader_t *cli_reader = (cli_reader_t *)state;
-    cli_msg_t *msg = (cli_msg_t *)args;
+static void __cli_reader_msg_handler(event_args_t *eargs) {
+    cli_reader_t *cli_reader = (cli_reader_t *)eargs->state;
+    cli_msg_t *msg = (cli_msg_t *)eargs->args;
     if (msg != NULL) {
         verbose("CLI_MSG: %s", msg->name);
         for (int i = 0; i < msg->arg_count; i++) {
@@ -323,6 +349,7 @@ static void __cli_reader_msg_handler(struct __event_args_t *eargs) {
 // it will also allow access to the file system and other system services
 code_t file_sys_init() {
     cli_cmd_register(&fs_format_cmd_info);
+    cli_cmd_register(&fs_lsblk_cmd_info);
     cli_cmd_register(&fs_mount_cmd_info);
     
     uart_t *uart = board_get_uart(sys.board, 0);

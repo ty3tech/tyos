@@ -85,7 +85,7 @@ void markdown(log_config_t *config, log_severity_t severity, code_t code, char *
 void log_markdown(icli_log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, ...);
 void log_markdownv(icli_log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist);
 #endif
-char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order);
-char *bin8(char b);
+const char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order);
+const char *bin8(char b);
 
 #endif

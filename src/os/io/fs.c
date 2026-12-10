@@ -4,8 +4,7 @@
 #include "t3/containers/hashtable.h"
 #include "t3/containers/pool.h"
 #include "t3/io/fs.h"
-#include "t3/io/littlefs/lfs.h"
-
+#include "littlefs/lfs.h"
 
 
 #if OS_CAPS(IO_FS)
@@ -61,7 +60,7 @@ code_t fs_init(fs_t *self, fs_config_t *config) {
     self->is_formatted = false;
     self->partition = config->partition;
     self->write_protect = NULL;
-    self->root = self->partition->start_addr.ptr;
+    self->root = self->partition->bounds.start;
     if (self->impl.fs != self) {
         if (self->impl.fs == NULL) {
             self->impl.fs = self;
@@ -113,10 +112,9 @@ code_t fs_unmount(fs_t *fs) {
     code_t result = fs->impl.unmount(&fs->impl);
     if (result == CODE_SUCCESS) {
         iterator_t itr;
-        if_try(hashtable_get_iterator(&fs->tbl, &itr, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_DIR_FORWARD)) {
+        if_try(hashtable_get_iterator(&fs->tbl, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_DIR_FORWARD)) {
             while (iterator_next(&itr)) {
-                hashtable_entry_t *entry = (hashtable_entry_t *)itr.current;
-                fs_desc_t *desc = (fs_desc_t *)entry->value;
+                fs_desc_t *desc = (fs_desc_t *)itr.current;
                 __fs_desc_reset(desc);
             }
         }

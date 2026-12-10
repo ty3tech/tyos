@@ -1,6 +1,10 @@
 #include "t3/modules/tsh/fs.h"
 
 
+
+#include "littlefs/lfs.h"
+
+
 fs_t file_systems[BOARD_STORAGE_DEVICE_COUNT];
 
 
@@ -35,6 +39,7 @@ code_t fs_cmd_parse_lfs_config(index_t storage_device_index, index_t partition_i
 
     fs_t *fs = &file_systems[storage_device_index];
 
+    // TODO: should this happen on every call or only if it hasn't been initialized yet?
     if_not_try_seq(
         lfs_config_init(lfs_cfg, fs_cfg),
         fs_init_littlefs(fs, fs_cfg)) {
@@ -53,6 +58,7 @@ code_t fs_cmd_parse_lfs_config(index_t storage_device_index, index_t partition_i
 static void __register_tsh_fs_cmds() {
     cli_cmd_register(&fs_format_cmd_info);
     cli_cmd_register(&fs_mount_cmd_info);
+    cli_cmd_register(&fs_lsblk_cmd_info);
 }
 
 STARTUP_TASK(__register_tsh_fs_cmds, PRIORITY_MIN, NULL);

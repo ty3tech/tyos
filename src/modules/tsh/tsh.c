@@ -38,9 +38,9 @@ static stream_t *__init_comm_iface() {
     return comm_stream;
 }
 
-static void __cli_reader_unknown_handler(struct __event_args_t *eargs) {
-    cli_reader_t *cli_reader = (cli_reader_t *)state;
-    cli_msg_t *msg = (cli_msg_t *)args;
+static void __cli_reader_unknown_handler(event_args_t *eargs) {
+    cli_reader_t *cli_reader = (cli_reader_t *)eargs->state;
+    cli_msg_t *msg = (cli_msg_t *)eargs->args;
 
     error(CODE_INVALID_ARGS, "received unknown cmd or msg: %s", msg->name);
 }

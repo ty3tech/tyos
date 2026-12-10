@@ -4,6 +4,9 @@
 #include "t3/modules/tsh/core.h"
 
 
+typedef struct {
+    cli_cmd_t *cmd;
+} fs_cmd_lsblk_t;
 
 typedef struct {
     cli_cmd_t *cmd;
@@ -39,6 +42,7 @@ typedef struct {
 extern fs_t file_systems[BOARD_STORAGE_DEVICE_COUNT];
 extern const cli_cmd_info_t fs_format_cmd_info;
 extern const cli_cmd_info_t fs_mount_cmd_info;
+extern const cli_cmd_info_t fs_lsblk_cmd_info;
 
 
 code_t fs_cmd_parse_lfs_config(index_t storage_device_index, index_t partition_index, fs_config_t *fs_cfg, fs_t **out_fs);

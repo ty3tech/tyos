@@ -46,6 +46,16 @@ if (!has_flags(_dev->permissions, STORAGE_DEVICE_ACTION_##_action)) {\
 
 
 
+const char *storage_device_type_to_string(storage_device_type_t type) {
+#if CFG_IO_STORAGE_DEVICE_TYPE_NAMES
+    switch (type) {
+        __STORAGE_DEVICE_TYPE_LIST(STORAGE_DEVICE_TYPE, __ENUM_NAME)
+        default: break;
+    }
+#endif
+    return "?";
+}
+
 
 
 /********* STORAGE_ADDR *********/
@@ -424,6 +434,8 @@ code_t storage_bounds_init(storage_bounds_t *self, storage_device_t *device, sto
     self->addressing = addressing;
     self->start = start;
     self->end = end;
+
+    return CODE_SUCCESS;
 }
 
 code_t storage_device_bounds_init(storage_bounds_t *self, storage_device_t *device, storage_addressing_t addressing, 
@@ -547,11 +559,11 @@ code_t storage_partition_init(storage_partition_t *self, const char *name, slen_
     self->index = index;
     self->size = partition_size;
     self->permissions = permissions;
-    storage_partition_bounds_init(&self->bounds, self, STORAGE_ADDRESSING_ABSOLUTE, base_addr, base_addr + partition_size);
+    try_fail(storage_partition_bounds_init(&self->bounds, self, STORAGE_ADDRESSING_ABSOLUTE, base_addr, base_addr + partition_size));
 
     code_t result = CODE_SUCCESS;
 
-    // TODO: currently, storage_device is expects partitions to be initialized first, and then passed in to init_storage_device
+    // TODO: currently, storage_device expects partitions to be initialized first, and then passed in to init_storage_device
     // therefore, we can't really validate the partition here since we don't yet know the device specs...
     // would be nice if they initialized independently and then we could validate the partition here
     // but then we would need to do a second init pass on the device to add the partitions
@@ -605,11 +617,11 @@ static code_t __storage_partition_validate(storage_partition_t *self) {
     if (self->index == 0) {
         // TODO: verify start addr is aligned to the flash block start... needs to happen in hal...
         if (self->bounds.addressing == STORAGE_ADDRESSING_ABSOLUTE && self->bounds.start != self->device->base_addr) {
-            result = error(CODE_INVALID_STATE, "storage_partition_validate: partition %u with start address %p is not aligned to device base address %p", self->index, self->start_addr, self->device->base_addr);
+            result = error(CODE_INVALID_STATE, "storage_partition_validate: partition %u with start address %p is not aligned to device base address %p", self->index, self->bounds.start, self->device->base_addr);
         } else if (self->bounds.addressing == STORAGE_ADDRESSING_RELATIVE && self->bounds.start != STORAGE_PTR_REL_START) {
-            result = error(CODE_INVALID_STATE, "storage_partition_validate: partition %u with start address %p is not aligned to device base address %p", self->index, self->start_addr, self->device->base_addr);
+            result = error(CODE_INVALID_STATE, "storage_partition_validate: partition %u with start address %p is not aligned to device base address %p", self->index, self->bounds.start, self->device->base_addr);
         } else {
-            result = error(CODE_INVALID_STATE, "storage_partition_validate: partition %u with start address %p has invalid addressing %d", self->index, self->start_addr, self->bounds.addressing);
+            result = error(CODE_INVALID_STATE, "storage_partition_validate: partition %u with start address %p has invalid addressing %d", self->index, self->bounds.start, self->bounds.addressing);
         }
     } else {
         uint32_t offset = self->bounds.start - self->device->partitions[0].bounds.start;
@@ -619,9 +631,9 @@ static code_t __storage_partition_validate(storage_partition_t *self) {
                 // align the start address to the next sector start
                 self->bounds.start += divmod.remainder;
                 self->size -= divmod.remainder;
-                warn("storage_partition_validate: partition %u with start address %p is not a multiple of min_block_size %i. start_addr will be aligned to the next block start leaving %u bytes stranded.", self->index, self->start_addr, min_block_size, divmod.remainder);
+                warn("storage_partition_validate: partition %u with start address %p is not a multiple of min_block_size %i. start_addr will be aligned to the next block start leaving %u bytes stranded.", self->index, self->bounds.start, min_block_size, divmod.remainder);
             } else {
-                result = error(CODE_INVALID_STATE, "storage_partition_validate: partition %u with start address %p is too small to align with min_block_size", self->index, self->start_addr, min_block_size, divmod.remainder);
+                result = error(CODE_INVALID_STATE, "storage_partition_validate: partition %u with start address %p is too small to align with min_block_size", self->index, self->bounds.start, min_block_size, divmod.remainder);
             }
         }
     }
@@ -633,7 +645,7 @@ static code_t __storage_partition_validate(storage_partition_t *self) {
             self->size -= divmod.remainder;
             warn( "storage_partition_validate: partition_size %i is not a multiple of min_block_size %i. partition_size will be aligned to the last block end leaving %u bytes stranded.", self->index, self->size, min_block_size, divmod.remainder);
         } else {
-            result = error(CODE_INVALID_STATE, "storage_partition_validate: partition %u with start address %p is too small to align with min_block_size", self->index, self->start_addr, min_block_size, divmod.remainder);
+            result = error(CODE_INVALID_STATE, "storage_partition_validate: partition %u with start address %p is too small to align with min_block_size", self->index, self->bounds.start, min_block_size, divmod.remainder);
         }
     }
 
@@ -761,6 +773,14 @@ storage_addr_t storage_partition_find_addr(storage_partition_t *self, storage_pt
     }
 
     return result;
+}
+
+storage_addr_t storage_partition_get_start_addr(storage_partition_t *self) {
+    return storage_bounds_start_addr(&self->bounds);
+}
+
+storage_addr_t storage_partition_get_end_addr(storage_partition_t *self) {
+    return storage_bounds_end_addr(&self->bounds);
 }
 
 mlen_t storage_partition_get_count(storage_partition_t *self, storage_segment_unit_t segment_unit) {
@@ -1059,7 +1079,7 @@ storage_ptr_t storage_device_get_start_addr(storage_device_t *self) {
         self != NULL,
         self->partitions != NULL,
         self->primary_segment_count > 0,
-        storage_addr_is_valid(&self->partitions[0].start_addr),
+        storage_bounds_validate(&self->partitions[0].bounds, true),
         self->partitions[0].bounds.start == NULL || self->partitions[0].bounds.start == self->base_addr) {
         error(CODE_UNINITIALIZED, "storage_device_get_start_addr: device is not initialized");
         return NULL;

@@ -20,7 +20,7 @@ static code_t __module_load() {
 
 tsh_module_t tsh = { 
     .base = { 
-        debug_name_init("tsh_module"),
+        debug_name_init("tsh_module")
         .id = ID_MOD_TSH_VAL, 
         .load = __module_load,
         .requirements = (module_requirement_t[]) {

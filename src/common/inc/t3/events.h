@@ -20,6 +20,7 @@ typedef struct {
     void *state;
 } event_subscription_t;
 
+// struct name cannot be __event because it is already defined elsewhere
 typedef struct __event_t {
     debug_name()
     len_t subscriber_count;
