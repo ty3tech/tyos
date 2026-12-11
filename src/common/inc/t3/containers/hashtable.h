@@ -27,6 +27,7 @@
 #endif
 
 typedef enum {
+    // TODO: 8/16/32/64-bit integer keys? to support smaller hashtables more efficiently
     HASHTABLE_KEY_INT,
     HASHTABLE_KEY_STR,
     HASHTABLE_KEY_PTR,

@@ -236,10 +236,11 @@ void async_event_dispose(async_event_t *self) {
 
 //**** EVENT_MANAGER *****/
 
-void __event_manager_init_hash(event_manager_t *self, hashtable_key_type_t key_type) {
+void __event_manager_init_hash(event_manager_t *self, hashtable_key_type_t key_type, len_t key_size) {
     if (!hashtable_is_initialized(&self->events)) {
         hashtable_config_t config = HASHTABLE_CONFIG();
         config.key_type = key_type;
+        config.key_size = key_size;
         debug_name_set(&config, "event_manager");
         hashtable_init(&self->events, &config);
     }
@@ -253,7 +254,7 @@ code_t event_manager_init(event_manager_t *self, event_manager_config_t *config)
     if (config == NULL) {
         config = &EVENT_MANAGER_CONFIG();
     }
-    __event_manager_init_hash(self, config->event_id_type);
+    __event_manager_init_hash(self, config->event_id_type, config->event_id_size);
     self->count = 0;
     self->auto_create = config->auto_create_events;
     self->is_enabled = config->is_enabled;

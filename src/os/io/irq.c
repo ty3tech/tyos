@@ -123,6 +123,7 @@ void irq_init(irq_t *self, irq_inst_num_tr inst_num) {
 
     event_manager_config_t mgr_cfg = EVENT_MANAGER_CONFIG(
         .event_id_type = HASHTABLE_KEY_INT,
+        .event_id_size = sizeof(irq_event_t),
     );
 
     event_manager_init(&self->events, &mgr_cfg);

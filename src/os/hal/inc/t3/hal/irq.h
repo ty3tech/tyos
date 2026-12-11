@@ -34,7 +34,8 @@ typedef enum {
     IRQ_TYPE_COUNT, // total number of IRQ types
 } irq_type_t;
 
-typedef unsigned char irq_event_t;
+// TODO: could be 8-bit but event_manager/hashtable currently only supports 32-bit integer-based event IDs
+typedef uint8_t irq_event_t;
 
 
 extern irq_event_t IRQ_EVENT_TRIGGERED;

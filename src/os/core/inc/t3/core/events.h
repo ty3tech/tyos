@@ -18,6 +18,7 @@ typedef struct {
     bool is_enabled;
     bool auto_create_events;
     hashtable_key_type_t event_id_type;
+    len_t event_id_size;
     sequence_t *supported_events;
     void *impl;
 } event_manager_config_t;
@@ -26,13 +27,11 @@ typedef struct {
     .is_enabled = true, \
     .auto_create_events = true, \
     .event_id_type = HASHTABLE_KEY_PTR, \
+    .event_id_size = 0, \
     .supported_events = NULL, \
     .impl = NULL
+#define EVENT_MANAGER_CONFIG(...) CONFIG(event_manager_config_t, EVENT_MANAGER_CONFIG_DEFAULTS OPT_VARGS(__VA_ARGS__))
 
-#define EVENT_MANAGER_CONFIG(...) ((event_manager_config_t){ \
-    EVENT_MANAGER_CONFIG_DEFAULTS, \
-    __VA_ARGS__ \
-})
 
 typedef struct {
     code_t (*enqueue_event)(event_args_t *eargs, event_handler_t dispose_callback);
