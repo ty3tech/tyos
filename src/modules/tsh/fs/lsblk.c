@@ -32,7 +32,8 @@ static code_t __fs_lsblk_cmd_invoke(impl_t impl) {
     fs_cmd_lsblk_t *self = (fs_cmd_lsblk_t *)impl;
     code_t result = CODE_SUCCESS;
     
-    len_t row_count = 0;
+    // one header row, then a row for each device and each of its partitions
+    len_t row_count = 1;
     
     for (int i = 0; i < sys.board->storage_device_count; i++) {
         row_count++;
@@ -42,6 +43,8 @@ static code_t __fs_lsblk_cmd_invoke(impl_t impl) {
     cli_table_t table;
     char data[row_count * LSBLK_COL_COUNT * LSBLK_CELL_LEN];
     try_fail(cli_table_init(&table, self->cmd->cli, row_count, LSBLK_COL_COUNT, LSBLK_CELL_LEN, data));
+    // next table row to fill
+    slen_t row = 0;
 
     ansi_style_t *style = ansi_style_take();
     if (style == NULL) {
@@ -51,7 +54,7 @@ static code_t __fs_lsblk_cmd_invoke(impl_t impl) {
 
     ansi_style_set(style, ANSI_STYLE_BOLD, NULL, NULL);
     
-    try_cleanup(cli_table_row_parse(&table, 0, style, '\t', "NAME\tADDR\tSIZE\tPERM\tTYPE\tMOUNT"));
+    try_cleanup(cli_table_row_parse(&table, row++, style, '\t', "NAME\tADDR\tSIZE\tPERM\tTYPE\tMOUNT"));
 
     // cli_write(self->cmd->cli->writer, true, true, "NAME\t\tADDR\t\tSIZE\t\tPERM\t\tTYPE\t\tMOUNT");
 
@@ -67,7 +70,7 @@ static code_t __fs_lsblk_cmd_invoke(impl_t impl) {
         ansi_style_reset(style);
 
         const char *perm = bin(&dev->permissions, 6, CFG_SYS_BYTE_ORDER, CFG_SYS_BIT_ORDER);
-        try_cleanup(cli_table_row_parsef(&table, i + 1, style, '\t', "%s\t0x%x\t%i\t%s\t%s\t%s", dev->name, dev->base_addr, dev_size, perm, storage_device_type_to_string(dev->device_type), "/"));
+        try_cleanup(cli_table_row_parsef(&table, row++, style, '\t', "%s\t0x%x\t%i\t%s\t%s\t%s", dev->name, dev->base_addr, dev_size, perm, storage_device_type_to_string(dev->device_type), "/"));
         // cli_write(self->cmd->cli->writer, true, true, "%s\t\t0x%x\t%i\t\t%s\t%s\t%s", dev->name, dev->base_addr, dev_size, perm, storage_device_type_to_string(dev->device_type), "/");
 
         for (int ip = 0; ip < dev->partition_count; ip++) {
@@ -83,23 +86,26 @@ static code_t __fs_lsblk_cmd_invoke(impl_t impl) {
             // }
             ansi_style_reset(style);
 
-            if (ip == dev->partition_count - 1) {
-                try_cleanup(cli_table_row_parsef(&table, i + 1 + ip, style, '\t', "└─%s\t0x%x\t%i\t%s\tpart\t%s", part->name, part->bounds.start, part->size, perm, "/"));
-            } else {
-                try_cleanup(cli_table_row_parsef(&table, i + 1 + ip, style, '\t', "├─%s\t0x%x\t%i\t%s\tpart\t%s", part->name, part->bounds.start , part->size, perm, "/"));
-            }
+            try_cleanup(cli_table_row_parsef(&table, row++, style, '\t', "|-%s\t0x%x\t%i\t%s\tpart\t%s", part->name, part->bounds.start, part->size, perm, "/"));
+
+            // if (ip == dev->partition_count - 1) {
+            //     try_cleanup(cli_table_row_parsef(&table, row++, style, '\t', "└─%s\t0x%x\t%i\t%s\tpart\t%s", part->name, part->bounds.start, part->size, perm, "/"));
+            // } else {
+            //     try_cleanup(cli_table_row_parsef(&table, row++, style, '\t', "├─%s\t0x%x\t%i\t%s\tpart\t%s", part->name, part->bounds.start , part->size, perm, "/"));
+            // }
         }
     }
 
     try_cleanup(cli_table_print(&table, &CLI_TABLE_PRINT_CONFIG(
-        .style = &CLI_TABLE_STYLE_FULL_GRID()
+        .header_style = &CLI_TABLE_STYLE_ASCII(),
     )));
 
 cleanup:
     if (style != NULL) {
         ansi_style_dispose(style);
     }
-    
+    cli_table_dispose(&table);
+
     return result;
 }
 

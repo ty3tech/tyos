@@ -221,6 +221,30 @@ code-behind files implementing it. Caps are worked out automatically, never chos
       comments, since `module_register` already rejects duplicate IDs.
 - [ ] Use one module ID naming scheme: `MOD_ID_X_VAL` vs `ID_MOD_X_VAL`.
 - [ ] Remove the leftover module files: `reqs.yaml` and `t3mod.json` (e.g. `tests/blink`).
+- [ ] **Test runner module (nice to have, needs design).** One module that is only the
+      runner: based on config and the other modules in the build, it picks up every
+      included test and runs them the same way, with one result format. Adding a test
+      should be as quick as it became in `tests/display_test`. Starting points:
+      `tests/cli_table_test` (a `CHECK` macro, pass/fail counts, output captured through
+      a stream and checked) and the older `tests/unit_test` (a `unit_test_t` result
+      struct, coroutine runners). Things to decide: how a test registers itself, how
+      tests that need hardware or wiring are selected, whether results are also
+      machine-readable for a script on the PC, and whether the same tests can be built
+      for the PC.
+- [ ] `tests/unit_test` no longer links: it calls `def_log()`, which is declared in
+      `t3/core/log.h` but has no implementation (it is commented out in `log.c`).
+      `def_log_stream()` is the same. A test that wants to write raw text next to the
+      log has no way to get at the log's stream; `cli_table_test` logs line by line
+      for that reason.
+- [ ] `CFG_IO_INIT_UART_PINS` defaults to `true`, so on the rp2 a module that doesn't set
+      it to `false` (or take over UART 0 itself, as `tsh` does) loses its log when the
+      board's pins are initialised: GPIO0/1 become plain GPIO and the sdk's stdio UART
+      goes quiet after about 400 bytes of boot log. Either default it to `false`, or
+      have the port keep the pins its log uses.
+- [ ] A second build directory can't be used for a second module today: `tyos.env`
+      wins over an `INCLUDE_MODULES` set in the shell, and
+      `src/common/inc/t3_config_generated.h` is shared, so configuring one build changes
+      the config the other one compiles with (see §1, one build directory per target).
 - [ ] **Module selection** must not depend on the IDE. It should come from a project/env
       file read by the CLI (§1b); the VSCode `t3.modulesIncluded` setting can point to
       that file. Document how external modules (`INCLUDE_MODULES=../gtrpal`) work.
@@ -888,23 +912,28 @@ Fixed that day: `bin_read_into` in wrap mode called `memccpy` with the byte coun
 stop character, so a 1-byte read at the wrap point copied up to the whole buffer over the
 caller's stack (the UART TX interrupt handler); and `container_prealloc_values` gave every
 item of an expanded pool the same pointer, one past the end of the new block.
+Fixed 2026-12-14: the table printing was rewritten, `lsblk` fills its rows correctly, and
+the UART TX write waits for room, where it used to overwrite unsent bytes.
 
-- [ ] UART TX ring buffer (256 bytes) overflows on long output: `ring_buffer_write_byte`
-      reports "unread data is being overwritten", the bytes are dropped and `writer.len`
-      keeps counting past the buffer size. The stream write should wait for room (the
-      stream is configured `STREAM_BEHAVIOR_BLOCK_WAIT`) or report a short write.
 - [ ] `bin_read` (the slice version) in wrap mode sets `pos = rem` after wrapping; it
       should be `size - rem`. `ring_buffer_write` calls `bin_write` once before its own
       size checks and again after, so the data is written twice.
-- [ ] `cli_table_print` (`src/os/core/cli.c`): the box characters in
-      `__CLI_TABLE_STYLE_FULL_GRID` are multi-character constants stored in an `int`, so
-      their UTF-8 bytes come out reversed, and each is passed to `cli_write` as the format
-      string. Store them as strings. It also logs "Column index out of bounds" on every
-      run: the row/column stepping needs another pass.
-- [ ] `lsblk` (`src/modules/tsh/fs/lsblk.c`): the style from `ansi_style_take()` is never
-      returned (one pool item lost per call, which is what made the pool expand); the
-      table buffer is an uninitialised stack array and unwritten cells are printed as they
-      are; `row_count` leaves out the header row; partitions are written to row
-      `i + 1 + ip`, which overwrites the device's own row.
+- [ ] The UART TX write path (`__uart_tx_queue`, rp2 `uart.c`) now waits for room when the
+      ring buffer is full, and masks the UART interrupt on its own core while it uses the
+      ring buffer. Two cores writing to the same UART at once are still not protected
+      from each other. The RX ring buffer is still shared between the RX interrupt and
+      the reader with no masking.
+- [ ] `cli_table`: wrapping cuts at the column limit, not at word boundaries. Wide and
+      combining characters are counted as one column. Nothing limits the table to the
+      width of the terminal (`cli_writer_t.width`).
+- [ ] `ansi_style_create_revert` (`cli.c`): the loop over `style->mode` starts at
+      `sizeof(ANSI_GRAPHICS_BEGIN) - 1` (2) and not 0, so for the usual one or two
+      character modes it never runs and the result is always `ESC[m` (reset everything).
+      That works for a table cell, but it is not the mode-specific revert the code means
+      to build, and it also resets colours set outside the cell.
+- [ ] `slen_t` is `uint8_t`, so checks like `row >= 0` are always true and a negative
+      index passed to a `slen_t` parameter wraps to a large one.
+- [ ] `lsblk`: `PERM` prints the raw `bin()` text (`xx001011`), sizes are plain byte
+      counts and `MOUNT` is a fixed `/`.
 - [ ] `ansi_style_take()` and `__cli_init` both initialise `__ansi_style_pool`. If a log
       line takes a style before `__cli_init` runs, the pool is initialised twice.

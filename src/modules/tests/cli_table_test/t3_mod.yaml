@@ -1,0 +1,25 @@
+---
+t3:
+    name: cli_table_test
+    version: 0.0.1
+    desc: tests for the cli_table functions and the cli text measuring helpers
+    type: mod
+    mod:
+        name: cli_table_test
+        type: system
+    cfg:
+        io:
+            # the log goes out through the sdk's stdio on uart 0 (GPIO0/1). leave those
+            # pins alone at startup, or the log stops when the board's pins are initialised.
+            INIT_UART_PINS: false
+    reqs:
+        os:
+            - CORE_LOG
+            - CORE_CLI
+
+            - IO_BOARD
+            - IO_UART
+            - IO_IRQ
+
+            - SYS_MODULES
+...

@@ -21,6 +21,7 @@ more detailed documentation.
 | --- | --- |
 | [Build system internals](build-system.md) | ✅ Describes the current build |
 | [Result codes (`code_t`)](result-codes.md) | Stub: where the codes are defined, adding one, their names, the error trace, and what the `try` macros log |
+| [cli_table](cli-table.md) | ✅ Describes the current code: cells, layout rules, styles, how a table is printed |
 | Architecture: namespaces, layering rules, `common` vs `core` | Planned. See README "Framework layers" and TODO §2 |
 | Port guide: what a port provides, hooks, board yaml, adding a board | Planned. See README "Ports", TODO §3 and build-system §7 |
 | Module guide and `t3_mod.yaml` reference | Planned. See README "Modules" and TODO §6 |
@@ -36,6 +37,7 @@ more detailed documentation.
 | Displays | [src/os/ic/displays/README.md](../src/os/ic/displays/README.md). Stub: the parts of the display stack, which settings belong to the panel and not the controller, inversion and backlight |
 | rp2 port | [src/ports/rp2/README.md](../src/ports/rp2/README.md). Stub: SPI pins, slave mode and the receive path so far |
 | `spi_loopback` test module | [src/modules/tests/spi_loopback/README.md](../src/modules/tests/spi_loopback/README.md): wiring, expected output, how it works |
+| `cli_table_test` test module | [src/modules/tests/cli_table_test/README.md](../src/modules/tests/cli_table_test/README.md): running it, expected output, what it checks |
 
 ## Conventions
 

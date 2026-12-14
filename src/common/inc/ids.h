@@ -82,3 +82,5 @@ extern const id32_t ID_MOD_SPI;
 #define ID_MOD_SPI_VAL 0x5877674B
 extern const id32_t ID_MOD_SPI_LOOPBACK;
 #define ID_MOD_SPI_LOOPBACK_VAL 0xC5C3C5C6
+extern const id32_t ID_MOD_CLI_TABLE_TEST;
+#define ID_MOD_CLI_TABLE_TEST_VAL 0x7C1B4E92

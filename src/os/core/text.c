@@ -280,33 +280,27 @@ void utf8_to_surrogate_pair(char32_t unicode, uint16_t *uc, uint16_t *lc) {
 }
 
 int utf8_display_length(const char *s, int max_len, int *out_bytes) {
-	if (s == NULL)
-		return 0;
-		
-	int b = 0;
-	int len;
+	int bytes = 0;
 	int display_len = 0;
 
-	for (; *s != 0 && max_len > 0; s += len, max_len -= len) {
-		len = utf8_validate_cz(s);
+	while (s != NULL && s[bytes] != 0) {
+		int len = utf8_validate_cz(s + bytes);
 
 		if (len == 0)
 			break;
-		else
-			b += len;
-
-		if (max_len > 0 && b >= max_len)
+		/* the next character does not fit in the byte limit */
+		if (max_len > 0 && bytes + len > max_len)
 			break;
-		
-		display_len++;
-
 		if (max_len < 0 && display_len >= -max_len)
 			break;
+
+		bytes += len;
+		display_len++;
 	}
 
 	if (out_bytes)
-		*out_bytes = b;
-	
+		*out_bytes = bytes;
+
 	return display_len;
 }
 

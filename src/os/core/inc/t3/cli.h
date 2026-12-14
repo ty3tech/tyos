@@ -287,37 +287,55 @@ typedef struct __cli_table {
     char *data;
 } cli_table_t;
 
+// The glyphs a table is drawn with. Each one is a terminated UTF-8 string that takes up
+// one display column, or NULL to leave that part of the table out (see docs/cli-table.md).
 typedef struct {
-    char *border_h; // horizontal border straight character
-    char *border_ht; // horizontal border with top col connection
-    char *border_hb; // horizontal border with bottom col connection
-    char *border_v; // vertical border straight character
-    char *border_vl; // vertical border with left row connection
-    char *border_vr; // vertical border with right row connection
-    char *border_tl; // top-left corner
-    char *border_tr; // top-right corner
-    char *border_bl; // bottom-left corner
-    char *border_br; // bottom-right corner
-    char *row_sep_char; // character to use for row separators that don't intersect with other borders
-    char *col_sep_char; // character to use for column separators that don't intersect with other borders
-    char *cell_intersect; // character to use for intersections of four cells
-    char *padding_char; // character to use for padding areas within cells (e.g., spaces around text)
-    char *empty_char; // character to use for empty cells areas, where text would otherwise be 
+    char *border_h; // top and bottom border line. NULL: no top or bottom border
+    char *border_ht; // on the bottom border, where a column separator joins it from above (default border_h)
+    char *border_hb; // on the top border, where a column separator joins it from below (default border_h)
+    char *border_v; // left and right border. NULL: no left or right border
+    char *border_vl; // on the right border, where a row separator joins it from the left (default border_v)
+    char *border_vr; // on the left border, where a row separator joins it from the right (default border_v)
+    char *border_tl; // top-left corner (default border_h)
+    char *border_tr; // top-right corner (default border_h)
+    char *border_bl; // bottom-left corner (default border_h)
+    char *border_br; // bottom-right corner (default border_h)
+    char *row_sep_char; // line between rows. NULL: no line between rows
+    char *col_sep_char; // line between columns. NULL: no column between cells
+    char *cell_intersect; // where a row separator crosses a column separator (default row_sep_char)
+    char *padding_char; // fills the padding around the text area of a cell (default space)
+    char *empty_char; // fills the part of the text area the text doesn't use (default space)
 } cli_table_style_t;
 #define __CLI_TABLE_STYLE_FULL_GRID \
     .border_h = "─", \
-    .border_ht = "─", \
-    .border_hb = "─", \
+    .border_ht = "┴", \
+    .border_hb = "┬", \
     .border_v = "│", \
-    .border_vl = "│", \
-    .border_vr = "│", \
-    .row_sep_char = "-", \
-    .col_sep_char = "|", \
+    .border_vl = "┤", \
+    .border_vr = "├", \
+    .row_sep_char = "─", \
+    .col_sep_char = "│", \
     .cell_intersect = "┼", \
     .border_tl = "┌", \
     .border_tr = "┐", \
     .border_bl = "└", \
     .border_br = "┘", \
+    .padding_char = " ", \
+    .empty_char = " "
+#define __CLI_TABLE_STYLE_ASCII \
+    .border_h = "-", \
+    .border_ht = "+", \
+    .border_hb = "+", \
+    .border_v = "|", \
+    .border_vl = "+", \
+    .border_vr = "+", \
+    .row_sep_char = "-", \
+    .col_sep_char = "|", \
+    .cell_intersect = "+", \
+    .border_tl = "+", \
+    .border_tr = "+", \
+    .border_bl = "+", \
+    .border_br = "+", \
     .padding_char = " ", \
     .empty_char = " "
 #define __CLI_TABLE_STYLE_DEFAULT \
@@ -338,14 +356,24 @@ typedef struct {
     .empty_char = " "
 #define CLI_TABLE_STYLE(...) CONFIG(cli_table_style_t, __CLI_TABLE_STYLE_DEFAULT OPT_VARGS(__VA_ARGS__))
 #define CLI_TABLE_STYLE_FULL_GRID(...) CONFIG(cli_table_style_t, __CLI_TABLE_STYLE_FULL_GRID OPT_VARGS(__VA_ARGS__))
+#define CLI_TABLE_STYLE_ASCII(...) CONFIG(cli_table_style_t, __CLI_TABLE_STYLE_ASCII OPT_VARGS(__VA_ARGS__))
 
 typedef struct {
+    // columns of padding_char on each side of the text area of a cell
     slen_t cell_pad_x;
+    // lines of padding above and below the text area of a row
     slen_t cell_pad_y;
+    // one entry per column, or NULL to align every column left
     cli_table_halign_t *col_align;
+    // one entry per row, or NULL to align every row to the top
     cli_table_valign_t *row_align;
+    // most display columns of text on one line of a cell. longer text continues on the
+    // next line of the row. 0 turns wrapping off.
     len_t text_wrap_len;
+    // glyphs for the table. NULL: no borders or separators
     cli_table_style_t *style;
+    // glyphs for the first row, the top border and the separator under the first row.
+    // NULL: the same as style
     cli_table_style_t *header_style;
 } cli_table_print_config_t;
 #define CLI_TABLE_PRINT_CONFIG_DEFAULT \
@@ -482,19 +510,43 @@ code_t cli_cmd_get_float(cli_cmd_t *cmd, const char *long_name, const char *shor
 void cli_cmd_dispose(cli_cmd_t *cmd);
 
 
+/*
+ * A table of text cells for printing to a cli. See docs/cli-table.md.
+ *
+ * @text_len: bytes each cell can hold, including the terminator and any style escape
+ *            sequences stored with the text.
+ * @data: buffer of row_count * col_count * text_len bytes which must outlive the table,
+ *            or NULL to allocate one (freed by cli_table_dispose).
+ *
+ * Every cell starts out empty. Row 0 is the header row.
+ */
 code_t cli_table_init(cli_table_t *self, cli_t *cli, slen_t row_count, slen_t col_count, len_t text_len, char *data);
+// Sets the text of a cell. With a style, the style's escape sequence is stored before the
+// text and its revert sequence after it. The style is copied and can be reused or changed
+// afterwards. Text which doesn't fit is cut off at a character boundary.
 code_t cli_table_write_cell(cli_table_t *self, slen_t row, slen_t col, const char *text, ansi_style_t *style);
-// Parse a row of text into the table, splitting it into cells based on delimiters.
+// Sets a whole row from one string, with the cells separated by delimiter. Columns after
+// the last field are cleared, fields after the last column are ignored.
 code_t cli_table_row_parse(cli_table_t *self, slen_t row, ansi_style_t *style, char delimiter, const char *text);
 code_t cli_table_row_parsef(cli_table_t *self, slen_t row, ansi_style_t *style, char delimiter, const char *format, ...);
 code_t cli_table_row_parsev(cli_table_t *self, slen_t row, ansi_style_t *style, char delimiter, const char *format, va_list args);
 code_t cli_table_write_row(cli_table_t *self, slen_t row, const char **text, ansi_style_t *style);
 code_t cli_table_write_col(cli_table_t *self, slen_t col, const char **text, ansi_style_t *style);
+// Prints the table. config can be NULL for the defaults (CLI_TABLE_PRINT_CONFIG()).
 code_t cli_table_print(cli_table_t *self, cli_table_print_config_t *config);
 code_t cli_table_dispose(cli_table_t *self);
 
 
 code_t cli_init(cli_t *cli, cli_reader_t *reader, cli_writer_t *writer);
+/*
+ * Get the length in bytes of the next unit of text at @s: either one UTF-8 character or
+ * one whole ANSI escape sequence. Returns 0 at the end of the string. A byte which is not
+ * valid UTF-8 is returned as a unit of 1, so stepping by the result always moves forward.
+ *
+ * @out_visible: If non-NULL, set to true for a character (takes up one display column)
+ *               and false for an escape sequence (takes up none).
+ */
+int cli_span_len(const char *s, bool *out_visible);
 /*
  * Compute the display length (number if visible characters) of a UTF-8 string.
  * This function works similarly to utf8_display_length, but is provided for CLI-specific usage,
@@ -511,8 +563,8 @@ int cli_display_length(const char *s, int max_len, int *out_bytes);
 /*
  * Extract a substring of a UTF-8 string, starting at the specified character index 
  * and spanning up to @max_chars visible characters, or until a null terminator is encountered.
- * This function works similarly to utf8_display_length, but is provided for CLI-specific usage,
- * and will ignore any ANSI escape sequences or other non-visible or terminal related characters.
+ * This function works similarly to utf8_extract, but is provided for CLI-specific usage,
+ * and leaves out any ANSI escape sequences, so @dst holds plain text only.
  *
  * @dst: The destination buffer where the extracted substring will be stored. 
  *            If NULL, the function will not write any output but will still 

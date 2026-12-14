@@ -5,6 +5,7 @@
 #include "t3/sys/kernel.h"
 #include "t3/core/log.h"
 #include "hardware/uart.h"
+#include "hardware/irq.h"
 #include "t3/core/stream.h"
 #include "t3/core/bin.h"
 #include "t3/core/time.h"
@@ -193,29 +194,91 @@ static bool __wait_for_tx(uart_t *self, stream_t *stream) {
     return uart_is_writable(inst);
 }
 
-// writes first to the hw to trigger irq callbacks when the rbuf is empty, 
-// then to the ring buffer once the hw is not writable or if there is already data in the rbuf
-// without first writing to the hw, the irq will never trigger to look in the rbuf for more data
+// Moves bytes from the tx ring buffer to the hardware for as long as its fifo takes them.
+// This is what the tx interrupt does. The caller must have the uart interrupt masked.
+static void __uart_tx_pump(uart_inst_t *inst, ring_buffer_t *rbuf) {
+    byte_t b = 0;
+    while (uart_is_writable(inst) && ring_buffer_can_read(rbuf)) {
+        if (ring_buffer_read_byte(rbuf, &b) < CODE_SUCCESS) {
+            break;
+        }
+        uart_putc(inst, b);
+    }
+}
+
+// Queues bytes for sending. Bytes go straight to the hardware while the ring buffer is
+// empty and the fifo has room, which is also what starts the tx interrupts: the hardware
+// only raises one when its fifo drains, so the ring buffer is never looked at unless
+// something was written to the fifo first. The rest goes into the ring buffer.
+//
+// When the ring buffer is full this waits for room, and moves bytes to the hardware
+// itself while it waits. So it also works when the tx interrupt can't run: inside another
+// interrupt handler, or with interrupts off. With a stream timeout of 0 it does not wait.
+// Returns CODE_OVERFLOW if bytes had to be left out. Nothing queued earlier is overwritten.
+//
+// The uart interrupt is masked (on this core) while the ring buffer is used here, since
+// its handler reads the same ring buffer.
+static code_t __uart_tx_queue(uart_t *uart, stream_t *stream, byte_t *data, len_t size) {
+    uart_inst_t *inst = uart->impl;
+    ring_buffer_t *rbuf = uart->stream.output;
+    len_t capacity = rbuf->reader.data->size;
+    uint irq_num = UART_IRQ_NUM(inst);
+    code_t result = CODE_SUCCESS;
+    stopwatch_timer_t timer = {0};
+    bool waiting = false;
+    len_t i = 0;
+
+    bool irq_was_enabled = irq_is_enabled(irq_num);
+    irq_set_enabled(irq_num, false);
+
+    if (!ring_buffer_can_read(rbuf)) {
+        while (i < size && uart_is_writable(inst)) {
+            uart_putc(inst, data[i++]);
+        }
+    }
+
+    while (i < size) {
+        if (ring_buffer_get_len(rbuf, RING_BUFFER_DIR_READ) < capacity) {
+            result = ring_buffer_write_byte(rbuf, data + i);
+            if (FAILURE) {
+                break;
+            }
+            i++;
+            waiting = false;
+            continue;
+        }
+
+        // full: make room
+        __uart_tx_pump(inst, rbuf);
+        if (ring_buffer_get_len(rbuf, RING_BUFFER_DIR_READ) < capacity) {
+            continue;
+        }
+        if (stream->cfg.timeout == 0) {
+            result = CODE_OVERFLOW;
+            break;
+        }
+        if (!waiting) {
+            // the timeout is for one byte's worth of room, not for the whole write
+            stopwatch_timer_init(&timer, &sys.clk, "uart_tx", stream->cfg.timeout, TIME_PREC_TICKS, true);
+            waiting = true;
+        } else if (stopwatch_timer_has_elapsed(&timer)) {
+            result = CODE_OVERFLOW;
+            break;
+        }
+        tight_loop_contents();
+    }
+
+    irq_set_enabled(irq_num, irq_was_enabled);
+    return result;
+}
+
 static code_t __uart_stream_write_byte(stream_t *stream, void *value) {
     code_t result = CODE_RESOURCE_UNAVAILABLE;
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
 
     if (uart->config.use_rbufs) {
-        ring_buffer_t *rbuf = uart->stream.output;
-        // only write to the hw if the ring buffer is empty to trigger the irq, 
-        // otherwise the sequence may get out of order and the irq will handle it automatically
-        if (!ring_buffer_can_read(rbuf) && uart_is_writable(inst)) {
-            uart_putc(inst, *(byte_t*)value);
-#if UART_LOG_RX_TX
-            debug("    uart_stream_write_byte: put 0x%x", *value);
-#endif
-        } else {
-            result = ring_buffer_write_byte(rbuf, value);
-#if UART_LOG_RX_TX
-            debug("    uart_stream_write_byte: rbuf 0x%x", *value);
-#endif
-        }
+        result = __uart_tx_queue(uart, stream, value, 1);
     } else if (stream->cfg.timeout > 0) {
         if (uart_is_writable(inst) || __wait_for_tx(uart, stream)) {
             uart_putc(inst, *(byte_t*)value);
@@ -231,31 +294,7 @@ static code_t __uart_stream_write(stream_t *stream, void *pvalue, len_t size) {
     uart_inst_t *inst = uart->impl;
     
     if (uart->config.use_rbufs) {
-        ring_buffer_t *rbuf = uart->stream.output;
-        int i = 0;
-
-        if (!ring_buffer_can_read(rbuf)) {
-            // only write to the hw if the ring buffer is empty, 
-            // otherwise the sequence may get out of order and the irq will handle it automatically
-            while (i < size && uart_is_writable(inst)) {
-                uart_putc(inst, *(byte_t*)(pvalue + i));
-#if UART_LOG_RX_TX
-                debug("    uart_stream_write: put 0x%x", *(byte_t*)(pvalue + i));
-#endif
-                i++;
-            }
-        }
-
-        // once uart is no longer writable, write the rest to the ring buffer
-        for (i; i < size; i++) {
-            result = ring_buffer_write_byte(rbuf, (pvalue + i));
-#if UART_LOG_RX_TX
-            debug("    uart_stream_write: rbuf 0x%x", (pvalue + i));
-#endif
-            if (FAILURE) {
-                break;
-            }
-        }
+        result = __uart_tx_queue(uart, stream, pvalue, size);
     } else {
         // write each byte manually and wait for timeout?
         uart_write_blocking(inst, pvalue, size);
@@ -332,8 +371,8 @@ static bool __uart_stream_can_write(stream_t *stream) {
     uart_t *uart = stream->impl;
 
     if (uart->config.use_rbufs) {
-        // can always write to the rbuf, it will be written to the hw when it is ready
-        // and it will overwrite previous data if it is written to faster than it is read
+        // can always write to the rbuf, it will be written to the hw when it is ready.
+        // a write waits for room when the rbuf is full (see __uart_tx_queue)
         return true;
     } else {
         uart_inst_t *inst = uart->impl;
