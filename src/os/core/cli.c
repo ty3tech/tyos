@@ -2255,12 +2255,16 @@ static char *__get_print_char(cli_table_t *table, cli_table_print_config_t *conf
     return style->empty_char;
 }
 
-static code_t __print_char(cli_table_t *table, cli_table_print_config_t *config, cli_table_style_t *style, __print_flags_t flags) {
+static code_t __print_char(cli_table_t *table, cli_table_print_config_t *config, cli_table_style_t *style,
+    __print_flags_t flags,  char def_char) {
     char *cell_char = __get_print_char(table, config, style, flags);
     if (cell_char == NULL) {
-        return error(CODE_INVALID_PARAM, "cli_table_print: failed to get print character for flags: %d", flags);
+        cell_char = &def_char;
     }
-    try_fail(cli_put(table->cli, cell_char, strlen(cell_char)));
+
+    if (*cell_char != CHAR_EMPTY) {
+        try_fail(cli_put(table->cli, cell_char, strlen(cell_char)));
+    }
 
     return CODE_SUCCESS;
 }
@@ -2282,82 +2286,120 @@ static code_t __print_hline(cli_table_t *self, cli_table_print_config_t *config,
 
     len_t x = 0;
 
-    /* determine the starting character for the horizontal line */
-    if (ry == 0) {
-        // line before row starts. for the first row this may be the top border of the table,
-        // for other rows it would be the row separator above the current/upcoming row.
-        if (irow == 0) {
-            try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_TL));
-        } else if (irow >= self->row_count) {
-            // bottom border of the table, after the final row
-            try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_BL));
+    /*  if vertical borders are defined, determine the starting character for the horizontal line 
+        for the first column, this would be the leftmost vertical border character, which could be 
+        a corner character if it's the top-left or bottom-left corner of the table.
+    */
+    if (style->border_v != NULL) {
+        if (ry == 0) {
+            // line before row starts. for the first row this may be the top border of the table,
+            // for other rows it would be the row separator above the current/upcoming row.
+            if (irow == 0) {
+                try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_TL, CHAR_EMPTY));
+            } else if (irow >= self->row_count) {
+                // bottom border of the table, after the final row
+                try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_BL, CHAR_EMPTY));
+            } else {
+                // vertical border with connection to a row sep on the right
+                try_fail(__print_char(self, config, style, __PRINT_FLAG_VBORDER | __PRINT_FLAG_CONN_RIGHT, CHAR_EMPTY));
+            }
         } else {
-            // vertical border with connection to a row sep on the right
-            try_fail(__print_char(self, config, style, __PRINT_FLAG_VBORDER | __PRINT_FLAG_CONN_RIGHT));
+            // line after the row, this should only be called after the final row to draw the bottom border of the table.
+            if (irow == self->row_count - 1) {
+                // this would be the bottom border of the table.
+                try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_BL, CHAR_EMPTY));
+            } else {
+                return error(CODE_INVALID_PARAM, "cli_table_print: unsupported row index/position for horizontal line: %d at y=%d", irow, ry);
+            }
         }
-    } else {
-        // line after the row, this should only be called after the final row to draw the bottom border of the table.
-        if (irow == self->row_count - 1) {
-            // this would be the bottom border of the table.
-            try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_BL));
-        } else {
-            return error(CODE_INVALID_PARAM, "cli_table_print: unsupported row index/position for horizontal line: %d at y=%d", irow, ry);
-        }
+        x++;
     }
 
-    // ++ for the starting character of the horizontal line 
-    x++;
 
     for (slen_t icol = 0; icol < self->col_count; icol++) {
+        // width of the current column including any x-padding, excluding borders/separators
         len_t cw = col_width[icol];
 
-        for (len_t cx = 0; cx < cw; cx++) {
-            if (irow == 0 && icol > 0) {
+        // determine the first character for the horizontal line within the cell
+        // for the first column, this should already be handled above
+        // all other columns may need to determine the intersect character based on the row position and column index
+        if (icol > 0) {
+            if (irow == 0) {
                 // for the first row, the intersect at the start of the cell should connect to the top border
-                try_fail(__print_char(self, config, style, __PRINT_FLAG_HBORDER | __PRINT_FLAG_CONN_BOTTOM));
-            } else if (irow == self->row_count - 1 && ry > 0) {
+                
+                try_fail(__print_char(self, config, style, __PRINT_FLAG_HBORDER | __PRINT_FLAG_CONN_BOTTOM, CHAR_EMPTY));
+                x++;
+            } else if (irow == self->row_count - 1 && ry > 0 && style->border_h != NULL) {
                 // for the last row, the intersect at the start of the cell should connect to the bottom border
-                try_fail(__print_char(self, config, style, __PRINT_FLAG_HBORDER | __PRINT_FLAG_CONN_TOP));
-            } else {
+                try_fail(__print_char(self, config, style, __PRINT_FLAG_HBORDER | __PRINT_FLAG_CONN_TOP, CHAR_EMPTY));
+                x++;
+            } else if (irow > 0 && irow < self->row_count - 1 && style->row_sep_char != NULL) {
                 // for all other rows, the intersect at the start of the cell should connect to the row separator above and below
-                if (icol > 0 && cx == 0) {
+                if (icol > 0) {
                     // try and create an intersect at the start of all cells after the first
-                    try_fail(__print_char(self, config, style, __PRINT_FLAG_ROW_SEP | __PRINT_FLAG_INTERSECT));
-                } else {
-                    // fill the rest of the cell with horizontal row separator connected to left and right cells
-                    try_fail(__print_char(self, config, style, __PRINT_FLAG_ROW_SEP | __PRINT_FLAG_CONN_LEFT | __PRINT_FLAG_CONN_RIGHT));
+                    try_fail(__print_char(self, config, style, __PRINT_FLAG_ROW_SEP | __PRINT_FLAG_INTERSECT, CHAR_EMPTY));
+                    x++;
                 }
             }
-            
+        }
+        
+
+        for (len_t cx = 0; cx < cw; cx++) {
+            if (irow == 0 || irow == self->row_count - 1) {
+                // for the first and last row, fill with horizontal border
+                try_fail(__print_char(self, config, style, __PRINT_FLAG_HBORDER | __PRINT_FLAG_CONN_LEFT | __PRINT_FLAG_CONN_RIGHT, CHAR_EMPTY));
+            } else {
+                // for all other rows, fill with horizontal row separator
+                try_fail(__print_char(self, config, style, __PRINT_FLAG_ROW_SEP | __PRINT_FLAG_CONN_LEFT | __PRINT_FLAG_CONN_RIGHT, CHAR_EMPTY));
+            }
             x++;
         }
     }
 
-    /* determine the ending character for the horizontal line */
-    if (ry == 0) {
-        // line before row starts. for the first row this may be the top border of the table,
-        // for other rows it would be the row separator above the current/upcoming row.
+    // if we are on the final column and vertical borders are defined, determine the final 
+    // character for the horizontal line within the cell.
+    // for all other columns, the appropriate intersect character should be printed 
+    // at the beginning of the next column, so we don't need to print anything here.
+    if (style->border_v != NULL) {
+        // for the last column, determine the appropriate corner or vertical connection based on the row position
         if (irow == 0) {
-            try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_TR));
-        } else if (irow >= self->row_count) {
-            // bottom border of the table, after the final row
-            try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_BR));
+            // for the first row, the final character should connect down to the vertical border
+            try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_TR, CHAR_EMPTY));
+        } else if (irow == self->row_count - 1) {
+            // for the last row, the final character should connect up to the vertical border
+            try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_BR, CHAR_EMPTY));
         } else {
-            // vertical border with connection to a row sep on the right
-            try_fail(__print_char(self, config, style, __PRINT_FLAG_VBORDER | __PRINT_FLAG_CONN_LEFT));
+            // for all other rows, the final character should connect to the row separator above and below
+            try_fail(__print_char(self, config, style, __PRINT_FLAG_VBORDER | __PRINT_FLAG_CONN_LEFT, CHAR_EMPTY));
         }
-    } else {
-        // line after the row, this should only be called after the final row to draw the bottom border of the table.
-        if (irow == self->row_count - 1) {
-            // this would be the bottom border of the table.
-            // this would be the bottom border of the table.
-            try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_BR));
-        } else {
-            return error(CODE_INVALID_PARAM, "cli_table_print: unsupported row index/position for horizontal line: %d at y=%d", irow, ry);
-        }
+        x++;
     }
 
-    x++;
+    // /* determine the ending character for the horizontal line */
+    // if (ry == 0) {
+    //     // line before row starts. for the first row this may be the top border of the table,
+    //     // for other rows it would be the row separator above the current/upcoming row.
+    //     if (irow == 0) {
+    //         try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_TR));
+    //     } else if (irow >= self->row_count) {
+    //         // bottom border of the table, after the final row
+    //         try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_BR));
+    //     } else {
+    //         // vertical border with connection to a row sep on the right
+    //         try_fail(__print_char(self, config, style, __PRINT_FLAG_VBORDER | __PRINT_FLAG_CONN_LEFT));
+    //     }
+    // } else {
+    //     // line after the row, this should only be called after the final row to draw the bottom border of the table.
+    //     if (irow == self->row_count - 1) {
+    //         // this would be the bottom border of the table.
+    //         // this would be the bottom border of the table.
+    //         try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_BR));
+    //     } else {
+    //         return error(CODE_INVALID_PARAM, "cli_table_print: unsupported row index/position for horizontal line: %d at y=%d", irow, ry);
+    //     }
+    // }
+
+    // x++;
 
     if (x != table_width) {
         warn("__print_hline: row width mismatch: expected %d, printed %d", table_width, x);
@@ -2425,8 +2467,9 @@ int __get_cell_content(cli_table_t *self, cli_table_print_config_t *config, cli_
 
         // if we've reached this point, it should mean the current row is within the text wrap area 
         // and should be rendered normally. tr should indicate which line of the text wrap we are currently rendering.
-        char text_row[config->text_wrap_len * 4];
-        int extracted = utf8_extract(text_row, self->data + (irow * self->col_count + icol) * self->text_len, tr * config->text_wrap_len, config->text_wrap_len);
+        // if text_wrap_len == 0 it is disabled, so use the cell width as the wrap length
+        char text_row[(config->text_wrap_len > 0 ? config->text_wrap_len : cw) * 4];
+        int extracted = cli_extract(text_row, self->data + (irow * self->col_count + icol) * self->text_len, tr * config->text_wrap_len, config->text_wrap_len);
         if (extracted <= 0) {
             return error(extracted < 0 ? extracted : CODE_INVALID_SIZE, "Failed to extract UTF-8 substring at row %d, col %d, tr %d", irow, icol, tr);
         }
@@ -2591,7 +2634,7 @@ code_t cli_table_print(cli_table_t *self, cli_table_print_config_t *config) {
         /* BEGIN CELL CONTENT RENDERING */
         if (s->border_v != NULL) {
             // print the vertical border for the current row
-            try_fail(__print_char(self, config, s, __PRINT_FLAG_VBORDER));
+            try_fail(__print_char(self, config, s, __PRINT_FLAG_VBORDER, CHAR_EMPTY ));
             x++;
         }
 
@@ -2600,7 +2643,7 @@ code_t cli_table_print(cli_table_t *self, cli_table_print_config_t *config) {
 
             if (icol > 0 && s->col_sep_char != NULL) {
                 // print the column separator for all except the first column
-                try_fail(__print_char(self, config, s, __PRINT_FLAG_COL_SEP));
+                try_fail(__print_char(self, config, s, __PRINT_FLAG_COL_SEP, CHAR_SPACE));
                 x++;
             }
             
@@ -2611,13 +2654,13 @@ code_t cli_table_print(cli_table_t *self, cli_table_print_config_t *config) {
             }
 
             // null-terminate the cell content for safety
-            cell_content[content_len] = NEWLINE_CHAR;
-            cell_content[content_len + 1] = STR_TERM;
+            cell_content[content_len] = CHAR_NEWLINE;
+            cell_content[content_len + 1] = CHAR_TERM;
             try_fail(cli_put(self->cli, cell_content, content_len));
             
             if (icol == self->col_count - 1 && s->border_v != NULL) {
                 // print the vertical border for the last column
-                try_fail(__print_char(self, config, s, __PRINT_FLAG_VBORDER));
+                try_fail(__print_char(self, config, s, __PRINT_FLAG_VBORDER, CHAR_EMPTY));
                 x++;
             }
         }
@@ -2861,7 +2904,40 @@ code_t cli_table_dispose(cli_table_t *self) {
 
 
 
+static const char *__skip_ansi(const char *s, int *out_len_skipped) {
+    if (s == NULL) {
+        if (out_len_skipped)
+            *out_len_skipped = 0;
+        return NULL;
+    }
 
+    int len = 0;
+    if (*s == ANSI_ESCAPE_CHAR) {
+        s++;
+        len++;
+        while (*s != 0) {
+            len++;
+            
+            if (*s == ANSI_GRAPHICS_END_CHAR) {
+                 // TODO: this assumes that ANSI escape sequences end with ANSI_GRAPHICS_END.
+                // currently, this is the only way we detect the end of an ANSI escape sequence and
+                // ansi_style seems to always end this way, but this parsing should be improved
+                // to avoid incorrect parsing, endless parsing, etc.
+                s++;
+                break;
+            }
+            // if ((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z')) {
+            //     break;
+            // }
+            s++;            
+        }
+    }
+    
+    if (out_len_skipped)
+        *out_len_skipped = len;
+
+    return s;
+}
 
 int cli_display_length(const char *s, int max_len, int *out_bytes) {
     if (s == NULL)
@@ -2874,35 +2950,26 @@ int cli_display_length(const char *s, int max_len, int *out_bytes) {
 
 	for (; *s != 0 && max_len > 0; s += len, max_len -= len) {
         if (*s == ANSI_ESCAPE_CHAR) {
-            // ANSI_ESCAPE marks the beginning of an ANSI escape sequence.
-            in_ansi = true; 
-            s++;
-            continue;
+            int skipped = 0;
+            s = __skip_ansi(s, &skipped);
+            len += skipped;
+        } else {
+            // if we are not in an ANSI escape sequence, process the character for display length.
+            len = utf8_validate_cz(s);
+
+            if (len == 0)
+                break;
+            else
+                b += len;
+
+            if (max_len > 0 && b >= max_len)
+                break;
+            
+            display_len++;
+
+            if (max_len < 0 && display_len >= -max_len)
+                break;
         }
-        if (in_ansi) {
-            // Skip over characters in the ANSI escape sequence until we find a letter.
-            if ((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z')) {
-                in_ansi = false;
-            }
-            s++;
-            continue;
-        }
-        
-        // if we are not in an ANSI escape sequence, process the character for display length.
-		len = utf8_validate_cz(s);
-
-		if (len == 0)
-			break;
-		else
-			b += len;
-
-		if (max_len > 0 && b >= max_len)
-			break;
-		
-		display_len++;
-
-		if (max_len < 0 && display_len >= -max_len)
-			break;
 	}
 
 	if (out_bytes)
@@ -2910,6 +2977,53 @@ int cli_display_length(const char *s, int max_len, int *out_bytes) {
     
 	return display_len;
 }
+
+int cli_extract(char *dst, const char *src, int start, int max_chars) {
+	if (src == NULL || start < 0 || max_chars < 0)
+		return CODE_INVALID_ARGS;
+
+	int char_index = 0;
+	int chars_extracted = 0;
+	int bytes_extracted = 0;
+	const char *s = src;
+	char *d = dst;
+
+	/* Skip characters until reaching the start index */
+	while (*s != 0 && char_index < start) {
+        if (*s == ANSI_ESCAPE_CHAR) {
+            s = __skip_ansi(s, NULL);
+        } else {
+            int len = utf8_validate_cz(s);
+            if (len == 0)
+                return -1;
+            s += len;
+            char_index++;
+        }
+    }
+
+	/* Extract up to max_chars characters */
+	while (*s != 0 && (max_chars == 0 || (max_chars > 0 && chars_extracted < max_chars) || (max_chars < 0 && bytes_extracted < -max_chars))) {
+        if (*s == ANSI_ESCAPE_CHAR) {
+            s = __skip_ansi(s, NULL);
+        } else {
+            int len = utf8_validate_cz(s);
+            if (len == 0)
+                break;
+            if (d)
+                for (int i = 0; i < len; i++)
+                    *d++ = s[i];
+            s += len;
+            chars_extracted++;
+            bytes_extracted += len;
+        }
+	}
+
+	if (d)
+		*d = 0;
+
+	return chars_extracted;
+}
+
 
 code_t cli_init(cli_t *cli, cli_reader_t *reader, cli_writer_t *writer) {
     validate(cli != NULL);

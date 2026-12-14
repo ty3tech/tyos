@@ -7,16 +7,32 @@
 #include <stdarg.h>
 
 
-#ifndef NEWLINE_STR
-#define NEWLINE_STR "\n"
-#endif
-
-#ifndef NEWLINE_CHAR
-#define NEWLINE_CHAR '\n'
+#ifndef STR_NEWLINE
+#define STR_NEWLINE "\n"
 #endif
 
 #ifndef STR_TERM
-#define STR_TERM '\0'
+#define STR_TERM "\0"
+#endif
+
+#ifndef CHAR_TERM
+#define CHAR_TERM '\0'
+#endif
+
+#ifndef CHAR_NEWLINE
+#define CHAR_NEWLINE '\n'
+#endif
+
+#ifndef CHAR_EMPTY
+#define CHAR_EMPTY '\0'
+#endif
+
+#ifndef CHAR_SPACE
+#define CHAR_SPACE ' '
+#endif
+
+#ifndef CHAR_TAB
+#define CHAR_TAB '\t'
 #endif
 
 

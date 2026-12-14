@@ -312,11 +312,12 @@ int utf8_display_length(const char *s, int max_len, int *out_bytes) {
 
 
 int utf8_extract(char *dst, const char *src, int start, int max_chars) {
-	if (src == NULL || start < 0 || max_chars < 0)
+	if (src == NULL || start < 0)
 		return CODE_INVALID_ARGS;
 
 	int char_index = 0;
 	int chars_extracted = 0;
+	int bytes_extracted = 0;
 	const char *s = src;
 	char *d = dst;
 
@@ -330,7 +331,7 @@ int utf8_extract(char *dst, const char *src, int start, int max_chars) {
 	}
 
 	/* Extract up to max_chars characters */
-	while (*s != 0 && chars_extracted < max_chars) {
+	while (*s != 0 && (max_chars == 0 || (max_chars > 0 && chars_extracted < max_chars) || (max_chars < 0 && bytes_extracted < -max_chars))) {
 		int len = utf8_validate_cz(s);
 		if (len == 0)
 			break;
@@ -338,6 +339,7 @@ int utf8_extract(char *dst, const char *src, int start, int max_chars) {
 			for (int i = 0; i < len; i++)
 				*d++ = s[i];
 		s += len;
+		bytes_extracted += len;
 		chars_extracted++;
 	}
 

@@ -409,14 +409,14 @@ void sb_appendv(str_builder_t *self, char *format, va_list valist) {
 
 void sb_append_line(str_builder_t *self, char *text) {
     stream_write_strn(self->stream, text, STR_BUILDER_TEXT_SANITY_LEN, false);
-    stream_write_strln(self->stream, NEWLINE_STR, sizeof(NEWLINE_STR), STR_BUILDER_TEXT_SANITY_LEN, false);
+    stream_write_strln(self->stream, STR_NEWLINE, sizeof(STR_NEWLINE), STR_BUILDER_TEXT_SANITY_LEN, false);
 }
 
 void sb_append_linef(str_builder_t *self, char *format, ...) {
     va_list valist;
     va_start(valist, format);
     stream_write_strv(self->stream, false, format, valist);
-    stream_write_strln(self->stream, NEWLINE_STR, sizeof(NEWLINE_STR), STR_BUILDER_TEXT_SANITY_LEN, false);
+    stream_write_strln(self->stream, STR_NEWLINE, sizeof(STR_NEWLINE), STR_BUILDER_TEXT_SANITY_LEN, false);
     va_end(valist);
 }
 

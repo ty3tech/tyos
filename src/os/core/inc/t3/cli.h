@@ -28,6 +28,7 @@
 
 #define ANSI_GRAPHICS_BEGIN ANSI_ESCAPE ANSI_CSI
 #define ANSI_GRAPHICS_END "m"
+#define ANSI_GRAPHICS_END_CHAR 'm'
 #define ANSI_STYLE_NONE "0"
 #define ANSI_STYLE_BOLD "1"
 #define ANSI_STYLE_BOLD_RESET "22"
@@ -507,6 +508,26 @@ code_t cli_init(cli_t *cli, cli_reader_t *reader, cli_writer_t *writer);
  * This function assumes input is valid UTF-8, optionally containing ANSI escape sequences.
  */
 int cli_display_length(const char *s, int max_len, int *out_bytes);
+/*
+ * Extract a substring of a UTF-8 string, starting at the specified character index 
+ * and spanning up to @max_chars visible characters, or until a null terminator is encountered.
+ * This function works similarly to utf8_display_length, but is provided for CLI-specific usage,
+ * and will ignore any ANSI escape sequences or other non-visible or terminal related characters.
+ *
+ * @dst: The destination buffer where the extracted substring will be stored. 
+ *            If NULL, the function will not write any output but will still 
+ *            return the number of characters that would have been extracted.
+ * @src: The source UTF-8 string from which to extract the substring.
+ * @start: The starting character index within the source string from which to begin extraction.
+ * @max_chars: If positive, the maximum number of visible characters to extract.
+ *            If negative, the maximum number of bytes to extract.
+ *            If zero, extract all characters until the null terminator.
+ * 
+ * Returns the number of visible characters extracted, or a negative value on error.
+ *
+ * This function assumes input is valid UTF-8.
+ */
+int cli_extract(char *dst, const char *src, int start, int max_chars);
 void cli_dispose(cli_t *cli);
 
 

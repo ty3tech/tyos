@@ -175,7 +175,9 @@ int utf8_display_length(const char *s, int max_len, int *out_bytes);
  *            return the number of characters that would have been extracted.
  * @src: The source UTF-8 string from which to extract the substring.
  * @start: The starting character index within the source string from which to begin extraction.
- * @max_chars: The maximum number of visible characters to extract.
+ * @max_chars: If positive, the maximum number of visible characters to extract.
+ *            If negative, the maximum number of bytes to extract.
+ *            If zero, extract all characters until the null terminator.
  * 
  * Returns the number of visible characters extracted, or a negative value on error.
  *

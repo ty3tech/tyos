@@ -195,7 +195,9 @@ void stream_config_init(stream_config_t *cfg) {
     cfg->polarity = STREAM_POLARITY_RX_READ_TX_WRITE;
 }
 
-WEAK void stream_init(stream_t *self, stream_config_t *cfg) {
+WEAK code_t stream_init(stream_t *self, stream_config_t *cfg) {
+    validate_not_null(self);
+
     if (cfg != NULL) {
         self->cfg = *cfg;
     } else {
@@ -228,19 +230,19 @@ WEAK void stream_init(stream_t *self, stream_config_t *cfg) {
     event_manager_config_t em_cfg = EVENT_MANAGER_CONFIG();
     em_cfg.auto_create_events = true;
     em_cfg.event_id_type = HASHTABLE_KEY_PTR;
-    event_manager_init(&self->events, &em_cfg);
+    try_fail(event_manager_init(&self->events, &em_cfg));
 #endif
     // TODO: add atomic support for stream operations to prevent race conditions when multiple threads are reading/writing to the same stream?
 #if OS_CAPS(CORE_ATOMIC)
 #if CFG_CORE_STREAM_ATOMIC_OPS
-    lock_initialize(&self->lock, self);
+    try_fail(lock_initialize(&self->lock, self));
 #endif
 #endif
+    return CODE_SUCCESS;
 }
 
 code_t stream_claim(stream_t *self, void *owner) {
-    validate(self != NULL);
-    validate(owner != NULL);
+    validate_not_null(self, owner);
 
     if (self->owner != NULL) {
         return error(CODE_ACCESS_DENIED, "stream_claim: stream already claimed by another owner: %x", self->owner);
@@ -251,8 +253,7 @@ code_t stream_claim(stream_t *self, void *owner) {
 }
 
 code_t stream_release(stream_t *self, void *owner) {
-    validate(self != NULL);
-    validate(owner != NULL);
+    validate_not_null(self, owner);
 
     if (self->owner == NULL) {
         return error(CODE_ACCESS_DENIED, "stream_release: stream not currently claimed");
@@ -267,19 +268,18 @@ code_t stream_release(stream_t *self, void *owner) {
 }
 
 #if OS_CAPS(CORE_EVENTS)
-void stream_auto_detect_caps(stream_t *self, bool update_caps, bool update_supported_events) {
+code_t stream_auto_detect_caps(stream_t *self, bool update_caps, bool update_supported_events) {
 #else
-void stream_auto_detect_caps(stream_t *self, bool update_caps) {
+code_t stream_auto_detect_caps(stream_t *self, bool update_caps) {
 #endif
-    if (self == NULL) {
-        return;
-    }
+    validate_not_null(self);
 
     if (update_caps) {
         clear_flags(self->cfg.caps, STREAM_CAPS_READ | STREAM_CAPS_WRITE | STREAM_CAPS_SEEK | STREAM_CAPS_FLUSH);
     }
 
 #if OS_CAPS(CORE_EVENTS)
+    // TODO: try_fail where applicable
     if (update_supported_events && self->events.supported_events.count > 0) {
         arraylist_clear(&self->events.supported_events, false);
     }
@@ -335,11 +335,18 @@ void stream_auto_detect_caps(stream_t *self, bool update_caps) {
     if (update_caps) {
         set_flags(self->cfg.caps, STREAM_CAPS_DISPOSE, true);
     }
+
+    return CODE_SUCCESS;
 }
 
 /// @brief Overridable function to write_byte a sequence of bytes to a stream
 /// @return Number of bytes written, or negative error code
 WEAK code_t stream_write(stream_t *stream, void *pdata, len_t size) {
+    validate_not_null(stream);
+
+    if (pdata == NULL || size <= 0) {
+        return CODE_NO_DATA;
+    }
     if (stream->write != NULL) {
         return stream->write(stream, pdata, size);
     } else {
@@ -358,14 +365,18 @@ WEAK code_t stream_write(stream_t *stream, void *pdata, len_t size) {
 }
 
 WEAK vlen_t stream_remaining(stream_t *stream, stream_channel_t channel) {
+    validate_not_null(stream);
+
     if (stream->can_seek(stream, channel)) {
         return stream->get_len(stream, channel) - stream->get_pos(stream, channel);
     } else {
-        return -1;
+        return CODE_UNSUPPORTED;
     }
 }
 
 WEAK code_t stream_write_char(stream_t *stream, char c) {
+    validate_not_null(stream);
+
     if (stream->write_byte != NULL) {
         return stream->write_byte(stream, &c);
     } else {
@@ -374,6 +385,8 @@ WEAK code_t stream_write_char(stream_t *stream, char c) {
 }
 
 WEAK code_t stream_write_byte(stream_t *stream, byte_t b) {
+    validate_not_null(stream);
+
     if (stream->write_byte != NULL) {
         return stream->write_byte(stream, &b);
     } else {
@@ -396,10 +409,13 @@ WEAK code_t stream_write_strn(stream_t *stream, const char *str, int max_len, bo
 }
 
 WEAK code_t stream_write_strln(stream_t *stream, const char *str, int str_len, int max_len, bool terminate) {
-    code_t result = CODE_SUCCESS;
+    validate_not_null(stream);
+
     if (str == NULL) {
-        return CODE_NULL_REF;
+        return CODE_NO_DATA;
     }
+
+    code_t result = CODE_SUCCESS;
 
     const char *p = str;
     while (*p != '\0') {
@@ -436,7 +452,12 @@ WEAK code_t stream_write_strln(stream_t *stream, const char *str, int str_len, i
 }
 
 code_t stream_set_pos(stream_t *stream, stream_channel_t channel, len_t pos) {
+    validate_not_null(stream);
+
     if (stream->can_seek(stream, channel)) {
+        if (channel == STREAM_CHANNEL_NONE) {
+            return CODE_NO_CHANGE;
+        }
         if (stream->set_pos != NULL) {
             return stream->set_pos(stream, channel, pos);
         } else if (stream->seek != NULL) {
@@ -450,9 +471,7 @@ code_t stream_set_pos(stream_t *stream, stream_channel_t channel, len_t pos) {
 }
 
 WEAK code_t stream_dispose(stream_t *stream) {
-    if (stream == NULL) {
-        return CODE_NULL_REF;
-    }
+    validate_not_null(stream);
 
     if (stream->owner != NULL) {
         return error(CODE_ACCESS_DENIED, "stream_dispose: stream is owned by another object: %x and must be released first", stream->owner);
@@ -485,6 +504,9 @@ code_t stream_write_strv(stream_t *stream, bool terminate, const char *str, va_l
 /// @brief Overridable function to read_byte a single byte from a stream
 /// @return Number of bytes read, or negative error code
 WEAK len_t stream_read(stream_t *stream, void *pdata, len_t size) {
+    if (stream == NULL) {
+        return CODE_NULL_REF;
+    }
     if (stream->read != NULL) {
         return stream->read(stream, pdata, size);
     } else {
@@ -503,6 +525,8 @@ WEAK len_t stream_read(stream_t *stream, void *pdata, len_t size) {
 }
 
 code_t stream_fill_chunk_at(stream_t *stream, char c, len_t pos, len_t size) {
+    validate_not_null(stream);
+
     code_t result = CODE_SUCCESS;
     if (stream->can_seek(stream, STREAM_CHANNEL_WRITE)) {
         stream->set_pos(stream, STREAM_CHANNEL_WRITE, pos);
@@ -516,7 +540,7 @@ code_t stream_fill_chunk_at(stream_t *stream, char c, len_t pos, len_t size) {
             len = min32(remaining, sizeof(buf));
             result = stream->write(stream, buf, len);
 
-            if (!SUCCESS) {
+            if (!IS_SUCCESS(result)) {
                 break;
             }
 
@@ -537,6 +561,8 @@ code_t stream_fill_chunk_at(stream_t *stream, char c, len_t pos, len_t size) {
 }
 
 code_t stream_fill_chunk(stream_t *stream, char c, len_t size) {
+    validate_not_null(stream);
+
     if (stream->can_seek(stream, STREAM_CHANNEL_WRITE)) {
         return stream_fill_chunk_at(stream, c, stream->get_pos(stream, STREAM_CHANNEL_WRITE), size);
     } else {
@@ -545,6 +571,8 @@ code_t stream_fill_chunk(stream_t *stream, char c, len_t size) {
 }
 
 code_t stream_fill(stream_t *stream, char c) {
+    validate_not_null(stream);
+
     if (stream->can_seek(stream, STREAM_CHANNEL_WRITE)) {
         return stream_fill_chunk_at(stream, c, 0, stream->get_len(stream, STREAM_CHANNEL_WRITE));
     } else {
@@ -553,6 +581,8 @@ code_t stream_fill(stream_t *stream, char c) {
 }
 
 code_t stream_fill_from(stream_t *stream, char c, len_t pos) {
+    validate_not_null(stream);
+
     if (stream->can_seek(stream, STREAM_CHANNEL_WRITE)) {
         len_t size = stream->get_len(stream, STREAM_CHANNEL_WRITE);
         if (pos >= size) {
@@ -566,6 +596,8 @@ code_t stream_fill_from(stream_t *stream, char c, len_t pos) {
 
 
 WEAK len_t stream_read_to_end(stream_t *stream, ibuf_t *dest) {
+    validate_not_null(stream);
+
     // TODO: pretty inefficient, read one byte at a time and constantly alloc...
     // should be improved if used
     if (!stream->can_read(stream)) {
@@ -631,6 +663,8 @@ WEAK len_t stream_read_to_end(stream_t *stream, ibuf_t *dest) {
 }
 
 code_t stream_transfer(stream_t *src, stream_t *dest, len_t size, len_t *ptransferred) {
+    validate_not_null(src, dest);
+
     code_t result = CODE_SUCCESS;
     byte_t buf[size];
     if (!src->can_read(src)) {
@@ -677,6 +711,8 @@ code_t stream_transfer(stream_t *src, stream_t *dest, len_t size, len_t *ptransf
 }
 
 code_t stream_transfer_all(stream_t *src, stream_t *dest, len_t *ptransferred) {
+    validate_not_null(src, dest);
+
     code_t result = CODE_SUCCESS;
     len_t transferred = 0;
     byte_t buf[STREAM_TRANSFER_BUF_SIZE];
