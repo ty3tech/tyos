@@ -15,6 +15,11 @@
 #define NEWLINE_CHAR '\n'
 #endif
 
+#ifndef STR_TERM
+#define STR_TERM '\0'
+#endif
+
+
 typedef struct {
     stream_t *stream;
 } str_builder_t;

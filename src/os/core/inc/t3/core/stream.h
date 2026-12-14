@@ -29,6 +29,7 @@ void stream_auto_detect_caps(stream_t *self, bool update_caps, bool update_suppo
 code_t stream_write(stream_t *stream, void *pdata, len_t size);
 vlen_t stream_remaining(stream_t *stream, stream_channel_t channel);
 code_t stream_write_char(stream_t *stream, char c);
+code_t stream_write_byte(stream_t *stream, byte_t b);
 code_t stream_write_str(stream_t *stream, const char *str, bool terminate);
 code_t stream_write_strl(stream_t *stream, const char *str, len_t str_len, bool terminate);
 code_t stream_write_strn(stream_t *stream, const char *str, int max_len, bool terminate);

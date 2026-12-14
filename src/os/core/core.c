@@ -12,7 +12,7 @@
 const va_list valist_empty = {0};
 code_t _os_code;
 int _native_code;
-const char STR_TERM = '\0';
+
 
 WEAK void hal_nop(void) {
     asm volatile("nop");

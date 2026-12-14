@@ -373,6 +373,14 @@ WEAK code_t stream_write_char(stream_t *stream, char c) {
     }
 }
 
+WEAK code_t stream_write_byte(stream_t *stream, byte_t b) {
+    if (stream->write_byte != NULL) {
+        return stream->write_byte(stream, &b);
+    } else {
+        return stream_write(stream, &b, 1);
+    }
+}
+
 // TODO: should these return something more useful like the number of bytes written?
 // can't really return a pointer to the stream because it's not guaranteed to be a buffered stream
 WEAK code_t stream_write_str(stream_t *stream, const char *str, bool terminate) {

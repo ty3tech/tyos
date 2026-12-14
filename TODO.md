@@ -879,3 +879,32 @@ Open:
       now. It needs `hal_dma_ch_claim` / `hal_dma_ch_is_available` when it is revived.
 - [ ] `frame_buf_get_write_progress` reads 1.0 whenever a write is not marked in
       progress, which a caller can mistake for "finished".
+
+---
+
+## 14. Core: ring buffer, pools and the cli table (found 2026-12-12 with `lsblk`)
+
+Fixed that day: `bin_read_into` in wrap mode called `memccpy` with the byte count as the
+stop character, so a 1-byte read at the wrap point copied up to the whole buffer over the
+caller's stack (the UART TX interrupt handler); and `container_prealloc_values` gave every
+item of an expanded pool the same pointer, one past the end of the new block.
+
+- [ ] UART TX ring buffer (256 bytes) overflows on long output: `ring_buffer_write_byte`
+      reports "unread data is being overwritten", the bytes are dropped and `writer.len`
+      keeps counting past the buffer size. The stream write should wait for room (the
+      stream is configured `STREAM_BEHAVIOR_BLOCK_WAIT`) or report a short write.
+- [ ] `bin_read` (the slice version) in wrap mode sets `pos = rem` after wrapping; it
+      should be `size - rem`. `ring_buffer_write` calls `bin_write` once before its own
+      size checks and again after, so the data is written twice.
+- [ ] `cli_table_print` (`src/os/core/cli.c`): the box characters in
+      `__CLI_TABLE_STYLE_FULL_GRID` are multi-character constants stored in an `int`, so
+      their UTF-8 bytes come out reversed, and each is passed to `cli_write` as the format
+      string. Store them as strings. It also logs "Column index out of bounds" on every
+      run: the row/column stepping needs another pass.
+- [ ] `lsblk` (`src/modules/tsh/fs/lsblk.c`): the style from `ansi_style_take()` is never
+      returned (one pool item lost per call, which is what made the pool expand); the
+      table buffer is an uninitialised stack array and unwritten cells are printed as they
+      are; `row_count` leaves out the header row; partitions are written to row
+      `i + 1 + ip`, which overwrites the device's own row.
+- [ ] `ansi_style_take()` and `__cli_init` both initialise `__ansi_style_pool`. If a log
+      line takes a style before `__cli_init` runs, the pool is initialised twice.

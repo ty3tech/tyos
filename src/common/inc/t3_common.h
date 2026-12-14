@@ -448,9 +448,9 @@ typedef char *debug_name_ref_t;
 
 #define try_fail_seq(...) do { CALL_MACRO_FOR_EACH(__try_fail_seq_member, ##__VA_ARGS__) } while(0)
 
-#define __CLOSE_PAREN(_) )
-#define __FIRST_ARG(_value) ? (_value) : (
-#define _FIRST_(_value1, ...) ((_value1) CALL_MACRO_FOR_EACH(__FIRST_ARG, ##__VA_ARGS__) 0 CALL_MACRO_FOR_EACH(__CLOSE_PAREN, ##__VA_ARGS__))
+#define __FIRST_HELPER(a1, ...) (a1) __VA_OPT__(? (a1) : __FIRST_AGAIN PARENS (__VA_ARGS__))
+#define __FIRST_AGAIN() __FIRST_HELPER
+#define _FIRST_(...) (EXPAND(__FIRST_HELPER(__VA_ARGS__)))
 
 #define _ANY_(_value1, ...) ((_value1) CALL_MACRO_FOR_EACH(__OR_ARG, ##__VA_ARGS__))
 #define _ALL_(_value1, ...) ((_value1) CALL_MACRO_FOR_EACH(__AND_ARG, ##__VA_ARGS__))

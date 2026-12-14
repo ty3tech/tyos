@@ -6,6 +6,7 @@
 #include "t3/containers/pool.h"
 #include "t3/containers/arraylist.h"
 #include "t3/math.h"
+#include "t3/text.h"
 
 
 #if OS_CAPS(CORE_CLI)
@@ -122,21 +123,22 @@ void ansi_style_set(ansi_style_t *style, const char *mode, const char *fg_color,
     }
 }
 
-// TODO: these revert functions share a lot of code (mode revert), find a way 
-// to extract that to a common function, or make one callable by the other
-// without extra overhead
-char *ansi_style_revert(ansi_style_t *style, ansi_style_t *revert_to) {
-    char revert_buf[16];
+#define __ANSI_STYLE_REVERT_BUF_SIZE 16
+
+code_t ansi_style_create_revert(ansi_style_t *style, char revert_buf[__ANSI_STYLE_REVERT_BUF_SIZE]) {
+    validate_not_null(style, revert_buf);
 
     if (style->mode != NULL) {
         uint8_t mode_len = strnlen(style->mode, sizeof(style->buf));
 
         if (mode_len < 1 || style->mode[0] == '\0') {
-            return NULL;
+            warn("ansi_style_create_revert: style mode is NULL, no revert can be created");
+            revert_buf[0] = '\0';
+            return CODE_NO_CHANGE;
         }
         
-        char *end = revert_buf + sizeof(revert_buf);
-        mem->ccpy(revert_buf, ANSI_GRAPHICS_BEGIN, 0, sizeof(revert_buf) - 1);
+        char *end = revert_buf + __ANSI_STYLE_REVERT_BUF_SIZE;
+        mem->ccpy(revert_buf, ANSI_GRAPHICS_BEGIN, 0, __ANSI_STYLE_REVERT_BUF_SIZE - 1);
         uint8_t p = sizeof(ANSI_GRAPHICS_BEGIN) - 1;
 
         // TODO: can we get rid of buffer and write directly to stream?
@@ -170,7 +172,69 @@ char *ansi_style_revert(ansi_style_t *style, ansi_style_t *revert_to) {
         }
         revert_buf[p++] = (ANSI_GRAPHICS_END)[0];
         revert_buf[p] = '\0';
-        // p = mem->ccpy(p - 1, ANSI_GRAPHICS_END, 0, end - p);
+    } else {
+        warn("ansi_style_create_revert: style mode is NULL, no revert can be created");
+        revert_buf[0] = '\0';
+        return CODE_NO_CHANGE;
+    }
+
+    return CODE_SUCCESS;
+}
+
+// TODO: these revert functions share a lot of code (mode revert), find a way 
+// to extract that to a common function, or make one callable by the other
+// without extra overhead
+char *ansi_style_revert(ansi_style_t *style, ansi_style_t *revert_to) {
+    char revert_buf[16];
+
+    if (style->mode != NULL) {
+        if_not_try(ansi_style_create_revert(style, revert_buf)) {
+            return NULL; // if creating revert fails, return NULL
+        }
+
+        uint8_t mode_len = strnlen(style->mode, sizeof(style->buf));
+
+        if (mode_len < 1 || style->mode[0] == '\0') {
+            return NULL;
+        }
+        
+        // char *end = revert_buf + sizeof(revert_buf);
+        // mem->ccpy(revert_buf, ANSI_GRAPHICS_BEGIN, 0, sizeof(revert_buf) - 1);
+        // uint8_t p = sizeof(ANSI_GRAPHICS_BEGIN) - 1;
+
+        // // TODO: can we get rid of buffer and write directly to stream?
+        // for (int i = p; i < mode_len; i++) {
+        //     if (style->mode[i] == '\0') {
+        //         break;
+        //     }
+        //     if (style->mode[i] == ';') {
+        //         // echo separators
+        //         revert_buf[p++] = ';';
+        //         // p = mem->ccpy(p - 1, ';', 0, end - p);
+        //     } else if (style->mode[i] == '0') {
+        //         // no special revert needed for reset
+        //         revert_buf[p++] = '0';
+        //         // p = mem->ccpy(p - 1, '\0', 0, end - p);
+        //     } else {
+        //         revert_buf[p++] = '2';
+        //         // p = mem->ccpy(p - 1, '2', 0, end - p);
+
+        //         if (style->mode[i] == '1') {
+        //             // bold is reset with 22m
+        //             revert_buf[p++] = '2';
+        //             // p = mem->ccpy(p - 1, '2', 0, end - p);
+        //         } else {
+        //             // everything else is reset with 2?m where ? is the mode char
+        //             // i.e. italic (3m) is reset with 23m, etc.
+        //             revert_buf[p++] = style->mode[i];
+        //             // p = mem->ccpy(p - 1, style->mode[i], 0, end - p);
+        //         }
+        //     }
+        // }
+        // revert_buf[p++] = (ANSI_GRAPHICS_END)[0];
+        // revert_buf[p] = '\0';
+        // // p = mem->ccpy(p - 1, ANSI_GRAPHICS_END, 0, end - p);
+
         mem->ccpy(style->buf, revert_buf, 0, sizeof(style->buf));
         style->mode = revert_buf;
     } else if (revert_to != NULL) {
@@ -246,12 +310,11 @@ void ansi_style_dispose(ansi_style_t *style) {
     pool_return(&__ansi_style_pool, style);
 }
 
-void ansi_log_init(ansi_log_t *self, cli_writer_t *cli, bool auto_newline, bool auto_flush) {
+code_t ansi_log_init(ansi_log_t *self, cli_writer_t *cli, bool auto_newline, bool auto_flush) {
     if (cli == NULL || cli->stream == NULL || 
         !cli->stream->can_seek(cli->stream, STREAM_CHANNEL_WRITE) || 
         !cli->stream->can_write(cli->stream)) {
-        error(CODE_INVALID_PARAM, "ansi_log_init: cli is null or stream is not seekable or not writable");
-        return;
+        return error(CODE_INVALID_PARAM, "ansi_log_init: cli is null or stream is not seekable or not writable");
     }
     self->cli = cli;
     self->stream = cli->stream;
@@ -260,8 +323,9 @@ void ansi_log_init(ansi_log_t *self, cli_writer_t *cli, bool auto_newline, bool 
     stack_config_t args = STACK_CONFIG();
     debug_name_set(&args, "style_stack");
     args.init_capacity = 4;
-    stack_init(&self->style_stack, &args);
+    try_fail(stack_init(&self->style_stack, &args));
     ansi_log_reset(self);
+    return CODE_SUCCESS;
 }
 
 void ansi_log_reset(ansi_log_t *self) {
@@ -269,15 +333,15 @@ void ansi_log_reset(ansi_log_t *self) {
     ansi_style_set(&self->def_style, NULL, NULL, NULL);
 }
 
-void ansi_log_style_begin(ansi_log_t *self, const char *mode, const char *fg_color, const char *bg_color) {
+code_t ansi_log_style_begin(ansi_log_t *self, const char *mode, const char *fg_color, const char *bg_color) {
     ansi_style_t *style = pool_take(&__ansi_style_pool);
     ansi_style_set(style, mode, fg_color, bg_color);
-    stack_push(&self->style_stack, style);
+    try_fail(stack_push(&self->style_stack, style));
     
-    stream_write_strln(self->stream, style->buf, strlen(style->buf), sizeof(style->buf), false);
+    return stream_write_strln(self->stream, style->buf, strlen(style->buf), sizeof(style->buf), false);
 }
 
-void ansi_log_style_end(ansi_log_t *self) {
+code_t ansi_log_style_end(ansi_log_t *self) {
     ansi_style_t *style = NULL;
 
     if (self->style_stack.count > 0) {
@@ -287,7 +351,7 @@ void ansi_log_style_end(ansi_log_t *self) {
             // revert any modes that were set by the prev style
             ansi_style_revert_mode(style);
             // self->stream->write(self->stream, style->buf, strnlen(style->buf, sizeof(style->buf)));
-            stream_write_strln(self->stream, style->buf, strlen(style->buf), sizeof(style->buf), false);
+            try_fail(stream_write_strln(self->stream, style->buf, strlen(style->buf), sizeof(style->buf), false));
 
             ansi_style_reset(style);
             pool_return(&__ansi_style_pool, style);
@@ -303,34 +367,36 @@ void ansi_log_style_end(ansi_log_t *self) {
         // if there is no style left on the stack use the default style
         style = &self->def_style;
     }
-    stream_write_strln(self->stream, style->buf, strlen(style->buf), sizeof(style->buf), false);
+    try_fail(stream_write_strln(self->stream, style->buf, strlen(style->buf), sizeof(style->buf), false));
 
     if (self->auto_flush) {
-        ansi_log_flush(self, self->auto_newline);
+        try_fail(ansi_log_flush(self, self->auto_newline));
     }
+    return CODE_SUCCESS;
 }
 
-void ansi_log_style_print(ansi_log_t *self, char *text, const char *mode, const char *fg_color, const char *bg_color, ...) {
+code_t ansi_log_style_print(ansi_log_t *self, char *text, const char *mode, const char *fg_color, const char *bg_color, ...) {
     va_list valist;
     va_start(valist, bg_color);
-    ansi_log_style_printv(self, text, mode, fg_color, bg_color, valist);
+    code_t result = ansi_log_style_printv(self, text, mode, fg_color, bg_color, valist);
     va_end(valist);
+    return result;
 }
 
-void ansi_log_style_printv(ansi_log_t *self, char *text, const char *mode, const char *fg_color, const char *bg_color, va_list valist) {
+code_t ansi_log_style_printv(ansi_log_t *self, char *text, const char *mode, const char *fg_color, const char *bg_color, va_list valist) {
     ansi_style_t style;
     //create a temp style to write the text
     ansi_style_set(&style, mode, fg_color, bg_color);
-    stream_write_strn(self->stream, style.buf, sizeof(style.buf), false);
+    try_fail(stream_write_strn(self->stream, style.buf, sizeof(style.buf), false));
     // write the text itself
     if (VALIST_IS_EMPTY(valist)) {
-        stream_write_str(self->stream, text, false);
+        try_fail(stream_write_str(self->stream, text, false));
     } else {
-        stream_write_strv(self->stream, false, text, valist);
+        try_fail(stream_write_strv(self->stream, false, text, valist));
     }
     // revert the temp style
     ansi_style_revert_mode(&style);
-    stream_write_strn(self->stream, style.buf, sizeof(style.buf), false);
+    try_fail(stream_write_strn(self->stream, style.buf, sizeof(style.buf), false));
 
     // return to the previous style
     ansi_style_t *rev_style = stack_peek(&self->style_stack);
@@ -338,38 +404,40 @@ void ansi_log_style_printv(ansi_log_t *self, char *text, const char *mode, const
         rev_style = &self->def_style;
     }
 
-    stream_write_strn(self->stream, rev_style->buf, sizeof(rev_style->buf), false);
+    try_fail(stream_write_strn(self->stream, rev_style->buf, sizeof(rev_style->buf), false));
 
     if (self->auto_flush) {
-        ansi_log_flush(self, self->auto_newline);
+        try_fail(ansi_log_flush(self, self->auto_newline));
     }       
+    return CODE_SUCCESS;
 }
 
-void ansi_log_print(ansi_log_t *self, char *text) {
-    ansi_log_printv(self, text, valist_empty);
+code_t ansi_log_print(ansi_log_t *self, char *text) {
+    return ansi_log_printv(self, text, valist_empty);
 }
 
-void ansi_log_printf(ansi_log_t *self, char *text, ...) {
+code_t ansi_log_printf(ansi_log_t *self, char *text, ...) {
     va_list valist;
     va_start(valist, text);
-    ansi_log_printv(self, text, valist);
+    code_t result = ansi_log_printv(self, text, valist);
     va_end(valist);
+    return result;
 }
 
-void ansi_log_printv(ansi_log_t *self, char *text, va_list valist) {
+code_t ansi_log_printv(ansi_log_t *self, char *text, va_list valist) {
     if (VALIST_IS_EMPTY(valist)) {
-        stream_write_str(self->stream, text, false);
+        return stream_write_str(self->stream, text, false);
     } else {
-        stream_write_strv(self->stream, false, text, valist);
+        return stream_write_strv(self->stream, false, text, valist);
     }
 }
 
 code_t ansi_log_flush(ansi_log_t *self, bool add_newline) {
     if (self->stream->can_flush(self->stream)) {
         if (add_newline) {
-            stream_write_str(self->stream, "\n", true);
+            try_fail(stream_write_str(self->stream, "\n", true));
         } else {
-            stream_write_str(self->stream, "", true);
+            try_fail(stream_write_str(self->stream, "", true));
         }
         
         return self->stream->flush(self->stream);
@@ -684,7 +752,7 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                                 // from the previous code block
                                 for (int i = 0; i < (max_width - cur_width) + 1; i++) {
                                     // pad the ending to form a block
-                                    cli_putc(ansi, ' ');
+                                    ansi_log_putc(ansi, ' ');
                                 }
                                 cur_width = 0;
                                 ansi_log_style_end(ansi);
@@ -699,21 +767,21 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                             cli_write(md->ansi->cli, false, false, "  ");
                             ansi_log_style_print(ansi, "  ", ANSI_STYLE_NONE, ANSI_FG_DEFAULT, ANSI_BG_256(237));
                             ansi_log_style_begin(ansi, ANSI_STYLE_NONE, ANSI_BG_256(232), ANSI_BG_256(248));
-                            cli_putc(ansi, ' ');
+                            ansi_log_putc(ansi, ' ');
 
                             if (bp == content_buf) {
                                 // don't forget the first character
-                                cli_putc(ansi, *bp);
+                                ansi_log_putc(ansi, *bp);
                                 cur_width++;
                             }
                         } else {
-                            cli_putc(ansi, *bp);
+                            ansi_log_putc(ansi, *bp);
                             cur_width++;
                         }
                         bp++;
                     }
                     
-                    // cli_putc(ansi, ' ');
+                    // ansi_log_putc(ansi, ' ');
 
                     if (ansi->style_stack.count > style_stack_start) {
                         ansi_log_style_end(ansi);
@@ -971,25 +1039,25 @@ code_t cli_writer_init(cli_writer_t *cli, stream_t *stream, cli_writer_config_t 
     return CODE_SUCCESS;
 }
 
-void cli_newline(cli_writer_t *cli, bool terminate) {
+code_t cli_newline(cli_writer_t *cli, bool terminate) {
     stream_t *stream = cli->stream;
-
-    if (stream_write_str(stream, "\n", terminate) == CODE_STREAM_NOT_WRITABLE) {
+    code_t result = try(stream_write_str(stream, "\n", terminate));
+    
+    if (result == CODE_STREAM_NOT_WRITABLE) {
         if (stream->can_seek(stream, STREAM_CHANNEL_WRITE)) {
             // if it's a seekable stream, we can just seek back 2 bytes to overwrite the last char
             stream->seek(stream, STREAM_CHANNEL_WRITE, stream->get_pos(stream, STREAM_CHANNEL_WRITE) - 2, NULL);
-            stream_write_str(stream, "\n", terminate);
+            result = try(stream_write_str(stream, "\n", terminate));
         } else {
             // going to end up truncating the message and missing a newline...
             // warn(CODE_STREAM_NOT_SEEKABLE, "log_write: failed to seek to beginning of stream");
         }
     }
+    return result;
 }
 
-void cli_heading(cli_writer_t *cli, cli_heading_t *heading, bool terminate, char *format, va_list valist) {
-    if (format == NULL) {
-        return;
-    }
+code_t cli_heading(cli_writer_t *cli, cli_heading_t *heading, bool terminate, char *format, va_list valist) {
+    validate_not_null(cli, format);
     
     // if both open and close exist, calculate the length of the heading from the avg of them
     // otherwise take whichever is not NULL
@@ -1000,11 +1068,11 @@ void cli_heading(cli_writer_t *cli, cli_heading_t *heading, bool terminate, char
         (heading->close != NULL ? strnlen(heading->close, cli->width) : 0));
 
     if (heading->newline_before) {
-        cli_newline(cli, false);
+        try_fail(cli_newline(cli, false));
     }
 
     if (heading->open != NULL) {
-        cli_write(cli, true, false, (char*)heading->open);
+        try_fail(cli_write(cli, true, false, (char*)heading->open));
     }
     
     // TODO: walls and headings should be a single char, not a string to allow for more flexibility
@@ -1026,7 +1094,7 @@ void cli_heading(cli_writer_t *cli, cli_heading_t *heading, bool terminate, char
             len_t pad_len = heading_len / 2;
 
             if (heading->walls != NULL) {
-                cli_write(cli, false, false, (char*)heading->walls);
+                try_fail(cli_write(cli, false, false, (char*)heading->walls));
             }
 
             if (pad_len > cli->width) {
@@ -1039,54 +1107,67 @@ void cli_heading(cli_writer_t *cli, cli_heading_t *heading, bool terminate, char
                 memset(pad, ' ', pad_len);
                 pad[pad_len] = '\0';
 
-                cli_write(cli, false, false, pad);
-                cli_writev(cli, heading->walls == NULL, false, format, valist);
+                try_fail(cli_write(cli, false, false, pad));
+                try_fail(cli_writev(cli, heading->walls == NULL, false, format, valist));
 
                 if (heading->walls != NULL) {
-                    cli_write(cli, false, false, pad);
-                    cli_write(cli, true, false, (char*)heading->walls);
+                    try_fail(cli_write(cli, false, false, pad));
+                    try_fail(cli_write(cli, true, false, (char*)heading->walls));
                 }
             } else {
                 // if we reach here something went wrong, just print the msg
-                cli_writev(cli, true, false, format, valist);
+                try_fail(cli_writev(cli, true, false, format, valist));
             }
         }
     } else {
-        cli_writev(cli, true, false, format, valist);
+        try_fail(cli_writev(cli, true, false, format, valist));
     }
 
     if (heading->close != NULL) {
-        cli_write(cli, true, !heading->newline_after, (char*)heading->close);
+        try_fail(cli_write(cli, true, !heading->newline_after, (char*)heading->close));
     }
 
     if (heading->newline_after) {
-        cli_newline(cli, true);
+        try_fail(cli_newline(cli, true));
     }
+
+    return CODE_SUCCESS;
 }
 
-void cli_putc(ansi_log_t *self, char c) {
-    self->stream->write_byte(self->stream, &c);
+code_t ansi_log_putc(ansi_log_t *self, char c) {
+    return self->stream->write_byte(self->stream, &c);
 }
 
-void cli_put(ansi_log_t *self, void *c, len_t len) {
-    self->stream->write(self->stream, c, len);
+code_t ansi_log_put(ansi_log_t *self, void *c, len_t len) {
+    return self->stream->write(self->stream, c, len);
 }
 
-void cli_write(cli_writer_t *cli, bool newline, bool terminate, char *format, ...) {
+code_t cli_put(cli_t *self, void *c, len_t len) {
+    return stream_write(self->writer->stream, c, len);
+}
+
+code_t cli_putc(cli_t *self, char c) {
+    return stream_write_char(self->writer->stream, c);
+}
+
+code_t cli_write(cli_writer_t *cli, bool newline, bool terminate, char *format, ...) {
     va_list valist;
     va_start(valist, format);
-    cli_writev(cli, newline, terminate, format, valist);
+    code_t ret = cli_writev(cli, newline, terminate, format, valist);
     va_end(valist);
+    return ret;
 }
 
-void cli_writev(cli_writer_t *cli, bool newline, bool terminate, char *format, va_list valist) {
+code_t cli_writev(cli_writer_t *cli, bool newline, bool terminate, char *format, va_list valist) {
     stream_t *stream = cli->stream;
 
-    stream_write_strv(stream, terminate && !newline, format, valist);
+    try_fail(stream_write_strv(stream, terminate && !newline, format, valist));
 
     if (newline) {
         cli_newline(cli, terminate);
     }
+
+    return CODE_SUCCESS;
 }
 
 void cli_writer_dispose(cli_writer_t *self) {
@@ -1943,11 +2024,6 @@ code_t cli_cmd_register(const cli_cmd_info_t *cmd_info) {
     }
 }
 
-
-
-
-
-
 static char *__cli_cmd_get_log_tag(void *state) {
     cli_cmd_t *cmd = (cli_cmd_t *)state;
     if (cmd == NULL) {
@@ -1958,6 +2034,881 @@ static char *__cli_cmd_get_log_tag(void *state) {
     } else {
         return "(unknown)";
     }
+}
+
+
+
+
+
+/*************************
+ ** CLI Table Functions **
+ *************************/
+code_t cli_table_init(cli_table_t *self, cli_t *cli, slen_t row_count, slen_t col_count, len_t text_len, char *data) {
+    validate_not_null(self, cli);
+    validatecsf(row_count > 0 && col_count > 0 && text_len > 0, CODE_INVALID_SIZE, "cli_table_init: invalid table size: row_count=%d, col_count=%d, text_len=%d", row_count, col_count, text_len);
+
+    if (data == NULL) {
+        data = mem->alloc(row_count * col_count * text_len);
+        validate_alloc(data);
+    }
+
+    self->data = data;
+    self->cli = cli;
+    self->row_count = row_count;
+    self->col_count = col_count;
+    self->text_len = text_len;
+    return CODE_SUCCESS;
+}
+
+code_t cli_table_write_cell(cli_table_t *self, slen_t row, slen_t col, const char *text, ansi_style_t *style) {
+    validate_not_null(self, text);
+    validatecsf(row >= 0 && row < self->row_count, CODE_INDEX_OUT_OF_RANGE, "cli_table_write_cell: invalid row index: %d", row);
+    validatecsf(col >= 0 && col < self->col_count, CODE_INDEX_OUT_OF_RANGE, "cli_table_write_cell: invalid col index: %d", col);
+
+    char *cell = self->data + (row * self->col_count * self->text_len + col * self->text_len);
+    size_t style_pre_len = 0;
+    size_t style_post_len = 0;
+    size_t text_len = strlen(text);
+    char *style_revert_buf = NULL;
+
+    if (text_len < self->text_len) {
+        if (style != NULL && style->mode != NULL) {
+            style_pre_len = strlen(style->buf);
+            if (style_pre_len > 0) {
+                if (style_pre_len >= self->text_len) {
+                    warn("cli_table_write_cell: style too long for cell, style will be ignored: style_pre_len=%zu, cell_len=%zu", style_pre_len, self->text_len);
+                    style_pre_len = 0;
+                } else {
+                    char rb[16];
+                    try_fail(ansi_style_create_revert(style, rb));
+                    style_revert_buf = rb;
+                    style_post_len = strlen(style_revert_buf);
+                }
+            }
+        }
+    } else {
+        warn("cli_table_write_cell: text too long for cell, will be truncated: text_len=%zu, style_pre_len=%zu, style_post_len=%zu, cell_len=%zu", text_len, style_pre_len, style_post_len, self->text_len);
+        text_len = self->text_len;
+    }
+
+    if (text_len + style_pre_len + style_post_len > self->text_len) {
+        warn("cli_table_write_cell: style too long for cell, style will be ignored: style_pre_len=%zu, cell_len=%zu", style_pre_len, self->text_len);
+        style_pre_len = 0;
+        style_post_len = 0;
+        style_revert_buf = NULL;
+    } 
+    
+    if (style_pre_len > 0) {
+        cell = MEMCCPY(cell, style->buf, '\0', self->text_len) - 1;
+    }
+
+    cell = MEMCCPY(cell, text, '\0', self->text_len - style_pre_len) - 1;
+
+    if (style_post_len > 0) {
+        cell = MEMCCPY(cell, style_revert_buf, '\0', self->text_len - style_pre_len - text_len) - 1;
+    }
+    
+    return CODE_SUCCESS;
+}
+
+code_t cli_table_write_row(cli_table_t *self, slen_t row, const char **text, ansi_style_t *style) {
+    validate_not_null(self, text);
+    validatecsf(row >= 0 && row < self->row_count, CODE_INDEX_OUT_OF_RANGE, "cli_table_write_row: invalid row index: %d", row);
+
+    for (slen_t col = 0; col < self->col_count; col++) {
+        cli_table_write_cell(self, row, col, text[col], style);
+    }
+    return CODE_SUCCESS;
+}
+
+code_t cli_table_write_col(cli_table_t *self, slen_t col, const char **text, ansi_style_t *style) {
+    validate_not_null(self, text);
+    validatecsf(col >= 0 && col < self->col_count, CODE_INDEX_OUT_OF_RANGE, "cli_table_write_col: invalid col index: %d", col);
+
+    for (slen_t row = 0; row < self->row_count; row++) {
+        cli_table_write_cell(self, row, col, text[row], style);
+    }
+    return CODE_SUCCESS;
+}
+
+code_t cli_table_row_parse(cli_table_t *self, slen_t row, ansi_style_t *style, char delimiter, const char *text) {
+    validate_not_null(self, text);
+    validatecsf(row >= 0 && row < self->row_count, CODE_INDEX_OUT_OF_RANGE, "cli_table_row_parse: invalid row index: %d", row);
+
+    slen_t col = 0;
+    const char *start = text;
+    const char *end = text;
+    while (*end != '\0' && col < self->col_count) {
+        if (*end == delimiter) {
+            char cell_text[self->text_len];
+            int len = end - start;
+            if (len >= self->text_len) {
+                // rewind to the last valid UTF-8 character within the limit
+                // there should be no ansi style applied within the cell text yet,
+                // so we can safely use utf8_display_length to find the last valid character.
+                utf8_display_length(start, self->text_len, &len);
+            }
+            MEMCPY(cell_text, start, len);
+            cell_text[len] = '\0';
+            cli_table_write_cell(self, row, col, cell_text, style);
+            col++;
+            start = end + 1;
+        }
+        end++;
+    }
+    if (col < self->col_count) {
+        char cell_text[self->text_len];
+        slen_t len = end - start;
+        if (len >= self->text_len) {
+            len = self->text_len - 1;
+        }
+        MEMCPY(cell_text, start, len);
+        cell_text[len] = '\0';
+        cli_table_write_cell(self, row, col, cell_text, style);
+    }
+
+    return CODE_SUCCESS;
+}
+
+code_t cli_table_row_parsev(cli_table_t *self, slen_t row, ansi_style_t *style, char delimiter, const char *format, va_list args) {
+    char buffer[self->text_len * self->col_count];
+    if (vsnprintf(buffer, self->text_len * self->col_count, format, args) < 0) {
+        return CODE_INVALID_PARAM;
+    }
+    return cli_table_row_parse(self, row, style, delimiter, buffer);
+}
+
+code_t cli_table_row_parsef(cli_table_t *self, slen_t row, ansi_style_t *style, char delimiter, const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    code_t result = cli_table_row_parsev(self, row, style, delimiter, format, args);
+    va_end(args);
+    return result;
+}
+
+
+typedef enum {
+    __PRINT_FLAG_NONE = 0,
+    __PRINT_FLAG_TEXT = 1 << 0,
+    __PRINT_FLAG_BORDER = 1 << 1,
+    __PRINT_FLAG_ROW_SEP = 1 << 2,
+    __PRINT_FLAG_COL_SEP = 1 << 3,
+    __PRINT_FLAG_CONN_LEFT = 1 << 4,
+    __PRINT_FLAG_CONN_RIGHT = 1 << 5,
+    __PRINT_FLAG_CONN_TOP = 1 << 6,
+    __PRINT_FLAG_CONN_BOTTOM = 1 << 7,
+    __PRINT_FLAG_VBORDER = __PRINT_FLAG_BORDER | __PRINT_FLAG_CONN_TOP | __PRINT_FLAG_CONN_BOTTOM,
+    __PRINT_FLAG_HBORDER = __PRINT_FLAG_BORDER | __PRINT_FLAG_CONN_LEFT | __PRINT_FLAG_CONN_RIGHT,
+    __PRINT_FLAG_CORNER_TL = __PRINT_FLAG_BORDER | __PRINT_FLAG_CONN_BOTTOM | __PRINT_FLAG_CONN_RIGHT,
+    __PRINT_FLAG_CORNER_TR = __PRINT_FLAG_BORDER | __PRINT_FLAG_CONN_BOTTOM | __PRINT_FLAG_CONN_LEFT,
+    __PRINT_FLAG_CORNER_BL = __PRINT_FLAG_BORDER | __PRINT_FLAG_CONN_TOP | __PRINT_FLAG_CONN_RIGHT,
+    __PRINT_FLAG_CORNER_BR = __PRINT_FLAG_BORDER | __PRINT_FLAG_CONN_TOP | __PRINT_FLAG_CONN_LEFT,
+    __PRINT_FLAG_INTERSECT = __PRINT_FLAG_CONN_TOP | __PRINT_FLAG_CONN_BOTTOM | __PRINT_FLAG_CONN_LEFT | __PRINT_FLAG_CONN_RIGHT
+} __print_flags_t;
+
+static char *__get_print_char(cli_table_t *table, cli_table_print_config_t *config, cli_table_style_t *style, __print_flags_t flags) {
+    if (flags == __PRINT_FLAG_NONE) {
+        return _FIRST_(style->empty_char, " ");
+    } else if (has_any_flags(flags, __PRINT_FLAG_ROW_SEP | __PRINT_FLAG_COL_SEP) &&
+        has_all_flags(flags, __PRINT_FLAG_INTERSECT)) {
+        return _FIRST_(style->cell_intersect, style->row_sep_char, style->col_sep_char, style->empty_char);
+    } else if (has_flag(flags, __PRINT_FLAG_COL_SEP)) {
+        return _FIRST_(style->col_sep_char, style->border_v, style->empty_char);
+    } else if (has_flag(flags, __PRINT_FLAG_ROW_SEP)) {
+        return _FIRST_(style->row_sep_char, style->border_h, style->empty_char);
+    } else if (has_flag(flags, __PRINT_FLAG_BORDER)) {
+        if (has_all_flags(flags, __PRINT_FLAG_CONN_LEFT | __PRINT_FLAG_CONN_RIGHT)) {
+            // horizontal border
+            if (has_flag(flags, __PRINT_FLAG_CONN_TOP)) {
+                return _FIRST_(style->border_ht, style->border_h, style->empty_char);
+            } else if (has_flag(flags, __PRINT_FLAG_CONN_BOTTOM)) {
+                return _FIRST_(style->border_hb, style->border_h, style->empty_char);
+            } else {
+                return _FIRST_(style->border_h, style->col_sep_char, style->empty_char);
+            }
+        } else if (has_all_flags(flags, __PRINT_FLAG_CONN_TOP | __PRINT_FLAG_CONN_BOTTOM)) {
+            // horizontal border
+            if (has_flag(flags, __PRINT_FLAG_CONN_LEFT)) {
+                return _FIRST_(style->border_vl, style->border_v, style->empty_char);
+            } else if (has_flag(flags, __PRINT_FLAG_CONN_RIGHT)) {
+                return _FIRST_(style->border_vr, style->border_v, style->empty_char);
+            } else {
+                return _FIRST_(style->border_v, style->row_sep_char, style->empty_char);
+            }
+        } else if (has_all_flags(flags, __PRINT_FLAG_CONN_BOTTOM | __PRINT_FLAG_CONN_LEFT)) {
+            // top-right corner
+            return _FIRST_(style->border_tr, style->border_h, style->empty_char);
+        } else if (has_all_flags(flags, __PRINT_FLAG_CONN_BOTTOM | __PRINT_FLAG_CONN_RIGHT)) {
+            // top-left corner
+            return _FIRST_(style->border_tl, style->border_h, style->empty_char);
+        } else if (has_all_flags(flags, __PRINT_FLAG_CONN_TOP | __PRINT_FLAG_CONN_LEFT)) {
+            // bottom-right corner
+            return _FIRST_(style->border_br, style->border_h, style->empty_char);
+        } else if (has_all_flags(flags, __PRINT_FLAG_CONN_TOP | __PRINT_FLAG_CONN_RIGHT)) {
+            // bottom-left corner
+            return _FIRST_(style->border_bl, style->border_h, style->empty_char);
+        } else {
+            error(CODE_INVALID_PARAM, "cli_table_print: unsupported border configuration: %d", flags);
+        }
+    }
+
+    return style->empty_char;
+}
+
+static code_t __print_char(cli_table_t *table, cli_table_print_config_t *config, cli_table_style_t *style, __print_flags_t flags) {
+    char *cell_char = __get_print_char(table, config, style, flags);
+    if (cell_char == NULL) {
+        return error(CODE_INVALID_PARAM, "cli_table_print: failed to get print character for flags: %d", flags);
+    }
+    try_fail(cli_put(table->cli, cell_char, strlen(cell_char)));
+
+    return CODE_SUCCESS;
+}
+
+
+static code_t __print_hline(cli_table_t *self, cli_table_print_config_t *config, cli_table_style_t *style, 
+    slen_t irow, slen_t ry, len_t table_width, len_t col_width[]) {
+
+    if (irow == 0 && style->border_h == NULL) {
+        // if the top border is not defined, we skip drawing the horizontal line for the first row
+        return CODE_NO_CHANGE;
+    } else if (irow == self->row_count - 1 && ry > 0 && style->border_h == NULL) {
+        // if the bottom border is not defined, we skip drawing the horizontal line for the last row
+        return CODE_NO_CHANGE;
+    } else if (style->row_sep_char == NULL) {
+        // if the row separator is not defined, we skip drawing the horizontal line for the row
+        return CODE_NO_CHANGE;
+    }
+
+    len_t x = 0;
+
+    /* determine the starting character for the horizontal line */
+    if (ry == 0) {
+        // line before row starts. for the first row this may be the top border of the table,
+        // for other rows it would be the row separator above the current/upcoming row.
+        if (irow == 0) {
+            try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_TL));
+        } else if (irow >= self->row_count) {
+            // bottom border of the table, after the final row
+            try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_BL));
+        } else {
+            // vertical border with connection to a row sep on the right
+            try_fail(__print_char(self, config, style, __PRINT_FLAG_VBORDER | __PRINT_FLAG_CONN_RIGHT));
+        }
+    } else {
+        // line after the row, this should only be called after the final row to draw the bottom border of the table.
+        if (irow == self->row_count - 1) {
+            // this would be the bottom border of the table.
+            try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_BL));
+        } else {
+            return error(CODE_INVALID_PARAM, "cli_table_print: unsupported row index/position for horizontal line: %d at y=%d", irow, ry);
+        }
+    }
+
+    // ++ for the starting character of the horizontal line 
+    x++;
+
+    for (slen_t icol = 0; icol < self->col_count; icol++) {
+        len_t cw = col_width[icol];
+
+        for (len_t cx = 0; cx < cw; cx++) {
+            if (irow == 0 && icol > 0) {
+                // for the first row, the intersect at the start of the cell should connect to the top border
+                try_fail(__print_char(self, config, style, __PRINT_FLAG_HBORDER | __PRINT_FLAG_CONN_BOTTOM));
+            } else if (irow == self->row_count - 1 && ry > 0) {
+                // for the last row, the intersect at the start of the cell should connect to the bottom border
+                try_fail(__print_char(self, config, style, __PRINT_FLAG_HBORDER | __PRINT_FLAG_CONN_TOP));
+            } else {
+                // for all other rows, the intersect at the start of the cell should connect to the row separator above and below
+                if (icol > 0 && cx == 0) {
+                    // try and create an intersect at the start of all cells after the first
+                    try_fail(__print_char(self, config, style, __PRINT_FLAG_ROW_SEP | __PRINT_FLAG_INTERSECT));
+                } else {
+                    // fill the rest of the cell with horizontal row separator connected to left and right cells
+                    try_fail(__print_char(self, config, style, __PRINT_FLAG_ROW_SEP | __PRINT_FLAG_CONN_LEFT | __PRINT_FLAG_CONN_RIGHT));
+                }
+            }
+            
+            x++;
+        }
+    }
+
+    /* determine the ending character for the horizontal line */
+    if (ry == 0) {
+        // line before row starts. for the first row this may be the top border of the table,
+        // for other rows it would be the row separator above the current/upcoming row.
+        if (irow == 0) {
+            try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_TR));
+        } else if (irow >= self->row_count) {
+            // bottom border of the table, after the final row
+            try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_BR));
+        } else {
+            // vertical border with connection to a row sep on the right
+            try_fail(__print_char(self, config, style, __PRINT_FLAG_VBORDER | __PRINT_FLAG_CONN_LEFT));
+        }
+    } else {
+        // line after the row, this should only be called after the final row to draw the bottom border of the table.
+        if (irow == self->row_count - 1) {
+            // this would be the bottom border of the table.
+            // this would be the bottom border of the table.
+            try_fail(__print_char(self, config, style, __PRINT_FLAG_CORNER_BR));
+        } else {
+            return error(CODE_INVALID_PARAM, "cli_table_print: unsupported row index/position for horizontal line: %d at y=%d", irow, ry);
+        }
+    }
+
+    x++;
+
+    if (x != table_width) {
+        warn("__print_hline: row width mismatch: expected %d, printed %d", table_width, x);
+    }
+    
+    try_fail(cli_newline(self->cli->writer, false));
+    return CODE_SUCCESS;
+}
+
+// Get the content of a cell for a specific row and column, taking into account padding, alignment, and text wrapping.
+// fills the out buffer with the content of the cell, including padding and alignment, and returns the number
+// of BYTES written to the out buffer, which may be larger than the number of display characters.
+int __get_cell_content(cli_table_t *self, cli_table_print_config_t *config, cli_table_style_t *style, 
+    slen_t irow, slen_t icol, len_t cw, slen_t ry, slen_t rh, len_t clen, char *out) {
+    int result = 0;
+    // padded width of the cell including horizontal padding
+    len_t pw = cw + (config->cell_pad_x * 2);
+    if (ry < config->cell_pad_y || ry >= rh + config->cell_pad_y) {
+        // fill with padding characters
+        for (; result < pw; result++) {
+            out[result] = ' ';
+        }
+    } else {
+        cli_table_valign_t valign = CLI_TABLE_VALIGN_DEFAULT;
+        if (config->row_align != NULL)
+            valign = config->row_align[irow];
+        divmodu32_result_t divmod = divmodu32(clen, config->text_wrap_len);
+        slen_t tr = 0;
+        slen_t empty_lines = rh - (config->cell_pad_y * 2) - (divmod.quotient + (divmod.remainder > 0 ? 1 : 0));
+
+        if (valign == CLI_TABLE_VALIGN_TOP) {
+            if (ry > divmod.quotient + (divmod.remainder > 0 ? 1 : 0) + config->cell_pad_y - 1) {
+                // fill with padding characters for rows beyond the text wrap, this means that this
+                // cell is not the tallest cell in the row and needs to be padded with empty lines
+                for (; result < pw; result++) {
+                    out[result] = ' ';
+                }
+                return result;
+            } else {
+                tr = ry - config->cell_pad_y;
+            }
+        } else if (valign == CLI_TABLE_VALIGN_BOTTOM) {
+            if (ry < config->cell_pad_y + empty_lines) {
+                // fill with padding characters for rows before the text wrap, this means that this
+                // cell is not the tallest cell in the row and needs to be padded with empty lines
+                for (; result < pw; result++) {
+                    out[result] = ' ';
+                }
+                return result;
+            } else {
+                tr = ry - (config->cell_pad_y + empty_lines);
+            }
+        } else if (valign == CLI_TABLE_VALIGN_MIDDLE) {
+            slen_t top_padding = empty_lines / 2 + config->cell_pad_y;
+            slen_t bottom_padding = empty_lines - empty_lines / 2 + config->cell_pad_y;
+            if (ry < top_padding || ry >= rh - bottom_padding) {
+                for (; result < pw; result++) {
+                    out[result] = ' ';
+                }
+                return result;
+            } else {
+                tr = ry - top_padding;
+            }
+        }
+
+        // if we've reached this point, it should mean the current row is within the text wrap area 
+        // and should be rendered normally. tr should indicate which line of the text wrap we are currently rendering.
+        char text_row[config->text_wrap_len * 4];
+        int extracted = utf8_extract(text_row, self->data + (irow * self->col_count + icol) * self->text_len, tr * config->text_wrap_len, config->text_wrap_len);
+        if (extracted <= 0) {
+            return error(extracted < 0 ? extracted : CODE_INVALID_SIZE, "Failed to extract UTF-8 substring at row %d, col %d, tr %d", irow, icol, tr);
+        }
+
+        cli_table_halign_t halign = CLI_TABLE_HALIGN_DEFAULT;
+        if (config->col_align != NULL) 
+            halign = config->col_align[icol];
+        
+        // calculate the difference between the cell width and the extracted text length
+        slen_t diff = cw - extracted;
+        divmodu32_result_t xp = divmodu32(diff, 2);
+
+        for (slen_t pi = 0; pi < config->cell_pad_x; pi++) {
+            out[pi++] = ' ';
+            result++;
+        }
+
+        if (halign == CLI_TABLE_HALIGN_RIGHT) {
+            // add spaces for right alignment before the text
+            for (slen_t ai = 0; ai < cw - extracted; ai++) {
+                out[ai++] = ' ';
+                result++;
+            }
+        } else if (halign == CLI_TABLE_HALIGN_CENTER) {
+            for (slen_t ai = 0; ai < xp.quotient; ai++) {
+                out[ai++] = ' ';
+                result++;
+            }
+        }
+
+        // current text-index (per display char) within the text_row buffer excluding any padding etc.
+        slen_t ti;
+        // current byte-index within the io buffers, each char can be 1-4 bytes in UTF-8
+        len_t bi = 0;
+        // finally, copy the extracted text into the output buffer
+        for (ti = 0; ti < extracted; ti++) {
+            int read = utf8_read_char(text_row + bi, (char32_t *)(out + bi));
+            if (read < 0) {
+                return error(read, "Failed to read UTF-8 character at row %d, col %d, tr %d", irow, icol, tr);
+            }
+            bi += read;
+            result += read;
+        }
+
+        // add spaces for left/center alignment after the text if necessary
+        if (halign != CLI_TABLE_HALIGN_RIGHT) {
+            for (; ti < cw; ti++) {
+                out[ti] = ' ';
+                result++;
+            }
+        }
+    }
+
+    return result;
+}
+
+code_t cli_table_print(cli_table_t *self, cli_table_print_config_t *config) {
+    validate_not_null(self);
+
+    if (config == NULL) {
+        config = &(cli_table_print_config_t){0};
+    }
+    cli_table_style_t *style = config->style;
+    if (style == NULL) {
+        style = &CLI_TABLE_STYLE();
+    }
+
+    cli_table_style_t *hstyle = config->header_style;
+    if (hstyle == NULL) {
+        hstyle = style;
+    }
+
+    len_t col_width[self->col_count] = {};
+    len_t row_height[self->row_count] = {};
+    len_t cell_len[self->row_count * self->col_count];
+
+    for (slen_t row = 0; row < self->row_count; row++) {
+        row_height[row] = 1;
+        for (slen_t col = 0; col < self->col_count; col++) {
+            char *cell = self->data + (row * self->col_count + col) * self->text_len;
+            len_t clen = cli_display_length(cell, self->text_len, NULL) + config->cell_pad_x * 2;
+            cell_len[row * self->col_count + col] = clen;
+            if (clen > col_width[col]) {
+                if (config->text_wrap_len > 0 && clen > config->text_wrap_len) {
+                    clen = config->text_wrap_len;
+
+                    divmodu32_result_t divmod = divmodu32(clen, config->text_wrap_len);
+                    row_height[row] = MAX(row_height[row], divmod.quotient + (divmod.remainder > 0 ? 1 : 0)) + config->cell_pad_y * 2;
+                }
+                col_width[col] = clen;
+            }
+        }
+    }
+
+    len_t table_width = 0;
+    for (slen_t col = 0; col < self->col_count; col++) {
+        table_width += col_width[col]; 
+
+        if (col > 0 && style->col_sep_char > 0) {
+            table_width += 1; // account for the column separator character
+        }
+    }
+    if (style->border_v > 0) {
+        table_width += 2; // account for the border characters on left/right
+    }
+
+    len_t table_height = 0;
+    for (slen_t row = 0; row < self->row_count; row++) {
+        table_height += row_height[row];
+
+        if (row > 0 && style->row_sep_char > 0) {
+            table_height += 1; // account for the row separator character
+        }
+    }
+    if (style->border_h > 0) {
+        table_height += 2; // account for the border characters on top/bottom
+    }
+
+
+    // begin rendering the table in two loops, first over rows and then over columns within each row
+    // calculating the starting positions and dimensions for each row and column within the table
+    // irow and icol are the current row and column indices being rendered, whereas x and y are the 
+    // current positions within the table's width and height respectively (i.e. pixel coordinates)
+    slen_t irow = 0;
+    slen_t icol = 0;
+    __print_flags_t flags = __PRINT_FLAG_NONE;
+    
+    // ystart is the starting y position for the current row within the table, including any borders or separators
+    len_t ystart = 0;
+    // height of the row including padding but not borders or separators
+    len_t h = row_height[irow];
+    // text height within the cell, excluding padding
+    len_t th = h - (config->cell_pad_y * 2);
+    icol = 0;
+
+    if (style->border_h != NULL && (irow == 0 || irow == self->row_count - 1)) {
+        // add extra height for the top or bottom border row
+        h++;
+    }
+    if (style->row_sep_char != NULL && irow > 0) {
+        // add extra height for the row separator on all except the first row
+        // this means we count the row separator as the first line of the row's height
+        h++;
+    }
+
+    slen_t x = 0;
+    // buffer to hold the content of the current cell row, including padding and alignment, in UTF-8 bytes
+    char cell_content[(self->text_len + (config->cell_pad_x * 2)) * 4];
+
+    for (slen_t irow = 0; irow < self->row_count; irow++) {
+        slen_t ry = 0;
+        slen_t rh = row_height[irow];
+        cli_table_style_t *s = irow == 0 ? hstyle : style;
+
+        // ensure we at least have a horizontal border character for the top row, 
+        // or a row separator character for other rows, else we skip hline drawing
+        if ((irow == 0 && s->border_h != NULL) || (s->row_sep_char != NULL)) {
+            // print the horizontal border for the top row
+            try_fail(__print_hline(self, config, s, irow, ry, table_width, col_width));
+        }
+
+        /* BEGIN CELL CONTENT RENDERING */
+        if (s->border_v != NULL) {
+            // print the vertical border for the current row
+            try_fail(__print_char(self, config, s, __PRINT_FLAG_VBORDER));
+            x++;
+        }
+
+        for (slen_t icol = 0; icol < self->col_count; icol++) {
+            len_t cw = col_width[icol];
+
+            if (icol > 0 && s->col_sep_char != NULL) {
+                // print the column separator for all except the first column
+                try_fail(__print_char(self, config, s, __PRINT_FLAG_COL_SEP));
+                x++;
+            }
+            
+            int content_len = __get_cell_content(self, config, s, irow, icol, cw, ry, rh, cell_len[irow * self->col_count + icol], cell_content);
+
+            if (content_len <= 0) {
+                return error((code_t)content_len, "Failed to get cell content for row %d, column %d, ry %d", irow, icol, ry);
+            }
+
+            // null-terminate the cell content for safety
+            cell_content[content_len] = NEWLINE_CHAR;
+            cell_content[content_len + 1] = STR_TERM;
+            try_fail(cli_put(self->cli, cell_content, content_len));
+            
+            if (icol == self->col_count - 1 && s->border_v != NULL) {
+                // print the vertical border for the last column
+                try_fail(__print_char(self, config, s, __PRINT_FLAG_VBORDER));
+                x++;
+            }
+        }
+
+        if (irow == self->row_count - 1 && ry == (rh - 1) && s->border_h != NULL) {
+            // print the horizontal border for the bottom row
+            try_fail(__print_hline(self, config, s, irow, ry, table_width, col_width));
+        }
+
+        ry++;
+    }
+    
+    return CODE_SUCCESS;
+    
+    // for (len_t y = 0; y < table_height; y++) {
+    //     if (y > ystart + h) {
+    //         //end of the current row
+    //         irow++;
+    //         if (irow < self->row_count) {
+    //             ystart = 0;
+    //             h = row_height[irow];
+    //             // adjust the starting y position and height to account for the row separators
+    //             // and borders so we are only measuring padding and text within the cells
+    //             if (style->border_h != NULL && (irow == 0 || irow == self->row_count - 1)) {
+    //                 h++;
+    //                 ystart++;
+    //                 flags |= __PRINT_FLAG_BORDER;
+    //             }
+    //             if (style->row_sep_char != NULL && irow > 0) {
+    //                 // this should only happen on row boundaries after the first row
+    //                 h++;
+    //                 ystart++;
+    //                 flags |= __PRINT_FLAG_ROW_SEP;
+    //             }
+    //         }
+    //     }
+        
+    //     // starting x position for the current cell within the table row
+    //     len_t xstart = 0;
+    //     // width of the column, including padding but not borders or separators
+    //     len_t w = col_width[icol];
+    //     // text width within the cell, excluding padding
+    //     len_t tw = w - 2 * config->cell_pad_x; 
+        
+    //     for (len_t x = 0; x < table_width; x++) {
+    //         // Process each column if needed
+    //         flags = __PRINT_FLAG_NONE;
+    //         char *cell_char = NULL;
+
+
+    //         if (x >= xstart + w) {
+    //             icol++;
+    //             if (icol < self->col_count) {
+    //                 w = col_width[icol];
+    //                 tw = w - 2 * config->cell_pad_x;
+    //                 xstart = x;
+
+    //                 if (style->col_sep_char != NULL && icol > 0) {
+    //                     // this should only happen on column boundaries after the first column
+    //                     flags |= __PRINT_FLAG_COL_SEP;
+    //                     // move the starting x position to account for the column separator
+    //                     // so we are only measuring padding and text within the cell
+    //                     xstart++;
+    //                 }
+    //             } else {
+    //                 error(CODE_OVERFLOW, "cli_table_print: Column index: %d out of bounds", icol);
+    //                 break;
+    //             }
+    //         }
+            
+    //         // cx is the column-relative x position within the current cell,
+    //         // including padding but not borders or separators
+    //         len_t cx = x - xstart;
+    //         // tx is the text-relative x position within the cell, excluding padding
+    //         int tx = cx - config->cell_pad_x; 
+
+    //         // determine the print flags for the current cell based on its position and table style
+    //         if (style->border_v != NULL && (x == 0 || x == table_width - 1)) {
+    //             // current cell is part of the vertical border, either left or right edge of the table
+    //             flags |= __PRINT_FLAG_BORDER;
+
+    //             if (y > 0) {
+    //                 // connects to another border cell above
+    //                 flags |= __PRINT_FLAG_CONN_TOP;
+    //             }
+    //             if (y < table_height - 1) {
+    //                 // connects to another border cell below
+    //                 flags |= __PRINT_FLAG_CONN_BOTTOM;
+    //             } 
+
+    //             // row separator connections
+    //             if (has_flag(flags, __PRINT_FLAG_ROW_SEP)) {
+    //                 if (x == 0 && style->border_vr != NULL) {
+    //                     // left vertical border that connects to a row on the right
+    //                     flags |= __PRINT_FLAG_CONN_RIGHT;
+    //                 } else if (x == table_width - 1 && style->border_vl != NULL) {
+    //                     // right vertical border that connects to a row on the left
+    //                     flags |= __PRINT_FLAG_CONN_LEFT;
+    //                 }
+    //             }
+    //             // border corners
+    //             if (style->border_h != NULL) {
+    //                 if (x == 0 && y == 0 && style->border_tl != NULL) {
+    //                     // top-left corner of the table
+    //                     flags |= __PRINT_FLAG_CONN_RIGHT;
+    //                 } else if (x == table_width - 1 && y == 0 && style->border_tr != NULL) {
+    //                     // top-right corner of the table
+    //                     flags |= __PRINT_FLAG_CONN_LEFT;
+    //                 } else if (x == 0 && y == table_height - 1 && style->border_bl != NULL) {
+    //                     // bottom-left corner of the table
+    //                     flags |= __PRINT_FLAG_CONN_RIGHT;
+    //                 } else if (x == table_width - 1 && y == table_height - 1 && style->border_br != NULL) {
+    //                     // bottom-right corner of the table
+    //                     flags |= __PRINT_FLAG_CONN_LEFT;
+    //                 }
+    //             }
+
+    //             cell_char = __get_print_char(self, config, style, flags);
+    //         } else if (style->border_h != NULL && (y == 0 || y == table_height - 1)) {
+    //             // current cell is part of the horizontal border, either top or bottom edge of the table
+    //             flags |= __PRINT_FLAG_BORDER;
+
+    //             if (x > 0) {
+    //                 // connects to another border cell to the left
+    //                 flags |= __PRINT_FLAG_CONN_LEFT;
+    //             }
+    //             if (x < table_width - 1) {
+    //                 // connects to another border cell to the right
+    //                 flags |= __PRINT_FLAG_CONN_RIGHT;
+    //             }
+                
+    //             // column separator connections
+    //             if (has_flag(flags, __PRINT_FLAG_COL_SEP)) {
+    //                 if (y == 0 && style->border_hb != NULL) {
+    //                     // top horizontal border that connects to a column below
+    //                     flags |= __PRINT_FLAG_CONN_BOTTOM;
+    //                 } else if (y == table_height - 1 && style->border_ht != NULL) {
+    //                     // bottom horizontal border that connects to a column above
+    //                     flags |= __PRINT_FLAG_CONN_TOP;
+    //                 }
+    //             }
+    //             // border corners
+    //             if (style->border_v != NULL) {
+    //                 if (x == 0 && y == 0 && style->border_tl != NULL) {
+    //                     // top-left corner of the table
+    //                     flags |= __PRINT_FLAG_CONN_BOTTOM;
+    //                 } else if (x == table_width - 1 && y == 0 && style->border_tr != NULL) {
+    //                     // top-right corner of the table
+    //                     flags |= __PRINT_FLAG_CONN_BOTTOM;
+    //                 } else if (x == 0 && y == table_height - 1 && style->border_bl != NULL) {
+    //                     // bottom-left corner of the table
+    //                     flags |= __PRINT_FLAG_CONN_TOP;
+    //                 } else if (x == table_width - 1 && y == table_height - 1 && style->border_br != NULL) {
+    //                     // bottom-right corner of the table
+    //                     flags |= __PRINT_FLAG_CONN_TOP;
+    //                 }
+    //             }
+
+    //             cell_char = __get_print_char(self, config, style, flags);
+    //         } else if (has_flag(flags, __PRINT_FLAG_COL_SEP)) {
+    //             // this is a column separator char
+    //             flags |= __PRINT_FLAG_CONN_TOP;
+    //             flags |= __PRINT_FLAG_CONN_BOTTOM;
+    //             if (has_flag(flags, __PRINT_FLAG_ROW_SEP)) {
+    //                 // this is a row_separator at the intersection of a column separator
+    //                 flags |= __PRINT_FLAG_CONN_LEFT;
+    //                 flags |= __PRINT_FLAG_CONN_RIGHT;
+    //             }
+
+    //             cell_char = __get_print_char(self, config, style, flags);
+    //         } else if (has_flag(flags, __PRINT_FLAG_ROW_SEP)) {
+    //             // this is a row separator char
+    //             flags |= __PRINT_FLAG_CONN_LEFT;
+    //             flags |= __PRINT_FLAG_CONN_RIGHT;
+    //             if (has_flag(flags, __PRINT_FLAG_COL_SEP)) {
+    //                 // this is a row_separator at the intersection of a column separator
+    //                 flags |= __PRINT_FLAG_CONN_TOP;
+    //                 flags |= __PRINT_FLAG_CONN_BOTTOM;
+    //             }
+
+    //             cell_char = __get_print_char(self, config, style, flags);
+    //         } else { 
+    //             if (cx < config->cell_pad_x || cx >= (w - config->cell_pad_x)) {
+    //                 // this is within the horizontal padding area of the cell
+    //                 if (flags != __PRINT_FLAG_NONE) {
+    //                     warn("Cell padding area has unexpected flags set: %u", flags);
+    //                 }
+    //                 cell_char = style->padding_char;
+    //             } else {
+    //                 // this is within the content area of the cell
+    //                 if (flags != __PRINT_FLAG_NONE) {
+    //                     warn("Cell content area has unexpected flags set: %u", flags);
+    //                 }
+    //                 if (tx < 0) {
+    //                     warn("Text-relative x position is negative: %d", tx);
+    //                 } else if (cx >= (w - config->cell_pad_x)) {
+    //                     warn("Text-relative x position exceeds cell content width: %d", tx);
+    //                 } else if (tx >= tw) {
+    //                     cell_char = style->empty_char;
+    //                 } else {
+    //                     cell_char = self->data + (irow * self->col_count * self->text_len) + (icol * self->text_len) + tx;
+    //                 }
+    //             }
+    //         }
+
+    //         if (cell_char == NULL) {
+    //             warn("Cell character is null, using empty_char instead");
+    //             cell_char = style->empty_char;
+    //         }
+
+    //         try_fail(cli_write(self->cli->writer, false, false, cell_char));
+
+    //         // size_t cell_char_len = strlen((char*)&cell_char);
+
+    //         // if (cell_char_len == 1) {
+    //         //     cli_putc(self->cli, cell_char);
+    //         // } else {
+    //         //     cli_put(self->cli, &cell_char, cell_char_len);
+    //         // }
+    //     }
+
+    //     try_fail(cli_newline(self->cli->writer, false));
+    // }
+
+    
+    return CODE_SUCCESS;
+}
+
+code_t cli_table_dispose(cli_table_t *self) {
+    validate_not_null(self);
+    if (self->data != NULL) {
+        mem->free(self->data);
+        self->data = NULL;
+    }
+    self->cli = NULL;
+    self->row_count = 0;
+    self->col_count = 0;
+    self->text_len = 0;
+    return CODE_SUCCESS;
+}
+
+
+
+
+
+int cli_display_length(const char *s, int max_len, int *out_bytes) {
+    if (s == NULL)
+        return 0;
+
+    bool in_ansi = false;
+    int b = 0;
+	int len;
+	int display_len = 0;
+
+	for (; *s != 0 && max_len > 0; s += len, max_len -= len) {
+        if (*s == ANSI_ESCAPE_CHAR) {
+            // ANSI_ESCAPE marks the beginning of an ANSI escape sequence.
+            in_ansi = true; 
+            s++;
+            continue;
+        }
+        if (in_ansi) {
+            // Skip over characters in the ANSI escape sequence until we find a letter.
+            if ((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z')) {
+                in_ansi = false;
+            }
+            s++;
+            continue;
+        }
+        
+        // if we are not in an ANSI escape sequence, process the character for display length.
+		len = utf8_validate_cz(s);
+
+		if (len == 0)
+			break;
+		else
+			b += len;
+
+		if (max_len > 0 && b >= max_len)
+			break;
+		
+		display_len++;
+
+		if (max_len < 0 && display_len >= -max_len)
+			break;
+	}
+
+	if (out_bytes)
+		*out_bytes = b;
+    
+	return display_len;
 }
 
 code_t cli_init(cli_t *cli, cli_reader_t *reader, cli_writer_t *writer) {

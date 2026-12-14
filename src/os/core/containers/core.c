@@ -260,7 +260,7 @@ static int container_prealloc_values(container_t *self, bool overwrite_existing)
                     }
                     container_item_t *item = container_get_item(self, i);
                     if (item->value == NULL) {
-                        item->value = init_values + (count * item_size);
+                        item->value = init_values + (allocd * item_size);
                         set_flags(item->flags, CONTAINER_ITEM_FLAG_PREALLOCD, true);
                         allocd++;
                     }

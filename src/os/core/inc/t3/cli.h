@@ -18,6 +18,7 @@
 /******** ANSI *********/
 // https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
 
+#define ANSI_ESCAPE_CHAR '\033'
 #define ANSI_ESCAPE "\033"
 #define ANSI_CSI "[" 
 #define ANSI_DCS "P"
@@ -173,7 +174,6 @@ typedef struct {
 #define CLI_WRITER_CONFIG(...) CONFIG(cli_writer_config_t, CLI_WRITER_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
-
 typedef enum {
     CLI_ARG_FLAG_NONE = 0,
     CLI_ARG_FLAG_REQUIRED = 1,
@@ -261,6 +261,102 @@ typedef struct __cli_cmd {
     impl_t impl;
 } cli_cmd_t;
 
+
+typedef enum {
+    CLI_TABLE_HALIGN_LEFT,
+    CLI_TABLE_HALIGN_CENTER,
+    CLI_TABLE_HALIGN_RIGHT,
+    CLI_TABLE_HALIGN_DEFAULT = CLI_TABLE_HALIGN_LEFT,
+} cli_table_halign_t;
+
+typedef enum {
+    CLI_TABLE_VALIGN_TOP,
+    CLI_TABLE_VALIGN_MIDDLE,
+    CLI_TABLE_VALIGN_BOTTOM,
+    CLI_TABLE_VALIGN_DEFAULT = CLI_TABLE_VALIGN_TOP
+} cli_table_valign_t;
+
+typedef struct __cli_table {
+    cli_t *cli;
+    // maximum length of text each cell in the table can hold including the null terminator
+    len_t text_len;
+    slen_t row_count;
+    slen_t col_count;
+    bool __data_allocd;
+    char *data;
+} cli_table_t;
+
+typedef struct {
+    char *border_h; // horizontal border straight character
+    char *border_ht; // horizontal border with top col connection
+    char *border_hb; // horizontal border with bottom col connection
+    char *border_v; // vertical border straight character
+    char *border_vl; // vertical border with left row connection
+    char *border_vr; // vertical border with right row connection
+    char *border_tl; // top-left corner
+    char *border_tr; // top-right corner
+    char *border_bl; // bottom-left corner
+    char *border_br; // bottom-right corner
+    char *row_sep_char; // character to use for row separators that don't intersect with other borders
+    char *col_sep_char; // character to use for column separators that don't intersect with other borders
+    char *cell_intersect; // character to use for intersections of four cells
+    char *padding_char; // character to use for padding areas within cells (e.g., spaces around text)
+    char *empty_char; // character to use for empty cells areas, where text would otherwise be 
+} cli_table_style_t;
+#define __CLI_TABLE_STYLE_FULL_GRID \
+    .border_h = "─", \
+    .border_ht = "─", \
+    .border_hb = "─", \
+    .border_v = "│", \
+    .border_vl = "│", \
+    .border_vr = "│", \
+    .row_sep_char = "-", \
+    .col_sep_char = "|", \
+    .cell_intersect = "┼", \
+    .border_tl = "┌", \
+    .border_tr = "┐", \
+    .border_bl = "└", \
+    .border_br = "┘", \
+    .padding_char = " ", \
+    .empty_char = " "
+#define __CLI_TABLE_STYLE_DEFAULT \
+    .border_h = NULL, \
+    .border_ht = NULL, \
+    .border_hb = NULL, \
+    .border_v = NULL, \
+    .border_vl = NULL, \
+    .border_vr = NULL, \
+    .row_sep_char = NULL, \
+    .col_sep_char = NULL, \
+    .cell_intersect = NULL, \
+    .border_tl = NULL, \
+    .border_tr = NULL, \
+    .border_bl = NULL, \
+    .border_br = NULL, \
+    .padding_char = " ", \
+    .empty_char = " "
+#define CLI_TABLE_STYLE(...) CONFIG(cli_table_style_t, __CLI_TABLE_STYLE_DEFAULT OPT_VARGS(__VA_ARGS__))
+#define CLI_TABLE_STYLE_FULL_GRID(...) CONFIG(cli_table_style_t, __CLI_TABLE_STYLE_FULL_GRID OPT_VARGS(__VA_ARGS__))
+
+typedef struct {
+    slen_t cell_pad_x;
+    slen_t cell_pad_y;
+    cli_table_halign_t *col_align;
+    cli_table_valign_t *row_align;
+    len_t text_wrap_len;
+    cli_table_style_t *style;
+    cli_table_style_t *header_style;
+} cli_table_print_config_t;
+#define CLI_TABLE_PRINT_CONFIG_DEFAULT \
+    .cell_pad_x = 1, \
+    .cell_pad_y = 0, \
+    .col_align = NULL, \
+    .row_align = NULL, \
+    .text_wrap_len = 0, \
+    .style = NULL, \
+    .header_style = NULL
+#define CLI_TABLE_PRINT_CONFIG(...) CONFIG(cli_table_print_config_t, CLI_TABLE_PRINT_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+
 // TODO: options to handle without events, update/poll based processing?
 typedef struct __cli_reader {
     cli_t *cli;
@@ -329,21 +425,24 @@ extern cli_heading_t cli_heading3;
 ansi_style_t *ansi_style_take();
 void ansi_style_init(ansi_style_t *style);
 void ansi_style_set(ansi_style_t *style, const char *mode, const char *fg_color, const char *bg_color);
+code_t ansi_style_create_revert(ansi_style_t *style, char revert_buf[16]);
 char *ansi_style_revert(ansi_style_t *style, ansi_style_t *revert_to);
 char *ansi_style_revert_mode(ansi_style_t *style);
 void ansi_style_reset(ansi_style_t *style);
 void ansi_style_dispose(ansi_style_t *style);
 
 
-void ansi_log_init(ansi_log_t *self, cli_writer_t *cli, bool auto_newline, bool auto_flush);
+code_t ansi_log_init(ansi_log_t *self, cli_writer_t *cli, bool auto_newline, bool auto_flush);
 void ansi_log_reset(ansi_log_t *self);
-void ansi_log_style_begin(ansi_log_t *self, const char *mode, const char *fg_color, const char *bg_color);
-void ansi_log_style_end(ansi_log_t *self);
-void ansi_log_style_print(ansi_log_t *self, char *format, const char *mode, const char *fg_color, const char *bg_color, ...);
-void ansi_log_style_printv(ansi_log_t *self, char *format, const char *mode, const char *fg_color, const char *bg_color, va_list valist);
-void ansi_log_print(ansi_log_t *self, char *text);
-void ansi_log_printf(ansi_log_t *self, char *format, ...);
-void ansi_log_printv(ansi_log_t *self, char *format, va_list valist);
+code_t ansi_log_style_begin(ansi_log_t *self, const char *mode, const char *fg_color, const char *bg_color);
+code_t ansi_log_style_end(ansi_log_t *self);
+code_t ansi_log_style_print(ansi_log_t *self, char *format, const char *mode, const char *fg_color, const char *bg_color, ...);
+code_t ansi_log_style_printv(ansi_log_t *self, char *format, const char *mode, const char *fg_color, const char *bg_color, va_list valist);
+code_t ansi_log_print(ansi_log_t *self, char *text);
+code_t ansi_log_printf(ansi_log_t *self, char *format, ...);
+code_t ansi_log_printv(ansi_log_t *self, char *format, va_list valist);
+code_t ansi_log_putc(ansi_log_t *self, char c);
+code_t ansi_log_put(ansi_log_t *self, void *c, len_t len);
 code_t ansi_log_flush(ansi_log_t *self, bool add_newline);
 
 
@@ -353,15 +452,14 @@ void md_writev(md_writer_t *md, char *format, va_list valist);
 
 
 code_t cli_writer_init(cli_writer_t *cli, stream_t *stream, cli_writer_config_t *args);
-void cli_newline(cli_writer_t *cli, bool terminate);
-void cli_heading(cli_writer_t *cli, cli_heading_t *heading, bool terminate, char *format, va_list valist);
-void cli_putc(ansi_log_t *self, char c);
-void cli_put(ansi_log_t *self, void *c, len_t len);
-void cli_write(cli_writer_t *cli, bool newline, bool terminate, char *format, ...);
-void cli_writev(cli_writer_t *cli, bool newline, bool terminate, char *format, va_list valist);
+code_t cli_newline(cli_writer_t *cli, bool terminate);
+code_t cli_heading(cli_writer_t *cli, cli_heading_t *heading, bool terminate, char *format, va_list valist);
+code_t cli_write(cli_writer_t *cli, bool newline, bool terminate, char *format, ...);
+code_t cli_writev(cli_writer_t *cli, bool newline, bool terminate, char *format, va_list valist);
+code_t cli_put(cli_t *self, void *c, len_t len);
+code_t cli_putc(cli_t *self, char c);
 void cli_writer_dispose(cli_writer_t *self);
 code_t cli_writer_create_log(cli_writer_t *self, icli_log_writer_t *log_writer, log_config_t *log_config);
-
 code_t cli_reader_init(cli_reader_t *self, stream_t *input_stream, cli_reader_config_t *config);
 code_t cli_reader_update(cli_reader_t *self);
 code_t cli_reader_parse_msg(cli_reader_t *self, char *cmd, cli_msg_t *out_cmd);
@@ -382,7 +480,33 @@ code_t cli_cmd_get_bool(cli_cmd_t *cmd, const char *long_name, const char *short
 code_t cli_cmd_get_float(cli_cmd_t *cmd, const char *long_name, const char *short_name, float *out_value, float def_value);
 void cli_cmd_dispose(cli_cmd_t *cmd);
 
+
+code_t cli_table_init(cli_table_t *self, cli_t *cli, slen_t row_count, slen_t col_count, len_t text_len, char *data);
+code_t cli_table_write_cell(cli_table_t *self, slen_t row, slen_t col, const char *text, ansi_style_t *style);
+// Parse a row of text into the table, splitting it into cells based on delimiters.
+code_t cli_table_row_parse(cli_table_t *self, slen_t row, ansi_style_t *style, char delimiter, const char *text);
+code_t cli_table_row_parsef(cli_table_t *self, slen_t row, ansi_style_t *style, char delimiter, const char *format, ...);
+code_t cli_table_row_parsev(cli_table_t *self, slen_t row, ansi_style_t *style, char delimiter, const char *format, va_list args);
+code_t cli_table_write_row(cli_table_t *self, slen_t row, const char **text, ansi_style_t *style);
+code_t cli_table_write_col(cli_table_t *self, slen_t col, const char **text, ansi_style_t *style);
+code_t cli_table_print(cli_table_t *self, cli_table_print_config_t *config);
+code_t cli_table_dispose(cli_table_t *self);
+
+
 code_t cli_init(cli_t *cli, cli_reader_t *reader, cli_writer_t *writer);
+/*
+ * Compute the display length (number if visible characters) of a UTF-8 string.
+ * This function works similarly to utf8_display_length, but is provided for CLI-specific usage,
+ * and will ignore any ANSI escape sequences or other non-visible or terminal related characters.
+ *
+ * @max_len: If positive, limits the number of bytes to consider from the string.
+ *                If negative, limits the number of visible characters to count.
+ *                If zero, the display length will expect a terminated string.
+ * @out_bytes: If non-NULL, will be set to the number of bytes processed from the string.
+ *
+ * This function assumes input is valid UTF-8, optionally containing ANSI escape sequences.
+ */
+int cli_display_length(const char *s, int max_len, int *out_bytes);
 void cli_dispose(cli_t *cli);
 
 

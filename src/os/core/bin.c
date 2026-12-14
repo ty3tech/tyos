@@ -1233,40 +1233,29 @@ len_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
             // TODO: same as truncate? just return up to the end?
             size = self->data->size - self->pos;
         } else if (self->bounds_behavior == DATABOUNDS_WRAP) {
-            len_t avail = minu32(self->pos - self->data->size, self->len);
-            len_t ncpy = 0;
-            len_t total_read = 0;
-            if (avail > 0) {
-                // there is [ncpy] space available at the end of the buffer
-                // read that first before wrapping around
-                ncpy = minu32(avail, size);
-                MEMCCPY(pvalue, self->data->buf + self->pos, ncpy, self->data->size);
+            // len is left alone here, as in the plain read below: whoever owns the reader
+            // tracks how much is unread (ring_buffer_t does, for one)
+            if (size > self->len) {
+                warn("bin_reader requested %u bytes, but only %u remain after wrapping", size, self->len);
+                size = self->len;
+            }
+
+            // read what is left before the end of the buffer, then the rest from the start
+            len_t avail = self->pos < self->data->size ? self->data->size - self->pos : 0;
+            len_t ncpy = minu32(avail, size);
+            if (ncpy > 0) {
+                MEMCPY(pvalue, self->data->buf + self->pos, ncpy);
                 pvalue += ncpy;
                 self->pos += ncpy;
-                self->len -= ncpy;
-                total_read += ncpy;
-            } 
-
-            if ((self->len - ncpy) < (size - ncpy)) {
-                ncpy = self->len - ncpy;
-                warn("bin_reader requested %u bytes, but only %u remain after wrapping", size, ncpy);
-            } else {
-                ncpy = minu32(size - ncpy, (self->len - ncpy));
             }
 
-            if (ncpy > 0) {
-                // data remains after wrapping, write the remainder
-                MEMCCPY(pvalue, self->data->buf, ncpy, self->data->size);
-                self->pos = ncpy;
-                self->len -= ncpy;
-                total_read += ncpy;
-            } else {
-                // shouldn't reach this, means our initial calculation was wrong
-                warn("no data remains after wrapping buffer in bin_write");
+            len_t rem = size - ncpy;
+            if (rem > 0) {
+                MEMCPY(pvalue, self->data->buf, rem);
+                self->pos = rem;
             }
-            
-            // TODO: allow len to be managed externally? assume its a ringbuf or something?
-            return total_read;
+
+            return size;
         } else if (self->bounds_behavior == DATABOUNDS_TRUNCATE) {
             size = self->data->size - self->pos;
         } else {
@@ -1516,7 +1505,7 @@ code_t bin_write(bin_writer_t *self, void *pvalue, len_t size) {
                 // }
             } else if (self->bounds_behavior == DATABOUNDS_WRAP) {
                 // TODO: implement DATA_DIRECTION_REVERSE
-                len_t avail = self->pos - self->data->size;
+                len_t avail = self->pos < self->data->size ? self->data->size - self->pos : 0;
                 len_t ncpy = 0;
                 if (avail > 0) {
                     // there is [ncpy] space available at the end of the buffer

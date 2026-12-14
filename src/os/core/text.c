@@ -131,41 +131,6 @@ void text_store_dispose(text_store_t *store) {
 
 
 
-
-
-/*
- * Unicode helper functions
- *
- * These are taken from the ccan/charset module and customized a bit.
- * Putting them here means the compiler can (choose to) inline them,
- * and it keeps ccan/json from having a dependency.
- */
-
-/*
- * Type for Unicode codepoints.
- * We need our own because wchar_t might be 16 bits.
- */
-
-/*
- * Validate a single UTF-8 character starting at @s.
- * The string must be null-terminated.
- *
- * If it's valid, return its length (1 thru 4).
- * If it's invalid or clipped, return 0.
- *
- * This function implements the syntax given in RFC3629, which is
- * the same as that given in The Unicode Standard, Version 6.0.
- *
- * It has the following properties:
- *
- *  * All codepoints U+0000..U+10FFFF may be encoded,
- *    except for U+D800..U+DFFF, which are reserved
- *    for UTF-16 surrogate pair encoding.
- *  * UTF-8 byte sequences longer than 4 bytes are not permitted,
- *    as they exceed the range of Unicode.
- *  * The sixty-six Unicode "non-characters" are permitted
- *    (namely, U+FDD0..U+FDEF, U+xxFFFE, and U+xxFFFF).
- */
 int utf8_validate_cz(const char *s) {
 	unsigned char c = *s++;
 	
@@ -219,7 +184,6 @@ int utf8_validate_cz(const char *s) {
 	}
 }
 
-/* Validate a null-terminated UTF-8 string. */
 bool utf8_validate(const char *s) {
 	int len;
 	
@@ -232,13 +196,7 @@ bool utf8_validate(const char *s) {
 	return true;
 }
 
-/*
- * Read a single UTF-8 character starting at @s,
- * returning the length, in bytes, of the character read.
- *
- * This function assumes input is valid UTF-8,
- * and that there are enough characters in front of @s.
- */
+
 int utf8_read_char(const char *s, char32_t *out) {
 	const unsigned char *c = (const unsigned char*) s;
 	
@@ -269,14 +227,7 @@ int utf8_read_char(const char *s, char32_t *out) {
 	}
 }
 
-/*
- * Write a single UTF-8 character to @s,
- * returning the length, in bytes, of the character written.
- *
- * @unicode must be U+0000..U+10FFFF, but not U+D800..U+DFFF.
- *
- * This function will write up to 4 bytes to @out.
- */
+
 int utf8_write_char(char32_t unicode, char *out) {
 	unsigned char *o = (unsigned char*) out;
 	
@@ -307,12 +258,7 @@ int utf8_write_char(char32_t unicode, char *out) {
 	}
 }
 
-/*
- * Compute the Unicode codepoint of a UTF-16 surrogate pair.
- *
- * @uc should be 0xD800..0xDBFF, and @lc should be 0xDC00..0xDFFF.
- * If they aren't, this function returns false.
- */
+
 bool utf8_from_surrogate_pair(uint16_t uc, uint16_t lc, char32_t *unicode) {
 	if (uc >= 0xD800 && uc <= 0xDBFF && lc >= 0xDC00 && lc <= 0xDFFF) {
 		*unicode = 0x10000 + ((((char32_t)uc & 0x3FF) << 10) | (lc & 0x3FF));
@@ -322,11 +268,7 @@ bool utf8_from_surrogate_pair(uint16_t uc, uint16_t lc, char32_t *unicode) {
 	}
 }
 
-/*
- * Construct a UTF-16 surrogate pair given a Unicode codepoint.
- *
- * @unicode must be U+10000..U+10FFFF.
- */
+
 void utf8_to_surrogate_pair(char32_t unicode, uint16_t *uc, uint16_t *lc) {
 	char32_t n;
 	
@@ -335,4 +277,72 @@ void utf8_to_surrogate_pair(char32_t unicode, uint16_t *uc, uint16_t *lc) {
 	n = unicode - 0x10000;
 	*uc = ((n >> 10) & 0x3FF) | 0xD800;
 	*lc = (n & 0x3FF) | 0xDC00;
+}
+
+int utf8_display_length(const char *s, int max_len, int *out_bytes) {
+	if (s == NULL)
+		return 0;
+		
+	int b = 0;
+	int len;
+	int display_len = 0;
+
+	for (; *s != 0 && max_len > 0; s += len, max_len -= len) {
+		len = utf8_validate_cz(s);
+
+		if (len == 0)
+			break;
+		else
+			b += len;
+
+		if (max_len > 0 && b >= max_len)
+			break;
+		
+		display_len++;
+
+		if (max_len < 0 && display_len >= -max_len)
+			break;
+	}
+
+	if (out_bytes)
+		*out_bytes = b;
+	
+	return display_len;
+}
+
+
+int utf8_extract(char *dst, const char *src, int start, int max_chars) {
+	if (src == NULL || start < 0 || max_chars < 0)
+		return CODE_INVALID_ARGS;
+
+	int char_index = 0;
+	int chars_extracted = 0;
+	const char *s = src;
+	char *d = dst;
+
+	/* Skip characters until reaching the start index */
+	while (*s != 0 && char_index < start) {
+		int len = utf8_validate_cz(s);
+		if (len == 0)
+			return -1;
+		s += len;
+		char_index++;
+	}
+
+	/* Extract up to max_chars characters */
+	while (*s != 0 && chars_extracted < max_chars) {
+		int len = utf8_validate_cz(s);
+		if (len == 0)
+			break;
+		if (d)
+			for (int i = 0; i < len; i++)
+				*d++ = s[i];
+		s += len;
+		chars_extracted++;
+	}
+
+	if (d)
+		*d = 0;
+
+	return chars_extracted;
 }
