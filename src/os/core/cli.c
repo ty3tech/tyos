@@ -11,6 +11,10 @@
 
 #if OS_CAPS(CORE_CLI)
 
+#if OS_CAPS(CORE_MARKDOWN)
+#include "t3/lib/nanoprintf.h"
+#endif
+
 #define __CLI_MIN_WIDTH 32
 
 static pool_t __cli_msg_pool;
@@ -525,7 +529,11 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
     const char *link_url_end = NULL;
     const char *content_start = NULL;
     bool end_of_msg = false;
-    
+
+    // TODO: npf functions/types are no longer exposed through stream.h, they were
+    // awkwardly placed there and if npf is to be included elsewhere, "stream" shouldn't be the
+    // source of truth for it... need to either abstract the npf_begin_stream function, 
+    // or provide proper headers for npf, rather than relying on stream.h.
     npf_bufputc_ctx_t bufputc_ctx;
     npf_cnt_putc_ctx_t cntputc_ctx;
 
@@ -960,6 +968,11 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
             
             // FORMAT CHAR
             } else if (in == '%') {
+                // TODO: npf_format_cnt was a custom function based on the nanoprintf npf_format function  
+                // (now npf_vpprintf?) it handled just the extraction for the next variable argument 
+                // and returned the end pointer of the format specifier. since updating npf, this code was 
+                // overwritten and needs to be brought back, or an alternative approach should be used 
+                // to handle format specifiers correctly.
                 const char *end = npf_format_cnt(&bufputc_ctx, &cntputc_ctx, p, valist);
                 if (p == end) {
                     // failed to format, just print the char
