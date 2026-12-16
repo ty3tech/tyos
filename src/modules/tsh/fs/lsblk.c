@@ -56,7 +56,6 @@ static code_t __fs_lsblk_cmd_invoke(impl_t impl) {
     
     try_cleanup(cli_table_row_parse(&table, row++, style, '\t', "NAME\tADDR\tSIZE\tPERM\tTYPE\tMOUNT"));
 
-    // cli_write(self->cmd->cli->writer, true, true, "NAME\t\tADDR\t\tSIZE\t\tPERM\t\tTYPE\t\tMOUNT");
 
     for (int i = 0; i < sys.board->storage_device_count; i++) {
         storage_device_t *dev = &sys.board->storage_devices[i];
@@ -71,19 +70,12 @@ static code_t __fs_lsblk_cmd_invoke(impl_t impl) {
 
         const char *perm = bin(&dev->permissions, 6, CFG_SYS_BYTE_ORDER, CFG_SYS_BIT_ORDER);
         try_cleanup(cli_table_row_parsef(&table, row++, style, '\t', "%s\t0x%x\t%i\t%s\t%s\t%s", dev->name, dev->base_addr, dev_size, perm, storage_device_type_to_string(dev->device_type), "/"));
-        // cli_write(self->cmd->cli->writer, true, true, "%s\t\t0x%x\t%i\t\t%s\t%s\t%s", dev->name, dev->base_addr, dev_size, perm, storage_device_type_to_string(dev->device_type), "/");
 
         for (int ip = 0; ip < dev->partition_count; ip++) {
             storage_partition_t *part = &dev->partitions[ip];
             // print or process the partition information here
             perm = bin(&part->permissions, 4, CFG_SYS_BYTE_ORDER, CFG_SYS_BIT_ORDER);
 
-            // storage_addr_t start_addr = storage_bounds_start_addr(&part->bounds);
-            // if (start_addr.addressing == STORAGE_ADDRESSING_ABSOLUTE) {
-            //     rel_start_addr = storage_addr_to_rel(&start_addr);
-            // } else {
-            //     rel_start_addr = start_addr.ptr;
-            // }
             ansi_style_reset(style);
 
             try_cleanup(cli_table_row_parsef(&table, row++, style, '\t', "|-%s\t0x%x\t%i\t%s\tpart\t%s", part->name, part->bounds.start, part->size, perm, "/"));

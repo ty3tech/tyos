@@ -55,7 +55,7 @@ static void *__http_server_on_req(event_args_t *eargs) {
     
     if (req->base.content_len > 0) {
         len_t tx = 0;
-        try(stream_transfer_all(&client->req.base.content, def_log_stream(), &tx));
+        try(stream_copy_all(&client->req.base.content, def_log_stream(), &tx));
 
         if (tx == 0) {
             error(CODE_STREAM_NOT_READABLE, "failed to write request content to log stream");

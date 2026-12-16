@@ -102,6 +102,15 @@ cfg:
                 type: int
                 default: 1
                 desc: default UART0 RX pin, normally to use communicating with debugger
+        fs:
+            FSTAB:
+                type: bool
+                default: true
+                desc: whether or not to use the filesystem table (fstab) for mounting filesystems
+            AUTOMOUNT:
+                type: bool
+                default: true
+                desc: whether or not to automatically mount the filesystem, if detected, during system startup
         INIT_UART_PINS:
             type: bool
             default: false

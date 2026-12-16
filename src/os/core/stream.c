@@ -208,6 +208,10 @@ WEAK code_t stream_init(stream_t *self, stream_config_t *cfg) {
     self->output = NULL;
     self->begin_op = __stream_begin_op;
     self->end_op = __stream_end_op;
+    // TODO: leave NULL any function pointers that are not explicitly implemented for this stream type
+    // and encourage calls to go through the public API functions like stream_can_read, stream_can_write, etc.
+    // which will determine the correct course.
+    // Defaulting these to NULL will likely break code in other areas that expect these capabilities to be present.
     self->can_read = __stream_can_read;
     self->can_write = __stream_can_write;
     self->can_seek = __stream_can_seek;
@@ -240,6 +244,97 @@ WEAK code_t stream_init(stream_t *self, stream_config_t *cfg) {
 #endif
     return CODE_SUCCESS;
 }
+
+
+bool stream_can_read(stream_t *stream) {
+    if (stream == NULL) {
+        return false;
+    }
+    if (stream->can_read != NULL && stream->can_read != stream_can_read) {
+        return stream->can_read(stream);
+    } else {
+        // infer from stream caps
+        return has_all_flags(stream->cfg.caps, STREAM_CAPS_READ);
+    }
+}
+
+bool stream_can_write(stream_t *stream) {
+    if (stream == NULL) {
+        return false;
+    }
+    if (stream->can_write != NULL && stream->can_write != stream_can_write) {
+        return stream->can_write(stream);
+    } else {
+        // infer from stream caps
+        return has_all_flags(stream->cfg.caps, STREAM_CAPS_WRITE);
+    }
+}
+
+bool stream_can_seek(stream_t *stream, stream_channel_t channel) {
+    if (stream == NULL) {
+        return false;
+    }
+    if (stream->can_seek != NULL && stream->can_seek != stream_can_seek) {
+        return stream->can_seek(stream, channel);
+    } else {
+        // infer from stream caps
+        return has_all_flags(stream->cfg.caps, STREAM_CAPS_SEEK);
+    }
+}
+
+bool stream_can_flush(stream_t *stream) {
+    if (stream == NULL) {
+        return false;
+    }
+    if (stream->can_flush != NULL && stream->can_flush != stream_can_flush) {
+        return stream->can_flush(stream);
+    } else {
+        // infer from stream caps
+        return has_all_flags(stream->cfg.caps, STREAM_CAPS_FLUSH);
+    }
+}
+
+bool stream_can_erase(stream_t *stream) {
+    if (stream == NULL) {
+        return false;
+    }
+    if (stream->can_erase != NULL && stream->can_erase != stream_can_erase) {
+        return stream->can_erase(stream);
+    } else {
+        // infer from stream caps
+        return has_all_flags(stream->cfg.caps, STREAM_CAPS_ERASE);
+    }
+}
+
+#define __validate_stream_read(_stream) \
+    __validate_not_null(_stream); \
+    if (!stream_can_read(_stream)) { \
+        return error(CODE_ACCESS_DENIED, "stream does not support read"); \
+    }
+
+#define __validate_stream_write(_stream) \
+    __validate_not_null(_stream); \
+    if (!stream_can_write(_stream)) { \
+        return error(CODE_ACCESS_DENIED, "stream does not support write"); \
+    }
+
+#define __validate_stream_seek(_stream, _channel) \
+    __validate_not_null(_stream); \
+    if (!stream_can_seek(_stream, _channel)) { \
+        return error(CODE_ACCESS_DENIED, "stream does not support seek"); \
+    }
+
+#define __validate_stream_flush(_stream) \
+    __validate_not_null(_stream); \
+    if (!stream_can_flush(_stream)) { \
+        return error(CODE_ACCESS_DENIED, "stream does not support flush"); \
+    }
+
+#define __validate_stream_erase(_stream) \
+    __validate_not_null(_stream); \
+    if (!stream_can_erase(_stream)) { \
+        return error(CODE_ACCESS_DENIED, "stream does not support erase"); \
+    }
 
 code_t stream_claim(stream_t *self, void *owner) {
     validate_not_null(self, owner);
@@ -365,9 +460,9 @@ WEAK code_t stream_write(stream_t *stream, void *pdata, len_t size) {
 }
 
 WEAK vlen_t stream_remaining(stream_t *stream, stream_channel_t channel) {
-    validate_not_null(stream);
+    __validate_stream_seek(stream, channel);
 
-    if (stream->can_seek(stream, channel)) {
+    if (stream_can_seek(stream, channel)) {
         return stream->get_len(stream, channel) - stream->get_pos(stream, channel);
     } else {
         return CODE_UNSUPPORTED;
@@ -503,13 +598,11 @@ code_t stream_write_strv(stream_t *stream, bool terminate, const char *str, va_l
 
 /// @brief Overridable function to read_byte a single byte from a stream
 /// @return Number of bytes read, or negative error code
-WEAK len_t stream_read(stream_t *stream, void *pdata, len_t size) {
-    if (stream == NULL) {
-        return CODE_NULL_REF;
-    }
+WEAK vlen_t stream_read(stream_t *stream, void *pdata, len_t size) {
+    __validate_stream_read(stream);
     if (stream->read != NULL) {
         return stream->read(stream, pdata, size);
-    } else {
+    } else if (stream->read_byte != NULL) {
         code_t result = CODE_SUCCESS;
         len_t read = 0;
         for (len_t i = 0; i < size; i++) {
@@ -521,6 +614,8 @@ WEAK len_t stream_read(stream_t *stream, void *pdata, len_t size) {
             }
         }
         return read;
+    } else {
+        return error(CODE_UNSUPPORTED, "stream_read: stream does not implement any read function");
     }
 }
 
@@ -594,29 +689,40 @@ code_t stream_fill_from(stream_t *stream, char c, len_t pos) {
     }
 }
 
-
-WEAK len_t stream_read_to_end(stream_t *stream, ibuf_t *dest) {
-    validate_not_null(stream);
+WEAK vlen_t stream_read_to_end(stream_t *stream, ibuf_t *dest) {
+    validate_not_null(stream, dest);
+    __validate_stream_read(stream);
 
     // TODO: pretty inefficient, read one byte at a time and constantly alloc...
     // should be improved if used
-    if (!stream->can_read(stream)) {
-        error(CODE_UNSUPPORTED, "stream_read_to_end: stream cannot read");
-        return 0;
-    }
-
     if (stream->read_to_end != NULL) {
+        // use read_to_end implementation as first choice if available
         return stream->read_to_end(stream, dest);
+    } else if (stream->read != NULL) {
+        // TODO: test this
+        byte_t buf[32];
+        len_t read = 0;
+        len_t total = 0;
+        while (stream_can_read(stream)) {
+            read = stream->read(stream, buf, sizeof(buf));
+            if (read > 0) {
+                MEMCPY(dest->buf + total, buf, read);
+                total += read;
+            } else {
+                break;
+            }
+        }
+        return total;
     } else if (stream->read_byte != NULL) {
         void *data = dest->buf;
         len_t size = 0;
         bool reallocd = false;
         code_t ret = CODE_SUCCESS;
-        while (stream->can_read(stream)) {
-            void *new_data = mem->realloc(data, size + 1);
+        while (stream_can_read(stream)) {
+            void *new_data = REALLOC(data, size + 1);
             if (new_data == NULL) {
                 if (reallocd) {
-                    mem->free(data);
+                    FREE(data);
                 }
                 return 0;
             }
@@ -624,16 +730,16 @@ WEAK len_t stream_read_to_end(stream_t *stream, ibuf_t *dest) {
             ret = stream->read_byte(stream, data + size);
             if (ret != CODE_SUCCESS) {
                 if (reallocd) {
-                    mem->free(data);
+                    FREE(data);
                 }
                 return 0;
             }
             size++;
         }
-        byte_t *new_data = mem->realloc(data, size + 1);
+        byte_t *new_data = REALLOC(data, size + 1);
         if (new_data == NULL) {
             if (reallocd) {
-                mem->free(data);
+                FREE(data);
             }
             return 0;
         }
@@ -641,87 +747,122 @@ WEAK len_t stream_read_to_end(stream_t *stream, ibuf_t *dest) {
         // TODO: maybe shouldn't assume we want to null terminate?
         // data[size] = '\0';
         return size;
-    } else if (stream->read != NULL) {
-        // TODO: test this
-        byte_t buf[32];
-        len_t read = 0;
-        len_t total = 0;
-        while (stream->can_read(stream)) {
-            read = stream->read(stream, buf, sizeof(buf));
-            if (read > 0) {
-                memcpy(dest->buf + total, buf, read);
-                total += read;
-            } else {
-                break;
-            }
-        }
-        return total;
     } else {
         error(CODE_UNSUPPORTED, "stream_read_to_end: stream does not implement any read functions");
         return 0;
     }
 }
 
-code_t stream_transfer(stream_t *src, stream_t *dest, len_t size, len_t *ptransferred) {
-    validate_not_null(src, dest);
-
-    code_t result = CODE_SUCCESS;
-    byte_t buf[size];
-    if (!src->can_read(src)) {
-        return CODE_STREAM_NOT_READABLE;
-    }
-    if (!dest->can_write(dest)) {
-        return CODE_STREAM_NOT_WRITABLE;
+vlen_t stream_copy(stream_t *src, stream_t *dest, len_t src_offset, len_t dest_offset, len_t size) {
+    __validate_stream_read(src);
+    __validate_stream_write(dest);
+    if (size == 0) {
+        return 0;
     }
 
-    src->state = STREAM_STATE_READING;
-    len_t read = src->read(src, buf, size);
-    src->state = STREAM_STATE_IDLE;
+    if (src_offset > 0) {
+        // if the stream cannot seek, we cannot adjust the read position, so we rely on the caller to provide the correct offset
+        if (stream_can_seek(src, STREAM_CHANNEL_READ)) {
+            vlen_t src_size = stream_get_size(src, STREAM_CHANNEL_READ);
+            if (IS_FAILURE(src_size)) {
+                return error(src_size, "stream_copy: failed to get source stream size");
+            } else if (src_offset + size > src_size) {
+                if (src->cfg.read_behavior == STREAM_BEHAVIOR_ALL_OR_NOTHING) {
+                    return error(CODE_TRUNCATED, "stream_copy: source stream too small for requested size: %d", size);
+                }
+            }
 
-    len_t written = 0;
-
-    if (read > 0) {
-#if OS_CAPS(CORE_EVENTS)
-        event_manager_emit(&src->events, &STREAM_EVENT_READ, src, &read);
-#endif
-        
-        dest->state = STREAM_STATE_WRITING;
-        written = dest->write(dest, buf, read);
-        dest->state = STREAM_STATE_IDLE;
-
-#if OS_CAPS(CORE_EVENTS)
-        if (written > 0) {
-            event_manager_emit(&dest->events, &STREAM_EVENT_WRITE, dest, &written);
+            try_fail(stream_set_pos(src, STREAM_CHANNEL_READ, src_offset));
+        } else {
+            return error(CODE_UNSUPPORTED, "stream_copy: source stream cannot seek to the requested offset");
         }
     }
+
+    if (dest_offset > 0) {
+        // if the stream cannot seek, we cannot adjust the read position, so we rely on the caller to provide the correct offset
+        if (stream_can_seek(dest, STREAM_CHANNEL_WRITE)) {
+            vlen_t dest_size = stream_get_size(dest, STREAM_CHANNEL_WRITE);
+            if (IS_FAILURE(dest_size)) {
+                return error(dest_size, "stream_copy: failed to get destination stream size");
+            } else if (dest_offset + size > dest_size) {
+                if (dest->cfg.write_behavior == STREAM_BEHAVIOR_ALL_OR_NOTHING) {
+                    return error(CODE_TRUNCATED, "stream_copy: destination stream too small for requested size: %d", size);
+                }
+            }
+
+            try_fail(stream_set_pos(dest, STREAM_CHANNEL_WRITE, dest_offset));
+        } else {
+            return error(CODE_UNSUPPORTED, "stream_copy: destination stream cannot seek to the requested offset");
+        }
+    }
+
+    // TODO: buf size configurable?
+    byte_t buf[STREAM_TRANSFER_BUF_SIZE];
+    len_t remain = size;
+    len_t total_read = 0;
+    len_t total_written = 0;
+
+#if OS_CAPS(CORE_EVENTS)
+    event_manager_set_enabled(&src->events, false);
+    event_manager_set_enabled(&dest->events, false);
 #endif
 
-    if (ptransferred != NULL) {
-        *ptransferred = written;
+    while (remain > 0) {
+        size_t read_size = minu32(remain, STREAM_TRANSFER_BUF_SIZE);
+        src->state = STREAM_STATE_READING;
+        len_t read = src->read(src, buf, read_size);
+        src->state = STREAM_STATE_IDLE;
+        total_read += read;
+        if (read < 0) {
+            return error(read, "stream_copy: failed to read from source stream");
+        } else if (read < read_size) {
+            break;
+        }
+
+        dest->state = STREAM_STATE_WRITING;
+        len_t written = dest->write(dest, buf, read);
+        dest->state = STREAM_STATE_IDLE;
+        total_written += written;
+        remain -= written;
+
+        if (written < read) {
+            break;
+        }
     }
 
-    if (read < size) {
-        result = error(CODE_TRUNCATED, "stream_transfer: read %d bytes, expected %d", read, size);
+#if OS_CAPS(CORE_EVENTS)
+    event_manager_set_enabled(&src->events, true);
+    event_manager_set_enabled(&dest->events, true);
+#endif
+
+    if (remain > 0 && (src->cfg.read_behavior == STREAM_BEHAVIOR_ALL_OR_NOTHING || dest->cfg.write_behavior == STREAM_BEHAVIOR_ALL_OR_NOTHING)) {
+        return error(CODE_TRUNCATED, "stream_copy: transfer stalled with %d bytes remaining", remain);
     }
-    if (written < read) {
-        result = error(CODE_TRUNCATED, "stream_transfer: wrote %d bytes, expected %d", written, read);
+
+#if OS_CAPS(CORE_EVENTS)
+    if (total_read > 0) {
+        event_manager_emit(&src->events, &STREAM_EVENT_READ, src, &total_read);
     }
-    
-    return result;
+    if (total_written > 0) {
+        event_manager_emit(&dest->events, &STREAM_EVENT_WRITE, dest, &total_written);
+    }
+#endif
+
+    if (remain > 0) {
+        return CODE_PARTIAL_SUCCESS;
+    } else {
+        return CODE_SUCCESS;
+    }
 }
 
-code_t stream_transfer_all(stream_t *src, stream_t *dest, len_t *ptransferred) {
+vlen_t stream_copy_all(stream_t *src, stream_t *dest) {
     validate_not_null(src, dest);
+    __validate_stream_read(src);
+    __validate_stream_write(dest);
 
     code_t result = CODE_SUCCESS;
     len_t transferred = 0;
     byte_t buf[STREAM_TRANSFER_BUF_SIZE];
-    if (!src->can_read(src)) {
-        return CODE_STREAM_NOT_READABLE;
-    }
-    if (!dest->can_write(dest)) {
-        return CODE_STREAM_NOT_WRITABLE;
-    }
 
     src->state = STREAM_STATE_READING;
     dest->state = STREAM_STATE_WRITING;
@@ -739,7 +880,7 @@ code_t stream_transfer_all(stream_t *src, stream_t *dest, len_t *ptransferred) {
         if (read > 0) {
             written = dest->write(dest, buf, read);
             if (written < read) {
-                result = error(CODE_TRUNCATED, "stream_transfer_all: wrote %d bytes, expected %d", written, read);
+                result = error(CODE_TRUNCATED, "stream_copy_all: wrote %d bytes, expected %d", written, read);
                 break;
             }
             transferred += written;
@@ -751,10 +892,6 @@ code_t stream_transfer_all(stream_t *src, stream_t *dest, len_t *ptransferred) {
     src->state = STREAM_STATE_IDLE;
     dest->state = STREAM_STATE_IDLE;
 
-    if (ptransferred != NULL) {
-        *ptransferred = transferred;
-    }
-
 #if OS_CAPS(CORE_EVENTS)
     event_manager_set_enabled(&src->events, true);
     event_manager_set_enabled(&dest->events, true);
@@ -763,7 +900,56 @@ code_t stream_transfer_all(stream_t *src, stream_t *dest, len_t *ptransferred) {
     event_manager_emit(&dest->events, &STREAM_EVENT_WRITE, dest, &transferred);
 #endif
 
-    return result;
+    return transferred;
+}
+
+vlen_t stream_get_size(stream_t *stream, stream_channel_t channel) {
+    validate_not_null(stream);
+
+    if (channel == STREAM_CHANNEL_INPUT) {
+        if (!has_flags(stream->cfg.caps, STREAM_CAPS_READ | STREAM_CAPS_SEEK)) {
+            return CODE_UNSUPPORTED;
+        } else if (stream->get_size == NULL) {
+            return CODE_UNIMPLEMENTED;
+        } else {
+            return stream->get_size(stream, channel);
+        }
+    } else if (channel == STREAM_CHANNEL_OUTPUT) {
+        if (!has_flags(stream->cfg.caps, STREAM_CAPS_WRITE | STREAM_CAPS_SEEK)) {
+            return CODE_UNSUPPORTED;
+        } else if (stream->get_size == NULL) {
+            return CODE_UNIMPLEMENTED;
+        } else {
+            return stream->get_size(stream, channel);
+        }
+    }
+}
+
+code_t stream_erase(stream_t *stream, len_t pos, len_t size) {
+    validate_not_null(stream);
+
+    if (size == 0) {
+        return CODE_NO_CHANGE;
+    }
+
+    if (!has_flags(stream->cfg.caps, STREAM_CAPS_ERASE)) {
+        return CODE_UNSUPPORTED;
+    } else if (stream->erase == NULL) {
+        return CODE_UNIMPLEMENTED;
+    } else {
+        return stream->erase(stream, pos, size);
+    }
+}
+
+code_t stream_clear(stream_t *stream) {
+    validate_not_null(stream);
+
+    vlen_t result = stream_get_size(stream, STREAM_CHANNEL_OUTPUT);
+
+    if (result < 0) {
+        return result;
+    } 
+    return stream_erase(stream, 0, result);
 }
 
 

@@ -18,8 +18,8 @@
 // the bus stream's functions. defined in the "SPI_BUS: stream" section, assigned in spi_bus_init.
 static code_t __spi_stream_read_byte(stream_t *stream, void *out);
 static code_t __spi_stream_write_byte(stream_t *stream, void *byte);
-static len_t __spi_stream_read(stream_t *stream, void *pdata, len_t size);
-static len_t __spi_stream_read_to_end(stream_t *stream, ibuf_t *dest);
+static vlen_t __spi_stream_read(stream_t *stream, void *pdata, len_t size);
+static vlen_t __spi_stream_read_to_end(stream_t *stream, ibuf_t *dest);
 static code_t __spi_stream_write(stream_t *stream, void *pdata, len_t size);
 
 // A spi_slave_t describes one of two things:
@@ -526,6 +526,7 @@ static code_t __spi_stream_write(stream_t *stream, void *pdata, len_t size) {
     spi_bus_t *self = (spi_bus_t *)stream->impl;
     int written = __spi_transfer(self, NULL, NULL, pdata, size);
 
+    // TODO: honor stream_behavior...
     if (written < 0) {
         return written;
     } else if ((len_t)written < size) {
@@ -537,16 +538,16 @@ static code_t __spi_stream_write(stream_t *stream, void *pdata, len_t size) {
     return CODE_SUCCESS;
 }
 
-static len_t __spi_stream_read(stream_t *stream, void *pdata, len_t size) {
+static vlen_t __spi_stream_read(stream_t *stream, void *pdata, len_t size) {
     // this returns a length, so a problem is reported as "nothing read", not as a code
     if (stream == NULL || stream->impl == NULL || pdata == NULL) {
-        error(CODE_NULL_REF, "spi stream read: a stream and a destination buffer are required");
-        return 0;
+        return error(CODE_NULL_REF, "spi stream read: a stream and a destination buffer are required");
     }
 
     spi_bus_t *self = (spi_bus_t *)stream->impl;
     int read = __spi_transfer(self, NULL, pdata, NULL, size);
 
+    // TODO: honor stream_behavior...
     if (read <= 0) {
         return 0;
     }
@@ -589,11 +590,10 @@ static code_t __spi_stream_write_byte(stream_t *stream, void *byte) {
 //
 // Only a bus in slave mode has data that arrives by itself. A master receives nothing
 // until it clocks, so for a master there is never anything waiting and this returns 0.
-static len_t __spi_stream_read_to_end(stream_t *stream, ibuf_t *dest) {
+static vlen_t __spi_stream_read_to_end(stream_t *stream, ibuf_t *dest) {
     // this returns a length, so a problem is reported as "nothing read", not as a code
     if (stream == NULL || stream->impl == NULL || dest == NULL || dest->buf == NULL) {
-        error(CODE_NULL_REF, "spi stream read_to_end: a stream and a destination buffer are required");
-        return 0;
+        return error(CODE_NULL_REF, "spi stream read_to_end: a stream and a destination buffer are required");
     }
 
     spi_bus_t *self = (spi_bus_t *)stream->impl;

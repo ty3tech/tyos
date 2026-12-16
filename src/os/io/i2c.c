@@ -15,8 +15,8 @@
 // the bus stream's functions. defined in the "I2C_BUS: stream" section, assigned in i2c_bus_init.
 static code_t __i2c_stream_read_byte(stream_t *stream, void *out);
 static code_t __i2c_stream_write_byte(stream_t *stream, void *byte);
-static len_t __i2c_stream_read(stream_t *stream, void *pdata, len_t size);
-static len_t __i2c_stream_read_to_end(stream_t *stream, ibuf_t *dest);
+static vlen_t __i2c_stream_read(stream_t *stream, void *pdata, len_t size);
+static vlen_t __i2c_stream_read_to_end(stream_t *stream, ibuf_t *dest);
 static code_t __i2c_stream_write(stream_t *stream, void *pdata, len_t size);
 
 // An i2c_slave_t describes one of two things:
@@ -459,11 +459,10 @@ static code_t __i2c_stream_write(stream_t *stream, void *pdata, len_t size) {
     return CODE_SUCCESS;
 }
 
-static len_t __i2c_stream_read(stream_t *stream, void *pdata, len_t size) {
+static vlen_t __i2c_stream_read(stream_t *stream, void *pdata, len_t size) {
     // this returns a length, so a problem is reported as "nothing read", not as a code
     if (stream == NULL || stream->impl == NULL || pdata == NULL) {
-        error(CODE_NULL_REF, "i2c stream read: a stream and a destination buffer are required");
-        return 0;
+        return error(CODE_NULL_REF, "i2c stream read: a stream and a destination buffer are required");
     }
 
     i2c_bus_t *self = (i2c_bus_t *)stream->impl;
@@ -475,7 +474,7 @@ static len_t __i2c_stream_read(stream_t *stream, void *pdata, len_t size) {
 
 #if OS_CAPS(CORE_EVENTS)
     bytes_t rxdata;
-    bytes_init(&rxdata, pdata, (len_t)read, false);
+    try_fail(bytes_init(&rxdata, pdata, (len_t)read, false));
     event_manager_emit(&self->stream.events, &STREAM_EVENT_READ, self, &rxdata);
 #endif
 
@@ -511,7 +510,7 @@ static code_t __i2c_stream_write_byte(stream_t *stream, void *byte) {
 // Only a bus in slave mode has data that arrives by itself, and that is not implemented.
 // A master receives nothing until it asks, so for a master there is never anything
 // waiting and this returns 0.
-static len_t __i2c_stream_read_to_end(stream_t *stream, ibuf_t *dest) {
+static vlen_t __i2c_stream_read_to_end(stream_t *stream, ibuf_t *dest) {
     return 0;
 }
 

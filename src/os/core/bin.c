@@ -1579,47 +1579,46 @@ static bin_writer_t *__bin_stream_writer(stream_t *stream) {
     return stream->output;
 }
 
-static len_t __bin_stream_read(stream_t *stream, void *pdata, len_t size) {
+static vlen_t __bin_stream_read(stream_t *stream, void *pdata, len_t size) {
     bin_reader_t *reader = __bin_stream_reader(stream);
-    if (reader != NULL) {
-        stream->state = STREAM_STATE_READING;
-        len_t result = bin_read_into(reader, pdata, size);
-        stream->state = STREAM_STATE_IDLE;
-
-        // bin_writer_t *writer = stream->output;
-        // if (writer != NULL && writer->data == reader->data) {
-        //     writer->len = reader->len;
-        //     writer->pos = reader->pos;
-        // }
-        
-        return result;
-    } else {
-        error(CODE_INVALID_ACTION, "bin_stream_read: stream has no input");
-        return 0;
+    if (reader == NULL) {
+        return error(CODE_NULL_REF, "bin_stream_read_to_end: stream has no input");
     }
+
+    stream->state = STREAM_STATE_READING;
+    len_t result = bin_read_into(reader, pdata, size);
+    stream->state = STREAM_STATE_IDLE;
+
+    // bin_writer_t *writer = stream->output;
+    // if (writer != NULL && writer->data == reader->data) {
+    //     writer->len = reader->len;
+    //     writer->pos = reader->pos;
+    // }
+    
+    return result;
 }
 
 // WARNING: ALLOCS
-len_t __bin_stream_read_to_end(stream_t *stream, ibuf_t *dest) {
-    if (!stream->can_read(stream)) {
+vlen_t __bin_stream_read_to_end(stream_t *stream, ibuf_t *dest) {
+    if (!stream_can_read(stream)) {
         return 0;
     }
     bin_reader_t *reader = __bin_stream_reader(stream);
-    if (reader != NULL) {
-        // TODO: assume we want to read the entire stream? or always go from current pos?
-        if (stream->can_seek(stream, STREAM_CHANNEL_READ)) {
-            stream->seek(stream, STREAM_CHANNEL_READ, 0, NULL);
-        }
-        stream->state = STREAM_STATE_READING;
-        // TODO: return a copy of the data?
-        // byte_t *data = bytes_view(reader->data, reader->pos, reader->len)->buf;
-        ibuf_init(dest, MALLOC(reader->len), reader->len, reader->data->datatype, true);
-        len_t len = ibuf_copy(dest, reader->data, 0, reader->len);
-        stream->state = STREAM_STATE_IDLE;
-        return len;
-    } else {
-        return 0;
+    if (reader == NULL) {
+        return error(CODE_NULL_REF, "bin_stream_read_to_end: stream has no input");
     }
+
+    // TODO: assume we want to read the entire stream? or always go from current pos?
+    if (stream_can_seek(stream, STREAM_CHANNEL_READ)) {
+        stream->seek(stream, STREAM_CHANNEL_READ, 0, NULL);
+    }
+    stream->state = STREAM_STATE_READING;
+    // TODO: return a copy of the data?
+    // byte_t *data = bytes_view(reader->data, reader->pos, reader->len)->buf;
+    try_fail(ibuf_init(dest, MALLOC(reader->len), reader->len, reader->data->datatype, true));
+    len_t len = ibuf_copy(dest, reader->data, 0, reader->len);
+    stream->state = STREAM_STATE_IDLE;
+    return len;
 }
 
 static code_t __bin_stream_write(stream_t *stream, void *pdata, len_t size) {
@@ -1754,7 +1753,7 @@ static code_t __bin_stream_set_pos(stream_t *stream, stream_channel_t channel, l
     return CODE_SUCCESS;
 }
 
-static len_t __bin_stream_get_length(stream_t *stream, stream_channel_t channel) {
+static vlen_t __bin_stream_get_length(stream_t *stream, stream_channel_t channel) {
     if (channel == STREAM_CHANNEL_ANY) {
         // again, treat this like 'all available channels', only erroring if both are NULL
         // and aggregating the length of both channels if available
@@ -1770,7 +1769,7 @@ static len_t __bin_stream_get_length(stream_t *stream, stream_channel_t channel)
             }
         }
         if (reader == NULL && writer == NULL) {
-            error(CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ANY but reader and writer are both NULL");
+            return error(CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ANY but reader and writer are both NULL");
         }
     } else if (channel == STREAM_CHANNEL_INPUT) {
         bin_writer_t *writer = __bin_stream_writer(stream);
@@ -1798,13 +1797,13 @@ static len_t __bin_stream_get_length(stream_t *stream, stream_channel_t channel)
             return 0;
         }
     } else if (channel == STREAM_CHANNEL_NONE) {
-        error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested STREAM_CHANNEL_NONE");
+        return error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested STREAM_CHANNEL_NONE");
     }
 
     return 0;
 }
 
-static len_t __bin_stream_get_size(stream_t *stream, stream_channel_t channel) {
+static vlen_t __bin_stream_get_size(stream_t *stream, stream_channel_t channel) {
     if (channel == STREAM_CHANNEL_ANY) {
         // again, treat this like 'all available channels', only erroring if both are NULL
         // and aggregating the length of both channels if available
@@ -1824,14 +1823,12 @@ static len_t __bin_stream_get_size(stream_t *stream, stream_channel_t channel) {
         }
     } else if (channel == STREAM_CHANNEL_INPUT) {
         bin_writer_t *writer = __bin_stream_writer(stream);
-        if (checkcs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL")) {
-            return writer->data->size;
-        }
+        validatecs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL");
+        return writer->data->size;
     } else if (channel == STREAM_CHANNEL_OUTPUT) {
         bin_reader_t *reader = __bin_stream_reader(stream);
-        if (checkcs(reader != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_OUTPUT but reader is NULL")) {
-            return reader->data->size;
-        }
+        validatecs(reader != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_OUTPUT but reader is NULL");
+        return reader->data->size;
     } else if (channel == STREAM_CHANNEL_ALL) {
         bin_reader_t *reader = __bin_stream_reader(stream);
         bin_writer_t *writer = __bin_stream_writer(stream);
@@ -1845,10 +1842,10 @@ static len_t __bin_stream_get_size(stream_t *stream, stream_channel_t channel) {
             return writer->data->size;
         } else {
             // both null...
-            return 0;
+            return error(CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ALL but reader and writer are both NULL");
         }
     } else if (channel == STREAM_CHANNEL_NONE) {
-        error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested STREAM_CHANNEL_NONE");
+        return error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested STREAM_CHANNEL_NONE");
     }
 
     return 0;
@@ -1941,15 +1938,17 @@ stream_t *bin_stream_create(len_t size, databounds_behavior_t bounds_behavior, b
     return stream;
 }
 
-void bin_stream_init_bytes(stream_t *stream, bytes_t *read_or_shared_buf, ibuf_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
-    bin_stream_init(stream, (ibuf_t *)read_or_shared_buf, write_or_null_buf, bounds_behavior);
+code_t bin_stream_init_bytes(stream_t *stream, bytes_t *read_or_shared_buf, ibuf_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
+    return bin_stream_init(stream, (ibuf_t *)read_or_shared_buf, write_or_null_buf, bounds_behavior);
 }
 
-void bin_stream_init_blob(stream_t *stream, blob_t *read_or_shared_buf, ibuf_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
-    bin_stream_init(stream, (ibuf_t *)read_or_shared_buf, write_or_null_buf, bounds_behavior);
+code_t bin_stream_init_blob(stream_t *stream, blob_t *read_or_shared_buf, ibuf_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
+    return bin_stream_init(stream, (ibuf_t *)read_or_shared_buf, write_or_null_buf, bounds_behavior);
 }
 
-void bin_stream_init(stream_t *stream, ibuf_t *read_or_shared_buf, ibuf_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
+code_t bin_stream_init(stream_t *stream, ibuf_t *read_or_shared_buf, ibuf_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
+    validate_not_null(stream);
+    
     bin_reader_t *reader;
     bin_writer_t *writer;
 
@@ -1966,6 +1965,8 @@ void bin_stream_init(stream_t *stream, ibuf_t *read_or_shared_buf, ibuf_t *write
     }
 
     bin_stream_init_from_readers(stream, reader, writer, bounds_behavior);
+    
+    return CODE_SUCCESS;
 }
 
 code_t bin_stream_change_buffers(stream_t *stream, ibuf_t *read_or_shared_buf, ibuf_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
@@ -2002,8 +2003,11 @@ code_t bin_stream_change_buffers(stream_t *stream, ibuf_t *read_or_shared_buf, i
     return result;
 }
 
-void bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_writer_t *writer, databounds_behavior_t bounds_behavior) {
-    stream_init(stream, NULL);
+code_t bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_writer_t *writer, databounds_behavior_t bounds_behavior) {
+    validate_not_null(stream);
+    
+    try_fail(stream_init(stream, NULL));
+    
     stream->input = reader;
     stream->output = writer;
     stream->read_byte = __bin_stream_read_byte;
@@ -2027,14 +2031,17 @@ void bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_wr
     stream->cfg.resizeable = true;
     stream->cfg.read_direction = reader ? reader->direction : DATA_DIRECTION_FORWARD;
     stream->cfg.write_direction = writer ? writer->direction : DATA_DIRECTION_FORWARD;
+
+    return CODE_SUCCESS;
 }
 
-void bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf) {
+code_t bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf) {
     if (rbuf->reader.bounds_behavior != rbuf->writer.bounds_behavior) {
-        error(CODE_INVALID_PARAM, "bin_stream_init_from_rbuf: reader bounds_behavior=%i != writer bounds_behavior=%i", rbuf->reader.bounds_behavior, rbuf->writer.bounds_behavior);
+        return error(CODE_INVALID_PARAM, "bin_stream_init_from_rbuf: reader bounds_behavior=%i != writer bounds_behavior=%i", rbuf->reader.bounds_behavior, rbuf->writer.bounds_behavior);
     }
-    bin_stream_init_from_readers(stream, &rbuf->reader, &rbuf->writer, rbuf->reader.bounds_behavior);
+    try_fail(bin_stream_init_from_readers(stream, &rbuf->reader, &rbuf->writer, rbuf->reader.bounds_behavior));
     stream->impl = rbuf;
+    return CODE_SUCCESS;
 }
 
 static void __bin_stream_dispose(void *impl) {

@@ -738,6 +738,19 @@ i2c_bus_t *board_get_i2c(board_t *self, inst_num_t inst) {
 }
 #endif
 
+#if OS_CAPS(IO_STORAGE)
+
+storage_device_t *board_get_storage_device(board_t *self, id64_t dev_id) {
+    for (slen_t i = 0; i < self->storage_device_count; i++) {
+        if (self->storage_devices[i].id == dev_id) {
+            return &self->storage_devices[i];
+        }
+    }
+    return NULL;
+}
+
+#endif
+
 // irq_t *board_get_irq_by_type(board_t *self, irq_type_t type) {
 //     if (inst_num >= self->irq_cnt) {
 //         error(CODE_INVALID_PARAM, "invalid irq number: %i", inst_num);
@@ -779,5 +792,17 @@ i2c_bus_t *board_get_i2c(board_t *self, inst_num_t inst) {
 //     // printf("uart: %i bytes", uart);
 //     printf("total: %i bytes", base + pins + adc + uart);
 // }
+
+WEAK code_t hal_board_get_hw_device_addr(board_t *self, hw_device_type_t type, inst_num_t inst_num, hw_device_t *device) {
+    device->base_addr = NULL;
+    return CODE_UNSUPPORTED;
+}
+
+
+code_t board_get_hw_device_at(board_t *self, ptr_t addr, hw_device_t **out_device) {
+
+}
+
+code_t board_get_hw_devices(board_t *self, hw_device_criteria_t *crit, hw_device_t **out_devices, inst_num_t *out_count);
 
 #endif

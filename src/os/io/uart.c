@@ -8,7 +8,7 @@
 
 
 
-static len_t __uart_stream_get_len(stream_t *stream, stream_channel_t channel) {
+static vlen_t __uart_stream_get_len(stream_t *stream, stream_channel_t channel) {
     uart_t *self = stream->impl;
     
     if (self->config.use_rbufs) {
@@ -22,8 +22,6 @@ static len_t __uart_stream_get_len(stream_t *stream, stream_channel_t channel) {
     } else {
         return CODE_UNSUPPORTED;
     }
-
-    return CODE_SUCCESS;
 }
 
 static index_t __uart_stream_get_pos(stream_t *stream, stream_channel_t channel) {
@@ -40,11 +38,9 @@ static index_t __uart_stream_get_pos(stream_t *stream, stream_channel_t channel)
     } else {
         return CODE_UNSUPPORTED;
     }
-
-    return CODE_SUCCESS;
 }
 
-static len_t __uart_stream_get_size(stream_t *stream, stream_channel_t channel) {
+static vlen_t __uart_stream_get_size(stream_t *stream, stream_channel_t channel) {
     uart_t *self = stream->impl;
     
     if (self->config.use_rbufs) {
@@ -58,8 +54,6 @@ static len_t __uart_stream_get_size(stream_t *stream, stream_channel_t channel) 
     } else {
         return CODE_UNSUPPORTED;
     }
-
-    return CODE_SUCCESS;
 }
 
 static code_t __uart_stream_set_pos(stream_t *stream, stream_channel_t channel, len_t pos) {

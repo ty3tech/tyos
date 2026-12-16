@@ -14,7 +14,8 @@ typedef enum __stream_caps {
     STREAM_CAPS_WRITE = 2,
     STREAM_CAPS_SEEK = 4,
     STREAM_CAPS_FLUSH = 8,
-    STREAM_CAPS_DISPOSE = 16,
+    STREAM_CAPS_ERASE = 16,
+    STREAM_CAPS_DISPOSE = 32,
 } stream_caps_t;
 
 typedef enum {
@@ -36,6 +37,8 @@ typedef enum {
 
 typedef enum {
     STREAM_TYPE_UNKNOWN,
+    STREAM_TYPE_RAM,
+    STREAM_TYPE_STORAGE,
     STREAM_TYPE_UART,
     STREAM_TYPE_SPI,
     STREAM_TYPE_I2C,
@@ -156,20 +159,22 @@ typedef struct __stream {
     code_t(*end_op)(struct __stream *stream, stream_channel_t channel);
     code_t(*read_byte)(struct __stream *stream, void *b); 
     code_t(*write_byte)(struct __stream *stream, void *b);
-    len_t(*read)(struct __stream *stream, void *pdata, len_t size);
-    len_t (*read_to_end)(struct __stream *stream, ibuf_t *dest);
+    vlen_t(*read)(struct __stream *stream, void *pdata, len_t size);
+    vlen_t (*read_to_end)(struct __stream *stream, ibuf_t *dest);
     code_t(*write)(struct __stream *stream, void *pdata, len_t size);
     // TODO: seek, get_len, etc. need to be input/output specific because they can vary...
     code_t(*seek)(struct __stream *stream, stream_channel_t channel, len_t pos, void **pout);
     bool(*can_read)(struct __stream *stream);
     bool(*can_write)(struct __stream *stream);
+    bool(*can_erase)(struct __stream *stream);
     bool(*can_seek)(struct __stream *stream, stream_channel_t channel);
     bool(*can_flush)(struct __stream *stream);
-    len_t(*get_len)(struct __stream *stream, stream_channel_t channel);
+    vlen_t(*get_len)(struct __stream *stream, stream_channel_t channel);
     index_t(*get_pos)(struct __stream *stream, stream_channel_t channel);
-    len_t(*get_size)(struct __stream *stream, stream_channel_t channel);
+    vlen_t(*get_size)(struct __stream *stream, stream_channel_t channel);
     code_t(*set_pos)(struct __stream *stream, stream_channel_t channel, len_t pos);
     code_t(*flush)(struct __stream *stream);
+    code_t(*erase)(struct __stream *stream, len_t pos, len_t size);
     code_t(*dispose)(struct __stream *stream);
     impl_t impl;
     // TODO: add atomic support for stream operations to prevent race conditions when multiple threads are reading/writing to the same stream?

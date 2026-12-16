@@ -2,7 +2,8 @@
 
 
 #include "t3/hal/core.h"
-#include "t3/hal/storage.h"
+#include "t3/hal/fs.h"
+
 
 typedef struct __storage_device storage_device_t;
 typedef struct __storage_partition storage_partition_t;
@@ -37,11 +38,14 @@ const char *storage_device_type_to_string(storage_device_type_t os_code);
 //     STORAGE_DEVICE_TYPE_USB,
 // } storage_device_type_t;
 
+
+
 typedef enum {
     STORAGE_SEGMENT_TYPE_DEVICE,
     STORAGE_SEGMENT_TYPE_BLOCK,
     STORAGE_SEGMENT_TYPE_SECTOR,
     STORAGE_SEGMENT_TYPE_PAGE,
+    STORAGE_SEGMENT_TYPE_BYTE,
     STORAGE_SEGMENT_TYPE_COUNT,
 } storage_segment_unit_t;
 
@@ -51,7 +55,15 @@ typedef enum {
     STORAGE_PARTITION_ACTION_WRITE = 2,
     STORAGE_PARTITION_ACTION_ERASE = 4,
     STORAGE_PARTITION_ACTION_EXECUTE = 8,
+    STORAGE_PARTITION_ACTION_SYNC = 16,
+    STORAGE_PARTITION_ACTION_READWRITE = STORAGE_PARTITION_ACTION_READ | STORAGE_PARTITION_ACTION_WRITE,
 } storage_partition_action_t;
+
+typedef enum {
+    STORAGE_PARTITION_FLAG_NONE = 0,
+    // Indicates that the partition uses a flash swap mechanism for safe write operations.
+    STORAGE_PARTITION_FLAG_FSWAP = 1,
+} storage_partition_flags_t;
 
 typedef enum {
     STORAGE_DEVICE_ACTION_NOP = 0,
@@ -104,6 +116,9 @@ typedef struct __storage_interface {
     storage_device_t *device;
     impl_t impl;
     storage_interface_protocol_t protocol;
+    storage_segment_size_t (*min_write_unit)(storage_interface_t *self);
+    storage_segment_size_t (*min_erase_unit)(storage_interface_t *self);
+    storage_segment_size_t (*max_erase_unit)(storage_interface_t *self);
     vlen_t (*read)(storage_interface_t *self, storage_ptr_t dst_addr, storage_addr_t src_addr, len_t len);
     vlen_t (*write)(storage_interface_t *self, storage_addr_t dst_addr, storage_ptr_t src_addr, len_t len);
     vlen_t (*erase)(storage_interface_t *self, storage_addr_t start_addr, len_t len);
@@ -123,11 +138,14 @@ typedef struct __storage_partition {
     storage_bounds_t bounds;
     size_t size;
     storage_partition_action_t permissions;
+    storage_partition_flags_t flags;
+    struct __fs *fs;
 } storage_partition_t;
 
 typedef struct __storage_device {
     const char *name;
     id64_t id;
+    inst_num_t inst_num;
     impl_t impl;
     storage_ptr_t base_addr;
     storage_bounds_t bounds;

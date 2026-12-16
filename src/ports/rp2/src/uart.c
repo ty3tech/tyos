@@ -410,7 +410,7 @@ static code_t __uart_stream_read_byte(stream_t *stream, void *out) {
     }
 }
 
-static len_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
+static vlen_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
     // TODO: ring_buffer_read_bytes
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
@@ -426,8 +426,7 @@ static len_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
                     break;
                 }
             } else {
-                error(_os_code, "error while reading byte from uart%i", uart->inst_num);
-                break;
+                return error(_os_code, "error while reading byte from uart%i", uart->inst_num);
             }
         }
         return read;
@@ -437,8 +436,7 @@ static len_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
                 pdata = ((bytes_t *)stream->input)->buf;
                 max_size = ((bytes_t *)stream->input)->size;
             } else {
-                error(CODE_NULL_REF, "uart%i stream input buffer is null and no buf ptr provided", uart->inst_num);
-                return 0;
+                return error(CODE_NULL_REF, "uart%i stream input buffer is null and no buf ptr provided", uart->inst_num);
             }
         }
 
@@ -447,13 +445,11 @@ static len_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
         // while (read < size && (uart_is_readable(inst) || __wait_for_rx(uart, stream))) {
         while (read < size && uart_is_readable_within_us(inst, stream->cfg.timeout)) {
             if (max_size > 0 && read >= max_size) {
-                error(CODE_OVERFLOW, "uart%i overflow error: max_size=%i, read=%i", uart->inst_num, max_size, read);
-                return read;
+                return error(CODE_OVERFLOW, "uart%i overflow error: max_size=%i, read=%i", uart->inst_num, max_size, read);
             }
             if (uart_get_hw(inst)->dr & 0xf00) {
                 // overrun bit error
-                error(CODE_OVERFLOW, "uart%i overflow error: dr=0x%x", uart->inst_num, uart_get_hw(inst)->dr);
-                return read;
+                return error(CODE_OVERFLOW, "uart%i overflow error: dr=0x%x", uart->inst_num, uart_get_hw(inst)->dr);
             }
             byte_t b = uart_getc(inst);
             // debug("  uart: read byte %i/%i: 0x%x", read, size, b);
@@ -462,9 +458,9 @@ static len_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
 
         if (read < size) {
             if (stream->cfg.timeout > 0) {
-                error(CODE_TIMEOUT, "__uart_stream_read: timeout waiting for data");
+                return error(CODE_TIMEOUT, "__uart_stream_read: timeout waiting for data");
             } else {
-                error(CODE_NO_DATA, "__uart_stream_read: failed to read requested data");
+                return error(CODE_NO_DATA, "__uart_stream_read: failed to read requested data");
             }
         }
 

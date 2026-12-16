@@ -23,9 +23,16 @@ typedef struct __stream_provider {
 
 
 code_t stream_init(stream_t *self, stream_config_t *cfg);
+bool stream_can_read(stream_t *stream);
+bool stream_can_write(stream_t *stream);
+bool stream_can_seek(stream_t *stream, stream_channel_t channel);
+bool stream_can_flush(stream_t *stream);
+bool stream_can_erase(stream_t *stream);
+vlen_t stream_get_size(stream_t *stream, stream_channel_t channel);
 code_t stream_claim(stream_t *self, void *owner);
 code_t stream_release(stream_t *self, void *owner);
 code_t stream_auto_detect_caps(stream_t *self, bool update_caps, bool update_supported_events);
+// TODO: change writes to return vlen_t indicating the number of bytes actually written, or error
 code_t stream_write(stream_t *stream, void *pdata, len_t size);
 vlen_t stream_remaining(stream_t *stream, stream_channel_t channel);
 code_t stream_write_char(stream_t *stream, char c);
@@ -36,11 +43,13 @@ code_t stream_write_strn(stream_t *stream, const char *str, int max_len, bool te
 code_t stream_write_strln(stream_t *stream, const char *str, int str_len, int max_len, bool terminate);
 code_t stream_write_strf(stream_t *stream, bool terminate, const char *str, ...);
 code_t stream_write_strv(stream_t *stream, bool terminate, const char *str, va_list valist);
-len_t stream_read(stream_t *stream, void *pdata, len_t size);
-len_t stream_read_to_end(stream_t *stream, ibuf_t *dest);
+vlen_t stream_read(stream_t *stream, void *pdata, len_t size);
+vlen_t stream_read_to_end(stream_t *stream, ibuf_t *dest);
+code_t stream_erase(stream_t *stream, len_t pos, len_t size);
+code_t stream_clear(stream_t *stream);
 code_t stream_set_pos(stream_t *stream, stream_channel_t channel, len_t pos);
-code_t stream_transfer(stream_t *src, stream_t *dest, len_t size, len_t *ptransferred);
-code_t stream_transfer_all(stream_t *src, stream_t *dest, len_t *ptransferred);
+vlen_t stream_copy(stream_t *src, stream_t *dest, len_t src_offset, len_t dest_offset, len_t size);
+vlen_t stream_copy_all(stream_t *src, stream_t *dest);
 code_t stream_fill(stream_t *stream, char c);
 code_t stream_fill_from(stream_t *stream, char c, len_t pos);
 code_t stream_fill_chunk(stream_t *stream, char c, len_t size);

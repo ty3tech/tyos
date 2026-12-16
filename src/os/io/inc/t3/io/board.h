@@ -11,6 +11,22 @@
 
 #if OS_CAPS(IO_BOARD)
 
+typedef struct {
+    hw_device_type_t type;
+    ptr_t min_addr;
+    ptr_t max_addr;
+    inst_num_t min_count;
+    inst_num_t max_count;
+    impl_t impl;
+} hw_device_criteria_t;
+#define HW_DEVICE_CRITERIA_DEFAULTS \
+    .type = HW_DEVICE_TYPE_UNKNOWN, \
+    .min_addr = 0, \
+    .max_addr = 0, \
+    .min_count = 0, \
+    .max_count = 0, \
+    .impl = 0
+#define HW_DEVICE_CRITERIA(...) CONFIG(hw_device_criteria_t, HW_DEVICE_CRITERIA_DEFAULTS OPT_VARGS(__VA_ARGS__))
 
 code_t hw_claims_request_any(hw_claims_t *self, inst_num_t *claim_out);
 code_t hw_claims_request(hw_claims_t *self, inst_num_t inst_num);
@@ -23,6 +39,9 @@ board_t *board_create_local();
 board_t *board_get_local();
 board_t *board_create();
 code_t board_init(board_t *board, bool init_gpio);
+code_t board_get_hw_device_at(board_t *self, ptr_t addr, hw_device_t **out_device);
+code_t board_get_hw_devices(board_t *self, hw_device_criteria_t *crit, hw_device_t **out_devices, inst_num_t *out_count);
+
 #if OS_CAPS(IO_CPU)
 cpu_t *board_get_available_cpu(board_t *self);
 cpu_t *board_get_cpu(board_t *self, cpu_id_t cpu_id);
@@ -70,6 +89,9 @@ irq_mask_tr board_get_irq_user_mask(board_t *self);
 irq_mask_tr board_get_irq_hardware_mask(board_t *self);
 #if OS_CAPS(IO_GPIO)
 irq_t *board_get_gpio_irq(board_t *self, pin_number_t pin_num);
+#endif
+#if OS_CAPS(IO_STORAGE)
+storage_device_t *board_get_storage_device(board_t *self, id64_t dev_id);
 #endif
 #endif
 

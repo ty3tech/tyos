@@ -79,6 +79,7 @@ typedef struct __fs_impl {
 
 typedef struct {
     storage_partition_t *partition;
+    impl_t impl;
     impl_t impl_cfg;
     uint16_t name_max;
     uint16_t file_max;
@@ -88,6 +89,7 @@ typedef struct {
 
 #define FS_CONFIG_DEFAULT \
     .partition = NULL, \
+    .impl = NULL, \
     .impl_cfg = NULL, \
     .name_max = 255, \
     .file_max = 255, \
@@ -97,6 +99,7 @@ typedef struct {
 
 typedef struct __fs {
     storage_partition_t *partition;
+    fs_impl_type_t impl_type;
     fs_hnd_t root;
     fs_hnd_t cwd;
     fs_impl_t impl;
@@ -125,8 +128,17 @@ void fs_dispose(fs_t *fs);
 
 
 #if OS_CAPS(IO_LITTLEFS)
+/**
+ * Create a new LittleFS configuration structure based on the provided filesystem configuration.
+ */
 struct lfs_config *lfs_config_create(fs_config_t *fs_cfg);
+/**
+ * Initialize the LittleFS configuration structure based on the provided filesystem configuration.
+ */
 code_t lfs_config_init(struct lfs_config *lfs_cfg, fs_config_t *fs_cfg);
+/**
+ * Initialize LittleFS for the given filesystem instance using the provided configuration.
+ */
 code_t fs_init_littlefs(fs_t *self, fs_config_t *fs_cfg);
 #endif
 

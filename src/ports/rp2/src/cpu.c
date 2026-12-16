@@ -326,7 +326,7 @@ code_t hal_cpu_core_run(inst_num_t core_num, cpu_core_entry_t entry_func, bool f
     if (CORE_SIO_IRQ(core_num)->enabled) {
         try(irq_disable(CORE_SIO_IRQ(core_num)));
     }
-
+    
     rp2_cpu_core1_reset();
     CORE_ENTRY_SET(core_num, entry_func);
     multicore_launch_core1(__multicore_entry);

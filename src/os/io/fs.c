@@ -5,13 +5,14 @@
 #include "t3/containers/pool.h"
 #include "t3/io/fs.h"
 #include "littlefs/lfs.h"
+#include "t3/io/board.h"
 
 
 #if OS_CAPS(IO_FS)
 
+
 static struct lfs_config __lfs_cfg;
 static pool_t __fs_desc_pool;
-
 
 static void __fs_desc_reset(fs_desc_t *desc) {
     if (desc->path != NULL) {
@@ -972,9 +973,11 @@ code_t fs_init_littlefs(fs_t *self, fs_config_t *fs_cfg) {
 
     try_fail(fs_init(self, fs_cfg));
 
-    lfs_t *lfs = mem->alloc0(sizeof(lfs_t));
+    lfs_t *lfs = fs_cfg->impl;
+
     if (lfs == NULL) {
-        return CODE_ALLOC_FAIL;
+        lfs = mem->alloc0(sizeof(lfs_t));
+        validate_alloc(lfs);
     }
     
     // struct lfs_config *lfs_cfg = mem->alloc0(sizeof(struct lfs_config));
@@ -1024,6 +1027,261 @@ code_t fs_init_littlefs(fs_t *self, fs_config_t *fs_cfg) {
 #endif
 
 
+
+#if CFG(IO_FS_FSTAB)
+
+#define FSTAB_KEY "ZvDExY5CUMZR0vVovPSTjHwd1gsELZoMoowWHWLpLh1ApvKN6EeirF4gIPzGlxy"
+#define FSTAB_VERSION 1
+
+typedef struct {
+    id64_t dev_id;
+    slen_t part_index;
+    fs_impl_type_t fs_type;
+} fstab_entry_t;
+
+typedef struct {
+    id32_t version;
+    // TODO: should fstab be required to live at a fixed location? i.e. dev0/part0?
+    id64_t dev_id;
+    slen_t part_index;
+    slen_t entry_count;
+    fstab_entry_t *entries;
+    // TODO: created, modified, etc.?
+} fstab_t;
+
+static fstab_t __fstab = {0};
+static bool __fstab_dirty = false;
+
+#define __FSTAB_INITIALIZED (__fstab.version != 0)
+
+#define __FSTAB_FIELDS_V1 version, dev_id, part_index, entry_count
+
+
+#define __FSTAB_WRITE_FIELD(_field) \
+    try_fail(storage_partition_write(part, offset, &__fstab._field, sizeof(__fstab._field))); \
+    offset += sizeof(__fstab._field);
+
+#define __FSTAB_READ_FIELD(_field) \
+    try_fail(storage_partition_read(part, &__fstab._field,  offset, sizeof(__fstab._field))); \
+    offset += sizeof(__fstab._field);
+
+#define __FSTAB_READ_FIELDS(...) \
+    CALL_MACRO_FOR_EACH(__FSTAB_READ_FIELD, __VA_ARGS__)
+
+#define __FSTAB_WRITE_FIELDS(...) \
+    CALL_MACRO_FOR_EACH(__FSTAB_WRITE_FIELD, __VA_ARGS__)
+
+#define __FSTAB_FIELDS_ACT(_version, _action) \
+    switch (_version) { \
+        case 1: { _action(__FSTAB_FIELDS_V1); break; } \
+        default: { error(CODE_UNSUPPORTED, "Unsupported fstab version: %d", _version); break; } \
+    }
+
+#define __FSTAB_READ(_version) __FSTAB_FIELDS_ACT(_version, __FSTAB_READ_FIELDS)
+
+#define __FSTAB_WRITE(_version) __FSTAB_FIELDS_ACT(_version, __FSTAB_WRITE_FIELDS)
+
+
+static code_t __fstab_init(fstab_t *self, storage_partition_t *part) {
+    validate_not_null(self, part);
+    
+    if (__FSTAB_INITIALIZED) {
+        return error(CODE_ALREADY_INITIALIZED, "__fstab_init: fstab already initialized");
+    }
+
+    // init always starts at the current fstab version so no need to maintain/reference history here?
+    self->version = FSTAB_VERSION;
+    self->dev_id = part->device->id;
+    self->part_index = part->index;
+    self->entry_count = 0;
+    self->entries = NULL;
+
+    __fstab_dirty = true;
+
+    return CODE_SUCCESS;
+}
+
+static code_t __fstab_save(fstab_t *self, storage_partition_t *part, bool sync) {
+    validate_not_null(self);
+
+    if (!__FSTAB_INITIALIZED) {
+        return error(CODE_UNINITIALIZED, "__fstab_save: fstab not initialized");
+    }
+
+    if (part == NULL) {
+        storage_device_t *dev = board_get_storage_device(&BOARD_LOCAL, self->dev_id);
+        if (dev == NULL) {
+            return error(CODE_NOT_FOUND, "__fstab_save: storage device not found");
+        }
+
+        if (self->part_index >= dev->partition_count) {
+            return error(CODE_INVALID_ARGS, "__fstab_save: invalid partition index: %d on dev_id=%d", self->part_index, self->dev_id);
+        }
+
+        part = &dev->partitions[self->part_index];
+
+        if (part == NULL) {
+            return error(CODE_NOT_FOUND, "__fstab_save: storage partition not found");
+        }
+    } else if (part->device->id != self->dev_id || part->index != self->part_index) {
+        return error(CODE_INVALID_ARGS, "__fstab_save: partition does not match fstab device and part index");
+    }
+
+    if (!storage_partition_has_permission(part, STORAGE_PARTITION_ACTION_WRITE)) {
+        return error(CODE_ACCESS_DENIED, "__fstab_save: storage partition does not have write permission");
+    }
+
+    if (!__fstab_dirty) {
+        warn("__fstab_save: fstab not dirty, save may be redundant or out of sync...");
+    }
+
+    info("Saving fstab to storage partition: dev_id=%d, part_index=%d", self->dev_id, self->part_index);
+    len_t offset = sizeof(FSTAB_KEY);
+    __FSTAB_WRITE(__fstab.version);
+    info("Fstab version: %d successfully written.", __fstab.version);
+
+    __fstab_dirty = false;
+
+    if (sync) {
+        try(storage_partition_sync(part));
+    }
+
+    return CODE_SUCCESS;
+}
+
+static code_t __fstab_add_entry(fstab_t *self, storage_partition_t *part) {
+    validate_not_null(self, part, part->fs);
+    
+    if (!__FSTAB_INITIALIZED) {
+        return error(CODE_UNINITIALIZED, "__fstab_add_entry: fstab not initialized");
+    }
+
+    fstab_entry_t *new_entries = REALLOC0(__fstab.entries, sizeof(fstab_entry_t) * (__fstab.entry_count + 1));
+    validate_alloc(new_entries);
+
+    __fstab.entries = new_entries;
+    __fstab.entries[__fstab.entry_count].dev_id = part->device->id;
+    __fstab.entries[__fstab.entry_count].part_index = part->index;
+    __fstab.entries[__fstab.entry_count].fs_type = part->fs->impl_type;
+    __fstab.entry_count++;
+    __fstab_dirty = true;
+
+    return CODE_SUCCESS;
+}
+
+static code_t __lfs_try_mount(storage_partition_t *part) {
+    struct lfs_config *lfs_cfg = MALLOC0(sizeof(struct lfs_config));
+    lfs_t *lfs = MALLOC0(sizeof(lfs_t));
+    fs_config_t fs_cfg = FS_CONFIG(
+        .partition = part,
+    );
+    try_fail(lfs_config_init(lfs_cfg, &fs_cfg));
+
+    int result = lfs_mount(lfs, lfs_cfg);
+
+    if (result < 0) {
+        FREE(lfs_cfg);
+        FREE(lfs);
+        info("Failed to mount LittleFS on dev_id=%d, part_index=%d: %d", part->device->id, part->index, result);
+        return CODE_UNHANDLED;
+    } else {
+        fs_t *fs = MALLOC0(sizeof(fs_t));
+        fs_cfg.impl = lfs;
+        if_not_try(fs_init_littlefs(fs, &fs_cfg)) {
+            error(CODE_INIT_FAIL, "Failed to initialize LittleFS on dev_id=%d, part_index=%d", part->device->id, part->index);
+            FREE(lfs_cfg);
+            FREE(lfs);
+            FREE(fs);
+
+            return _os_code;
+        } else {
+            info("Successfully mounted LittleFS on dev_id=%d, part_index=%d", part->device->id, part->index);
+        }
+    }
+
+    return CODE_SUCCESS;
+}
+
+static code_t __fstab_load(fstab_t *self, storage_partition_t *part, len_t offset) {
+    if (__fstab.version != 0) {
+        return error(CODE_ALREADY_INITIALIZED, "__fstab_load: fstab already initialized");
+    }
+
+    if (!storage_partition_has_permission(part, STORAGE_PARTITION_ACTION_READ)) {
+        return error(CODE_ACCESS_DENIED, "__fstab_load: storage partition does not have read permission");
+    }
+
+    try_fail(storage_partition_read(part, &__fstab.version,  offset, sizeof(__fstab.version)));
+
+    if (__fstab.version < FSTAB_VERSION) {
+        // TODO: upgrade path for older fstab versions
+        __FSTAB_READ(__fstab.version);
+    } else if (__fstab.version > FSTAB_VERSION) {
+        return error(CODE_UNSUPPORTED, "__fstab_load: fstab version not supported: %d", __fstab.version);
+    }
+
+    if (self->dev_id != part->device->id || self->part_index != part->index) {
+        // TODO: repair this here?
+        // self->dev_id = part->device->id;
+        // self->part_index = part->index;
+        // __fstab_dirty = true;
+        // save...
+        return error(CODE_INVALID_ARGS, "__fstab_load: partition does not match fstab device and part index");
+    }
+
+    // TODO: upgrade path for fstab entries if needed
+    try_fail(storage_partition_read(part, &__fstab.entries,  offset, sizeof(__fstab.entries) * __fstab.entry_count));
+
+    int mounted = 0;
+    int failed = 0;
+    
+    for (int i = 0; i < __fstab.entry_count; i++) {
+        fstab_entry_t *entry = &__fstab.entries[i];
+        if (entry->fs_type == FS_IMPL_NONE) {
+            error(CODE_UNSUPPORTED, "Skipping entry with FS_IMPL_NONE on dev_id=%d, part_index=%d", part->device->id, part->index);
+            failed++;
+        }
+#if OS_CAPS(IO_LITTLEFS)
+        else if (entry->fs_type == FS_IMPL_LITTLEFS) {
+            // Initialize LittleFS for this entry
+            code_t result = __lfs_try_mount(part);
+
+            if (result == CODE_SUCCESS) {
+                debug("Successfully tried mount LittleFS on dev_id=%d, part_index=%d", part->device->id, part->index);
+                mounted++;
+            } else {
+                // count any failure to mount as an error since it indicates the filesystem could not be used
+                failed++;
+                error(CODE_INIT_FAIL, "Failed to try mount LittleFS: %d on dev_id=%d, part_index=%d", result, part->device->id, part->index);
+            }
+        }
+#endif
+        else {
+            warn("Skipping entry with unknown or unsupported FS type: %d on dev_id=%d, part_index=%d", entry->fs_type, part->device->id, part->index);
+        }
+    }
+    
+    if (failed > 0 && mounted == 0) {
+        return error(CODE_INIT_FAIL, "Failed to mount any filesystems");
+    } else if (mounted > 0 && failed > 0) {
+        warn("Some filesystems failed to mount");
+        return CODE_PARTIAL_SUCCESS;
+    } else {
+        if (mounted != __fstab.entry_count) {
+            // this may happen if a file-system was previously supported, but is no longer available 
+            // and still mounted on the partition...
+            warn("Not all filesystems were mounted successfully or accounted for. Mounted: %d, Failed: %d, Total: %d", mounted, failed, __fstab.entry_count);
+        } else {
+            // even if nothing mounted, we consider it a success as long as there were no failures
+            return CODE_SUCCESS;
+        }
+    }
+}
+
+#else
+#define __FSTAB_INITIALIZED false
+#endif
+
 void __initialize_fs(void *args) {
     pool_config_t pool_args = POOL_CONFIG();
     debug_name_set(&pool_args, "fs_desc_pool");
@@ -1033,6 +1291,145 @@ void __initialize_fs(void *args) {
     pool_args.init_capacity = 8;
     pool_args.auto_expand = true;
     pool_init(&__fs_desc_pool, &pool_args);
+
+#if CFG(IO_FS_AUTOMOUNT)
+    int fs_found = 0;
+
+#if CFG(IO_FS_FSTAB)
+    char buf[sizeof(FSTAB_KEY)] = {0};
+
+    for (int id = 0; id < BOARD_LOCAL.storage_device_count; id++) {
+        storage_device_t *store = &BOARD_LOCAL.storage_devices[id];
+
+        for (int ip = 0; ip < store->partition_count; ip++) {
+            storage_partition_t *part = &store->partitions[ip];
+
+            if (storage_partition_has_permission(part, STORAGE_PARTITION_ACTION_READ)) {
+                vlen_t read = storage_partition_read(part, buf, 0, sizeof(buf) - 1);
+
+                if (strcmp(buf, FSTAB_KEY) == 0) {
+                    // found fs table on partition
+                    if (!__FSTAB_INITIALIZED) {
+                        info("Initializing FSTAB with partition dev:%s, part:%s", store->name, part->name);
+                        if (IS_FAILURE(__fstab_load(&__fstab, part, 0)) || !__FSTAB_INITIALIZED) {
+                            error(CODE_INIT_FAIL, "Failed to initialize FSTAB with partition dev:%s, part:%s", store->name, part->name);
+                            // TODO: should we remove the fstab key from the partition if initialization fails?
+                            // otherwise it will remain marked as having an FSTAB_KEY even though initialization failed
+                            // and prevent re-initialization attempts on this partition in the future, or other filesystems
+                            if (storage_partition_has_permission(part, STORAGE_PARTITION_ACTION_ERASE)) {
+                                try(storage_partition_erase(part, storage_partition_addr_rel(part, 0), sizeof(FSTAB_KEY)));
+                            }
+                        } else {
+                            fs_found = __fstab.entry_count;
+                        }
+                    } else {
+                        error(CODE_INIT_FAIL, "FSTAB already initialized, duplicate FSTAB_KEY found on dev:%s, part:%s", store->name, part->name);
+                        // TODO: should we remove duplicate fstabs? how to determine the correct one to keep?
+                        if (storage_partition_has_permission(part, STORAGE_PARTITION_ACTION_ERASE)) {
+                            try(storage_partition_erase(part, storage_partition_addr_rel(part, 0), sizeof(FSTAB_KEY)));
+                        }
+                    }
+                }
+            }
+        }
+    }
+#endif
+
+    // if we find no fstab, it may be disabled so check partitions for various filesystem types
+    // if fstab is initialized here, we should make sure we don't find any orphaned filesystems 
+    // that are not tracked by the fstab, and add them or notify in some way...
+#if OS_CAPS(IO_LITTLEFS)
+    for (int id = 0; id < BOARD_LOCAL.storage_device_count; id++) {
+        storage_device_t *store = &BOARD_LOCAL.storage_devices[id];
+
+        for (int ip = 0; ip < store->partition_count; ip++) {
+            storage_partition_t *part = &store->partitions[ip];
+
+            code_t result = __lfs_try_mount(part);
+
+            if (result == CODE_SUCCESS) {
+                fs_found++;
+            }
+        }
+    }
+#endif
+
+#if CFG(IO_FS_FSTAB)
+    // if fstab is configured but not initialized, initialize it now with any detected filesystems
+    // or empty if none are mounted, but still create the fstab structure to track future mounts
+    // and stamp the FSTAB_KEY to mark the fstab as initialized
+    if (!__FSTAB_INITIALIZED) {
+        storage_partition_t *part = NULL;
+        
+        for (int id = 0; id < BOARD_LOCAL.storage_device_count; id++) {
+            // find the first partition with read/write permission to use for initializing the fstab
+                for (int ip = 0; ip < BOARD_LOCAL.storage_devices[id].partition_count; ip++) {
+                if (storage_partition_has_permission(&BOARD_LOCAL.storage_devices[id].partitions[ip], STORAGE_PARTITION_ACTION_READWRITE)) {
+                    part = &BOARD_LOCAL.storage_devices[id].partitions[ip];
+                    break;
+                }
+            }
+
+            if (part != NULL)
+                break;
+        }
+
+        if (part == NULL) {
+            error(CODE_INVALID_ACTION, "No suitable partition found for initializing FSTAB");
+        } else {
+            info("Initializing empty FSTAB on dev:%s, part:%s", part->device->name, part->name);
+
+            try(__fstab_init(&__fstab, part));
+
+            if (fs_found > 0) {
+                for (int id = 0; id < BOARD_LOCAL.storage_device_count; id++) {
+                    storage_device_t *store = &BOARD_LOCAL.storage_devices[id];
+
+                    for (int ip = 0; ip < store->partition_count; ip++) {
+                        storage_partition_t *part = &store->partitions[ip];
+
+                        if (part->fs != NULL) {
+                            try(__fstab_add_entry(&__fstab, part));
+                        }
+                    }
+                }
+            }
+
+            if_try (__fstab_save(&__fstab, part, false)) {
+                info("writing FSTAB key to dev:%s, part:%s", part->device->name, part->name);
+                try(storage_partition_write(part, 0, FSTAB_KEY, sizeof(FSTAB_KEY)));
+                try(storage_partition_sync(part));
+            }
+        }
+    } else {
+        for (int id = 0; id < BOARD_LOCAL.storage_device_count; id++) {
+            storage_device_t *store = &BOARD_LOCAL.storage_devices[id];
+
+            for (int ip = 0; ip < store->partition_count; ip++) {
+                storage_partition_t *part = &store->partitions[ip];
+                if (part->fs != NULL) {
+                    // ensure the filesystem is accounted for in fstab
+                    for (int ie = 0; ie < __fstab.entry_count; ie++) {
+                        if (__fstab.entries[ie].part_index == part->index) {
+                            break;
+                        }
+                        if (ie == __fstab.entry_count - 1) {
+                            warn("Filesystem on dev:%s, part:%s not found in FSTAB!", part->device->name, part->name);
+                            // TODO: automatically update FSTAB with new filesystem entry?
+                            try(__fstab_add_entry(&__fstab, part));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (__fstab_dirty) {
+        try(__fstab_save(&__fstab, NULL, true));
+    }
+#endif
+
+#endif
 }
 
 STARTUP_TASK(__initialize_fs, SET_PRIORITY(PRIORITY_DEFAULT, -2), NULL);

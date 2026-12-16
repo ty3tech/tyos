@@ -1,5 +1,6 @@
 #include "t3/io/storage.h"
 #include "t3/math.h"
+#include "t3/core/bin.h"
 
 
 #if OS_CAPS(IO_STORAGE)
@@ -10,24 +11,19 @@
 
 #define __VALIDATE_PARTITION_ACTION(_part, _op, _action) \
 if (_part->device == NULL) { \
-    error(CODE_NULL_REF, "storage_partition_"#_op": device is NULL");\
-    return 0;\
+    return error(CODE_NULL_REF, "storage_partition_"#_op": device is NULL");\
 }\
 if (_part->index > 0 && _part->bounds.start == NULL) {\
-    error(CODE_NULL_REF, "storage_partition_"#_op": start_Addr is NULL");\
-    return 0;\
+    return error(CODE_NULL_REF, "storage_partition_"#_op": start_Addr is NULL");\
 }\
 if (_part->size == 0) {\
-    error(CODE_INVALID_STATE, "storage_partition_"#_op": size is 0");\
-    return 0;\
+    return error(CODE_INVALID_STATE, "storage_partition_"#_op": size is 0");\
 }\
 if (_part->device->interface->_op == NULL) {\
-    error(CODE_NULL_REF, "storage_partition_"#_op": interface->"#_op" is NULL");\
-    return 0;\
+    return error(CODE_NULL_REF, "storage_partition_"#_op": interface->"#_op" is NULL");\
 }\
 if (!has_flags(_part->permissions, STORAGE_PARTITION_ACTION_##_action)) {\
-    error(CODE_ACCESS_DENIED, "storage_partition_"#_op": device does not have "#_op" permission");\
-    return 0;\
+    return error(CODE_ACCESS_DENIED, "storage_partition_"#_op": device does not have "#_op" permission");\
 }
 
 #define __VALIDATE_DEVICE_ACTION(_dev, _op, _action) \
@@ -219,7 +215,7 @@ comparison_t storage_addr_compare(storage_addr_t *addr1, storage_addr_t *addr2) 
     int64_t a = (int64_t)(uint32_t)storage_addr_to_abs(addr1);
     int64_t b = (int64_t)(uint32_t)storage_addr_to_abs(addr2);
 
-    return (comparison_t)(a - b);
+    return (comparison_t)(b - a);
 }
 
 
@@ -283,7 +279,7 @@ storage_addr_t storage_bounds_end_addr(storage_bounds_t *self) {
     return addr;
 }
 
-index_t storage_bounds_get_offset_at(storage_bounds_t *self, storage_addr_t *addr) {
+vlen_t storage_bounds_get_offset_at(storage_bounds_t *self, storage_addr_t *addr) {
     if_not_validate_seq(
         self != NULL,
         self->device != NULL,
@@ -547,7 +543,8 @@ code_t storage_op_init(storage_device_t *device, storage_op_t *self, storage_par
 
 /********* STORAGE_PARTITION *********/
 code_t storage_partition_init(storage_partition_t *self, const char *name, slen_t index, 
-    storage_ptr_t base_addr, size_t partition_size, storage_device_t *device, storage_partition_action_t permissions) {
+    storage_ptr_t base_addr, size_t partition_size, storage_device_t *device, 
+    storage_partition_action_t permissions, storage_partition_flags_t flags) {
     validate_seq(
         self != NULL,
         partition_size > 0,
@@ -559,6 +556,7 @@ code_t storage_partition_init(storage_partition_t *self, const char *name, slen_
     self->index = index;
     self->size = partition_size;
     self->permissions = permissions;
+    self->flags = flags;
     try_fail(storage_partition_bounds_init(&self->bounds, self, STORAGE_ADDRESSING_ABSOLUTE, base_addr, base_addr + partition_size));
 
     code_t result = CODE_SUCCESS;
@@ -827,6 +825,7 @@ index_t storage_partition_get_index(storage_partition_t *self, storage_segment_u
     // return index;
 }
 
+// TODO: read_at?
 vlen_t storage_partition_read_from(storage_partition_t *self, ptr_t dst_addr, storage_addr_t src_addr, len_t read_len) {
     __VALIDATE_PARTITION_ACTION(self, read, READ)
     if (src_addr.partition != self) {
@@ -840,8 +839,89 @@ vlen_t storage_partition_read(storage_partition_t *self, ptr_t dst_addr, len_t o
     return storage_partition_read_from(self, dst_addr, storage_partition_addr(self, self->bounds.addressing, self->bounds.start + offset), len);
 }
 
+static storage_partition_t *__get_fswap_partition(storage_device_t *device) {
+    for (slen_t i = 0; i < device->partition_count; i++) {
+        if (device->partitions[i].flags & STORAGE_PARTITION_FLAG_FSWAP) {
+            return &device->partitions[i];
+        }
+    }
+    return NULL;
+}
+
+static code_t __preserve_flash_block(storage_partition_t *self, storage_addr_t erase_start_addr, len_t erase_len) {
+    // this function should handle the preservation of flash blocks during write operations.
+    // it would typically read the entire erase block into a buffer, modify the relevant portion,
+    // and then write the entire block back to the storage device.
+    // for now, this is a placeholder and should be implemented according to the specific requirements.
+    stream_t *swap_stream;
+
+    // first see if the storage device has a dedicated swap partition and use it for preserving flash blocks if available.
+    storage_partition_t *swap_part = __get_fswap_partition(self->device);
+
+    if (swap_part != NULL) {
+        storage_stream_t ss;
+        try_fail(storage_partition_stream_init(&ss, swap_part, 0, erase_len));
+        swap_stream =  &ss.base;
+    } else {
+        // if no swap partition is available, try to reserve a block of temporary memory
+        void *swap = MALLOC(erase_len);
+        if (swap == NULL) {
+            return error(CODE_OUT_OF_MEMORY, "Failed to allocate temporary memory for flash block preservation");
+        }
+        
+        stream_t bs;
+        bytes_t b;
+        try_fail(bytes_init(&b, swap, erase_len, true));
+        try_fail(bin_stream_init(&bs, b.ibuf, NULL, DATABOUNDS_ERROR));
+        swap_stream = &bs;
+    }
+
+    if (swap_stream == NULL) {
+        return error(CODE_ERROR, "Failed to initialize swap stream for flash block preservation");
+    }
+
+    // read the existing data from the flash block into the swap stream
+    storage_stream_t es;
+    try_fail(storage_partition_stream_init(&es, self, 
+        storage_bounds_get_offset_at(&self->bounds, &erase_start_addr), erase_len));
+    
+    try_fail(stream_copy(swap_stream, &es.base, 0, 0, erase_len));
+
+    return CODE_SUCCESS;
+}
+
+// TODO: write_to?
 vlen_t storage_partition_write_at(storage_partition_t *self, storage_addr_t dst_addr, ptr_t src_addr, len_t len) {
     __VALIDATE_PARTITION_ACTION(self, write, WRITE)
+    if (storage_device_is_flash(self->device)) {
+        // flash memory can only set bits from 1 to 0 without an erase operation, 
+        // so to safely write, an erase may be required beforehand.
+        // first find the bounds of the write operation within the flash memory.
+        ptr_t dst_ptr = storage_addr_to_rel(&dst_addr);
+        storage_segment_size_t min_erase = storage_interface_min_erase_unit(self->device->interface);
+        size_t min_erase_size = (self->device->segment_sizes[min_erase.unit].size * min_erase.size);
+        divmodu32_result_t divmod_start = divmodu32((uint32_t)dst_ptr, min_erase_size);
+        len_t start_sect = divmod_start.quotient;
+        divmodu32_result_t divmod_end = divmodu32((uint32_t)(dst_ptr + len - 1), min_erase_size);
+        len_t end_sect = divmod_end.quotient;
+
+        storage_addr_t erase_start_addr = storage_partition_addr(self, STORAGE_ADDRESSING_RELATIVE, (ptr_t)(start_sect * min_erase_size)); 
+        len_t erase_len = (end_sect - start_sect + 1) * min_erase_size;
+
+        // to preserve the existing data, we must read the entire erase block into a buffer,
+        // modify the relevant portion with the new data, and then write the entire block back.
+        // this can be done in RAM, or using a dedicated space on the storage device for these ops.
+        // caution: this approach may have performance implications due to the read-modify-write cycle.
+        // a more sophisticated implementation could track dirty blocks and only perform the read-modify-write cycle when necessary.
+        // one benefit to using a dedicated space on the storage device for these operations is that it 
+        // can be recovered in the case of an outage or unexpected power loss mid-operation. the swap space
+        // and operation are not cleared until the entire operation has successfully completed.
+
+        try_fail(__preserve_flash_block(self, erase_start_addr, erase_len));
+
+        // now we need to perform the actual write operation, which will be handled by the underlying storage interface.
+        // however, flash has a minimum write size as well, so the write operation may need to be aligned and padded accordingly.
+    }
     return self->device->interface->write(self->device->interface, dst_addr, src_addr, len);
 }
 
@@ -897,13 +977,28 @@ vlen_t storage_partition_erase(storage_partition_t *self, storage_addr_t start, 
     return self->device->interface->erase(self->device->interface, start, len);
 }
 
+bool storage_partition_has_permission(storage_partition_t *self, storage_partition_action_t permission) {
+    if (self == NULL) {
+        return false;
+    }
+    return has_all_flags(self->permissions, permission);
+}
 
+code_t storage_partition_sync(storage_partition_t *self) {
+    validate_not_null(self, self->device, self->device->interface);
+    __VALIDATE_PARTITION_ACTION(self, sync, SYNC);
 
+    if (self->device->interface->sync != NULL) {
+        return self->device->interface->sync(self->device->interface);
+    }
+    return CODE_UNHANDLED;
+}
 
 
 
 /********* STORAGE_DEVICE *********/
-code_t storage_device_init(storage_device_t *self, const char *name, uint64_t id, storage_ptr_t base_addr, storage_interface_t *iface, storage_device_type_t device_type, 
+code_t storage_device_init(storage_device_t *self, const char *name, uint64_t id, inst_num_t inst_num, 
+    storage_ptr_t base_addr, storage_interface_t *iface, storage_device_type_t device_type, 
     storage_partition_t *partitions, slen_t partition_count, storage_segment_size_t segment_sizes[STORAGE_SEGMENT_TYPE_COUNT], 
     storage_segment_unit_t primary_segment_unit, storage_device_action_t permissions) {
     validate(self != NULL);
@@ -911,6 +1006,7 @@ code_t storage_device_init(storage_device_t *self, const char *name, uint64_t id
 
     self->name = name ? name : "NON";
     self->id = id;
+    self->inst_num = inst_num;
     self->impl = NULL;
     self->base_addr = base_addr;
     self->interface = iface;
@@ -973,11 +1069,6 @@ code_t storage_device_init(storage_device_t *self, const char *name, uint64_t id
     return CODE_SUCCESS;
 }
 
-bool storage_device_is_flash(storage_device_t *self) {
-    return self->device_type == STORAGE_DEVICE_TYPE_FLASH_NAND || 
-        self->device_type == STORAGE_DEVICE_TYPE_FLASH_NOR;
-}
-
 code_t storage_device_validate_addr(storage_device_t *device, storage_addr_t *addr) {
     validate_seq(
         device != NULL,
@@ -1035,7 +1126,7 @@ index_t storage_device_get_offset_at(storage_device_t *self, storage_addr_t *add
     }
 
     storage_addr_t start_addr = storage_device_addr_abs(self, self->base_addr);
-    int64_t offset = storage_addr_compare(addr, &start_addr);
+    int64_t offset = storage_addr_compare(&start_addr, addr);
 
     if (offset < 0) {
         error(CODE_OUT_OF_BOUNDS, "storage_device_get_offset_at: addr %p is before start %p", addr->ptr, start_addr.ptr);
@@ -1232,12 +1323,11 @@ static code_t __storage_stream_flush(stream_t *stream) {
     return CODE_UNIMPLEMENTED;
 }
 
-static len_t __storage_stream_get_len(stream_t *stream, stream_channel_t ch) {
+static vlen_t __storage_stream_get_len(stream_t *stream, stream_channel_t ch) {
     storage_stream_t *self = stream->impl;
 
     if (ch == STREAM_CHANNEL_NONE) {
-        error(CODE_INVALID_ARGS, "__storage_stream_get_len: invalid channel %i", ch);
-        return 0;
+        return error(CODE_INVALID_ARGS, "__storage_stream_get_len: invalid channel %i", ch);
     }
 
     return storage_bounds_get_len(&self->bounds);
@@ -1298,52 +1388,47 @@ static index_t __storage_stream_get_pos(stream_t *stream, stream_channel_t ch) {
     }
 }
 
-static len_t __storage_stream_get_size(stream_t *stream, stream_channel_t ch) {
+static vlen_t __storage_stream_get_size(stream_t *stream, stream_channel_t ch) {
     storage_stream_t *self = stream->impl;
     if (self->partition != NULL) {
         return self->partition->size;
     } else if (self->device != NULL) {
         return self->device->segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size;
     } else {
-        error(CODE_INVALID_STATE, "__storage_stream_get_size: device is NULL");
-        return 0;
+        return error(CODE_INVALID_STATE, "__storage_stream_get_size: device is NULL");
     }
 }
 
-static len_t __storage_stream_read(stream_t *stream, ptr_t dst_addr, len_t read_len) {
+static vlen_t __storage_stream_read(stream_t *stream, ptr_t dst_addr, len_t read_len) {
     storage_stream_t *self = stream->impl;
     storage_partition_t *partition = self->partition;
 
     if (stream->output == NULL) {
-        error(CODE_NULL_REF, "__storage_stream_read: stream->output is NULL");
-        return 0;
+        return error(CODE_NULL_REF, "__storage_stream_read: stream->output is NULL");
     }
 
     storage_addr_t addr = __storage_stream_get_addr(stream, STREAM_CHANNEL_READ);
     
     if (!storage_addr_is_valid(&addr)) {
-        error(CODE_INVALID_STATE, "__storage_stream_read: addr is not valid: %p", addr.ptr);
-        return 0;
+        return error(CODE_INVALID_STATE, "__storage_stream_read: addr is not valid: %p", addr.ptr);
     }
 
     if (partition == NULL) {
-        storage_device_get_partition_at(self->device, addr, &partition);
+        try_fail(storage_device_get_partition_at(self->device, addr, &partition));
     }
 
     if (partition == NULL) {
-        error(CODE_INVALID_STATE, "__storage_stream_read: failed to find partition for addr: %p", addr.ptr);
-        return 0;
+        return error(CODE_INVALID_STATE, "__storage_stream_read: failed to find partition for addr: %p", addr.ptr);
     }
 
-    len_t read = storage_partition_read_from(self->partition, dst_addr, addr, read_len);
+    len_t read = storage_partition_read_from(partition, dst_addr, addr, read_len);
     STORAGE_STREAM_READ_PTR(stream) += read;
 
-    if (read == read_len) {
-        return CODE_SUCCESS;
-    } else {
+    if (read != read_len) {
         error(CODE_IO_ERROR, "__storage_stream_read: requested read_len %i, got result %i", read_len, read);
-        return read;
     }
+
+    return read;
 }
 
 static code_t __storage_stream_write(stream_t *stream, ptr_t src_addr, len_t write_len) {
@@ -1541,5 +1626,97 @@ code_t storage_partition_stream_init(storage_stream_t *store_stream, storage_par
     
 //     stream->state = STREAM_STATE_INITIALIZED;
 // }
+
+bool storage_device_type_is_flash(storage_device_type_t device_type) {
+    return device_type == STORAGE_DEVICE_TYPE_FLASH_NAND || device_type == STORAGE_DEVICE_TYPE_FLASH_NOR;
+}
+
+bool storage_device_is_flash(storage_device_t *device) {
+    if (device == NULL) {
+        return false;
+    }
+    return storage_device_type_is_flash(device->device_type);
+}
+
+storage_segment_size_t storage_interface_min_write_unit(storage_interface_t *self) {
+    if (self == NULL) {
+        return (storage_segment_size_t){0, 0};
+    }
+    if (self->min_write_unit != NULL) {
+        return self->min_write_unit(self);
+    } else {
+        if (storage_device_is_flash(self->device)) {
+            return (storage_segment_size_t){ .unit = STORAGE_SEGMENT_TYPE_PAGE, .size = 1 };
+        } else {
+            return (storage_segment_size_t){ .unit = STORAGE_SEGMENT_TYPE_BYTE, .size = 1 };
+        }
+    }
+}
+
+storage_segment_size_t storage_interface_min_erase_unit(storage_interface_t *self) {
+    if (self == NULL) {
+        return (storage_segment_size_t){0, 0};
+    }
+    if (self->min_erase_unit != NULL) {
+        return self->min_erase_unit(self);
+    } else {
+        if (storage_device_is_flash(self->device)) {
+            return (storage_segment_size_t){ .unit = STORAGE_SEGMENT_TYPE_SECTOR, .size = 1 };
+        } else {
+            return (storage_segment_size_t){ .unit = STORAGE_SEGMENT_TYPE_BYTE, .size = 1 };
+        }
+    }
+}
+
+storage_segment_size_t storage_interface_max_erase_unit(storage_interface_t *self) {
+    if (self == NULL) {
+        return (storage_segment_size_t){0, 0};
+    }
+    if (self->max_erase_unit != NULL) {
+        return self->max_erase_unit(self);
+    } else {
+        if (storage_device_is_flash(self->device)) {
+            return (storage_segment_size_t){ .unit = STORAGE_SEGMENT_TYPE_BLOCK, .size = 1 };
+        } else {
+            return (storage_segment_size_t){ .unit = STORAGE_SEGMENT_TYPE_BYTE, .size = 1 };
+        }
+    }
+}
+
+
+// static vlen_t __storage_partition_stream_read(stream_t *stream, void *pdata, len_t size) {
+
+// }
+
+// #define __set_flag(_part_flag, _stream_flag) has_all_flags(partition->permissions, _part_flag) ? (_stream_flag) : 0
+
+// code_t storage_partition_stream_init(stream_t *stream, storage_partition_t *partition, stream_config_t *cfg) {
+//     validate_not_null(stream, partition);
+
+//     if (cfg == NULL) {
+//         cfg = &STREAM_CONFIG();
+//     }
+
+//     if (cfg->owner == NULL) {
+//         cfg->owner = partition;
+//     }
+//     cfg->caps = __set_flag(STORAGE_PARTITION_ACTION_READ, STREAM_CAPS_READ) |
+//                 __set_flag(STORAGE_PARTITION_ACTION_READWRITE, STREAM_CAPS_SEEK) |
+//                 __set_flag(STORAGE_PARTITION_ACTION_WRITE, STREAM_CAPS_WRITE) |
+//                 __set_flag(STORAGE_PARTITION_ACTION_ERASE, STREAM_CAPS_ERASE);
+//     cfg->auto_expand = false;
+//     cfg->read_behavior = STREAM_BEHAVIOR_ALL_OR_NOTHING;
+//     cfg->write_behavior = STREAM_BEHAVIOR_ALL_OR_NOTHING;
+//     cfg->resizeable = false;
+//     cfg->stream_type = STREAM_TYPE_STORAGE;
+    
+//     try_fail(stream_init(stream, cfg));
+
+//     stream->impl = partition;
+//     stream->read = __storage_partition_stream_read;
+    
+//     return CODE_SUCCESS;
+// }
+
 
 #endif

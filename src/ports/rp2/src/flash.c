@@ -1,6 +1,7 @@
 #include "t3/rp2/core.h"
 #include "t3/io/storage.h"
-
+#include "t3/sys/core.h"
+#include "t3/sys/kernel.h"
 
 
 #if OS_CAPS(IO_STORAGE)
@@ -26,8 +27,9 @@
 
 // TODO: make more of this user configurable
 #define FLASH_TOTAL_SIZE BOARD_FLASH_STORAGE_SIZE
-#define FLASH_PERSISTENT_SIZE (1024 * 16)
-#define FLASH_ROM_SIZE (FLASH_TOTAL_SIZE - FLASH_PERSISTENT_SIZE)
+#define FLASH_SWAP_SIZE FLASH_BLOCK_SIZE
+#define FLASH_PERSISTENT_SIZE (1024 * 32)
+#define FLASH_ROM_SIZE (FLASH_TOTAL_SIZE - FLASH_PERSISTENT_SIZE - FLASH_SWAP_SIZE)
 #define FLASH_START ((storage_ptr_t)(XIP_BASE))
 #define FLASH_END ((storage_ptr_t)(XIP_BASE + FLASH_TOTAL_SIZE))
 #ifdef XIP_END
@@ -44,11 +46,14 @@
 // TODO: make this user configurable
 // #define FLASH_PARTITION_COUNT 2
 // permissions masks are defined MSB == first partition, LSB == last partition
-#define FLASH_PARTITION_READ_MASK 0b11
-#define FLASH_PARTITION_WRITE_MASK 0b01
-#define FLASH_PARTITION_EXECUTE_MASK 0b10
-#define FLASH_PARTITION_SIZES {FLASH_ROM_SIZE, FLASH_PERSISTENT_SIZE}
-#define FLASH_PARTITION_NAMES {"ROM", "STOR"}
+// i.e. 0b10 means the first partition has the permission, the second does not
+#define FLASH_PARTITION_READ_MASK 0b110
+#define FLASH_PARTITION_WRITE_MASK 0b010
+#define FLASH_PARTITION_EXECUTE_MASK 0b100
+#define FLASH_PARTITION_SYNC_MASK 0b010
+#define FLASH_PARTITION_SIZES {FLASH_ROM_SIZE, FLASH_PERSISTENT_SIZE, FLASH_SWAP_SIZE}
+#define FLASH_PARTITION_NAMES {"ROM", "STOR", "FSWAP"}
+#define FLASH_PARTITION_FLAGS {STORAGE_PARTITION_FLAG_NONE, STORAGE_PARTITION_FLAG_NONE, STORAGE_PARTITION_FLAG_FSWAP}
 
 // extern uint32_t __flash_persistent_start;
 // extern uint32_t __flash_persistent_end;
@@ -201,7 +206,8 @@ static void __call_flash_sync(void *param) {
     }
 
     // TODO: implement flash sync, if caching is enable need to ensure all data is flushed to memory
-
+    // seems no way to know what effect the cache flush had, so we assume it succeeded
+    flash_flush_cache();
     self->current_op.code = CODE_SUCCESS;
     try(__end_op(self));
 }
@@ -244,7 +250,7 @@ static vlen_t __rp2_flash_storage_read(storage_interface_t *iface, storage_ptr_t
 
     if (multicore_lockout_victim_is_initialized(get_core_num()^1)) {
         rp2_code = flash_safe_execute(__call_flash_read, self, FLASH_MULTICORE_TIMEOUT_MS);
-        code_t result = hal_sys_translate_native_code(rp2_code);
+        result = hal_sys_translate_native_code(rp2_code);
     } else {
         // if the other core is not initialized, we can just call the function directly
         __call_flash_read(self);
@@ -290,9 +296,18 @@ static vlen_t __rp2_flash_storage_write(storage_interface_t *iface, storage_addr
     self->current_op.src_addr = storage_device_addr(self->base.device, STORAGE_ADDRESSING_ABSOLUTE, src_addr);
     self->current_op.len = len;
     self->current_op.partition_action = STORAGE_PARTITION_ACTION_WRITE;
-    
-    int rp2_code = flash_safe_execute(__call_flash_write, self, FLASH_MULTICORE_TIMEOUT_MS);
-    code_t result = hal_sys_translate_native_code(rp2_code);
+
+    code_t result = CODE_UNHANDLED;
+    int rp2_code = PICO_OK;
+
+    if (multicore_lockout_victim_is_initialized(get_core_num()^1)) {
+        rp2_code = flash_safe_execute(__call_flash_write, self, FLASH_MULTICORE_TIMEOUT_MS);
+        result = hal_sys_translate_native_code(rp2_code);
+    } else {
+        // if the other core is not initialized, we can just call the function directly
+        __call_flash_write(self);
+        result = self->current_op.code;
+    }
 
     if (FAILURE) {
         return error(result, "__rp2_flash_storage_write: operation failed with native code: %d", rp2_code);
@@ -346,9 +361,18 @@ static vlen_t __rp2_flash_storage_erase(storage_interface_t *iface, storage_addr
     self->current_op.device_action = STORAGE_DEVICE_ACTION_NOP;
     self->current_op.src_addr = STORAGE_ADDR_NULL;
     self->current_op.offset = 0;
-    
-    int rp2_code = flash_safe_execute(__call_flash_erase, self, FLASH_MULTICORE_TIMEOUT_MS);
-    code_t result = hal_sys_translate_native_code(rp2_code);
+
+    code_t result = CODE_UNHANDLED;
+    int rp2_code = PICO_OK;
+
+    if (multicore_lockout_victim_is_initialized(get_core_num()^1)) {
+        rp2_code = flash_safe_execute(__call_flash_erase, self, FLASH_MULTICORE_TIMEOUT_MS);
+        result = hal_sys_translate_native_code(rp2_code);
+    } else {
+        // if the other core is not initialized, we can just call the function directly
+        __call_flash_erase(self);
+        result = self->current_op.code;
+    }
     
     if (FAILURE) {
         return error(result, "__rp2_flash_storage_erase: operation failed with native code: %d", rp2_code);
@@ -392,14 +416,14 @@ code_t rp2_flash_storage_interface_init(rp2_flash_storage_interface_t *self, sto
     return CODE_SUCCESS;
 }
 
-code_t rp2_flash_storage_device_init(storage_device_t *self) {
+code_t rp2_flash_storage_device_init(storage_device_t *self, inst_num_t inst_num) {
     if (__flash_interface.status != RP2_FLASH_STATUS_UNINITIALIZED) {
         return error(CODE_INVALID_STATE, "rp2_flash_storage_persistent_init: flash storage is already initialized");
     }
 
-
-    len_t partition_sizes[] = FLASH_PARTITION_SIZES;
-    const char *partition_names[] = FLASH_PARTITION_NAMES;
+    const len_t partition_sizes[BOARD_STORAGE_PARTITION_COUNT] = FLASH_PARTITION_SIZES;
+    const char *partition_names[BOARD_STORAGE_PARTITION_COUNT] = FLASH_PARTITION_NAMES;
+    const storage_partition_flags_t partition_flags[BOARD_STORAGE_PARTITION_COUNT] = FLASH_PARTITION_FLAGS;
     storage_ptr_t partition_start = FLASH_START;
     for (int i = 0; i < BOARD_STORAGE_PARTITION_COUNT; i++) {
         int permission_mask_index = (BOARD_STORAGE_PARTITION_COUNT - 1) - i;
@@ -407,8 +431,9 @@ code_t rp2_flash_storage_device_init(storage_device_t *self) {
         permissions |= (FLASH_PARTITION_READ_MASK & 1 << permission_mask_index) ? STORAGE_PARTITION_ACTION_READ : 0;
         permissions |= (FLASH_PARTITION_WRITE_MASK & 1 << permission_mask_index) ? (STORAGE_PARTITION_ACTION_WRITE | STORAGE_PARTITION_ACTION_ERASE) : 0;
         permissions |= (FLASH_PARTITION_EXECUTE_MASK & 1 << permission_mask_index) ? STORAGE_PARTITION_ACTION_EXECUTE : 0;
+        permissions |= (FLASH_PARTITION_SYNC_MASK & 1 << permission_mask_index) ? STORAGE_PARTITION_ACTION_SYNC : 0;
         try_fail(storage_partition_init(&__flash_interface.partitions[i], partition_names[i], i,
-            partition_start, partition_sizes[i], self, permissions));
+            partition_start, partition_sizes[i], self, permissions, partition_flags[i]));
 
         partition_start += partition_sizes[i];
     }
@@ -420,12 +445,13 @@ code_t rp2_flash_storage_device_init(storage_device_t *self) {
         [STORAGE_SEGMENT_TYPE_BLOCK] = {STORAGE_SEGMENT_TYPE_BLOCK, FLASH_BLOCK_SIZE},
         [STORAGE_SEGMENT_TYPE_SECTOR] = {STORAGE_SEGMENT_TYPE_SECTOR, FLASH_SECTOR_SIZE},
         [STORAGE_SEGMENT_TYPE_PAGE] = {STORAGE_SEGMENT_TYPE_PAGE, FLASH_PAGE_SIZE},
+        [STORAGE_SEGMENT_TYPE_BYTE] = {STORAGE_SEGMENT_TYPE_BYTE, 1},
     };
     
     uint64_t flash_id;
     flash_get_unique_id((int8_t *)&flash_id);
 
-    storage_device_init(self, "FLASH", flash_id, FLASH_START, &__flash_interface.base, STORAGE_DEVICE_TYPE_FLASH_NOR, 
+    storage_device_init(self, "FLASH", flash_id, inst_num, FLASH_START, &__flash_interface.base, STORAGE_DEVICE_TYPE_FLASH_NOR, 
         __flash_interface.partitions, BOARD_STORAGE_PARTITION_COUNT, 
         segment_sizes, STORAGE_SEGMENT_TYPE_SECTOR, 
         STORAGE_DEVICE_ACTION_FORMAT | STORAGE_DEVICE_ACTION_MOUNT | STORAGE_DEVICE_ACTION_SEEK);
@@ -440,7 +466,7 @@ code_t hal_storage_device_init(storage_device_t *storage, inst_num_t inst_num) {
     validate(inst_num < BOARD_STORAGE_DEVICE_COUNT);
     storage->id = inst_num;
 
-    return rp2_flash_storage_device_init(storage);
+    return rp2_flash_storage_device_init(storage, inst_num);
 }
 
 #else
