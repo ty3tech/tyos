@@ -966,8 +966,20 @@ directories, and files larger than a few lines.
 - [ ] cli, see [docs/cli-commands.md](docs/cli-commands.md): `valid_values` of an arg
       are shown in the help but not enforced. Only `cli_cmd_get_str_req` falls back to
       an arg's `default_value`. A positional arg takes one word, so `echo one two`
-      needs quotes. No prompt, no echo of typed characters, no history. `ls.c` and any
+      needs quotes. `ls.c` and any
       new command should report through `cli_cmd_println` / `cli_cmd_fail`.
+- [ ] cli terminal (echo, prompt and line editing are in, see "The terminal" in
+      [docs/cli-commands.md](docs/cli-commands.md)). Missing: history, cursor movement
+      inside the line (arrow keys are skipped), tab completion, a way for Ctrl-C to stop
+      a running command.
+- [ ] The cli writes LF and relies on the stream to send CR LF (`translate_crlf` of the
+      UART, set by tsh). For a cli on any other stream this output translation should
+      be an option of the cli writer or of the stream api.
+- [ ] `cli_reader` with `auto_update` polls from a timed function every frame. The
+      component log of [timed_funcs.c](src/os/sys/timed_funcs.c) (`__log`) is never
+      initialized, so every run of a timed function is logged as verbose/debug and a
+      per-frame function floods the log. tsh avoids it by calling `cli_reader_update()`
+      from `tsh_update()`. Give that log a threshold before using `auto_update`.
 - [ ] The stream printf (`npf_begin_stream`) used the size and write position of a
       stream as the end of the text. For a UART that is its 256-byte tx ring buffer, so
       lines to the cli and to the log were cut short whenever the ring's write position

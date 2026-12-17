@@ -61,6 +61,47 @@ Without a `cli_cmd_t` at hand (code that only has the `cli_t`), use `cli_println
 So a command that forgets to report a failure still tells the user something, but a
 command should report its own failures: only it knows what the user can do about them.
 
+## The terminal
+
+A terminal emulator only sends the keys and shows what comes back. The echo of what is
+typed, backspace and the prompt are done by the cli reader, the same way the tty layer
+and the shell do it on a unix system. Two settings on `cli_t` switch it on, at any time:
+
+```c
+cli.echo = true;      // write typed characters back, handle backspace, ^C and ^U
+cli.prompt = "> ";    // printed when the cli is ready for the next line, NULL for none
+```
+
+tsh sets both from `TSH_CLI_ECHO` and `TSH_CLI_PROMPT` in
+[module.h](../src/modules/tsh/inc/t3/modules/tsh/module.h). Turn the echo off when a
+program talks to the cli, or it reads back everything it sends.
+
+What the reader does with the input (`__cli_reader_input` in
+[cli.c](../src/os/core/cli.c)):
+
+| Input | Effect |
+|---|---|
+| Enter | Ends the line. With `CLI_LINE_ENDING_ANY` (tsh) that is CR, LF or CR LF, so terminals and scripts both work. `_CR`, `_LF` and `_NULL` accept only that one. |
+| Backspace (`0x08`) or DEL (`0x7f`) | Removes the last character, a whole UTF-8 character at a time. Echoes `\b \b`. |
+| Ctrl-C | Drops the line, echoes `^C` and prints a new prompt. It does not interrupt a running command. |
+| Ctrl-U | Erases the line. |
+| Tab | Becomes a space. |
+| Escape sequences (arrow and function keys) | Skipped. There is no cursor movement or history yet. |
+| Other control characters | Ignored. |
+| More than `CLI_READER_LINE_MAX` (255) bytes | Refused with a bell (`0x07`). |
+
+Output: the cli writes LF for a new line. A terminal needs CR LF, so the stream has to
+add the CR. tsh sets `translate_crlf` on its UART for that. Other stream types have no
+such option yet (see TODO).
+
+**Nothing of the cli runs in an interrupt.** The reader takes the received bytes from its
+stream in task context: `cli_reader_update()` does it, called by the owner once a frame
+(tsh calls it from `tsh_update()`). With `auto_update` in the reader config the reader
+registers a timed function that calls it every frame instead. The interrupt of a UART
+only moves bytes into its ring buffer. A command runs to its end inside
+`cli_reader_update()`, input that arrives meanwhile waits in the ring buffer of the
+stream.
+
 ## Help
 
 Help is built from the `cli_cmd_info_t` that the command registers. There is nothing
@@ -149,7 +190,7 @@ Arguments:
 
 - Positional values are matched to the positional args in the order both are written.
 - A word in double quotes can hold spaces: `echo "hello world" > /a.txt`.
-- A line ends with a line feed (`\n`) in tsh.
+- A line ends with CR, LF or CR LF in tsh, see "The terminal".
 - A required arg that has a `default_value` may be left out. `cli_cmd_get_str_req`
   returns the default then. The number and bool getters take their default as a
   parameter and do not look at `default_value`.
@@ -158,7 +199,8 @@ Arguments:
 
 - `valid_values` are shown in the help but not enforced.
 - `-h` is taken by help for every command.
-- No prompt, no echo of what is typed, no history. tsh has no redirection or pipes:
-  `>` and `>>` are arguments of `echo`.
+- No history, no cursor movement inside the line, no tab completion. Ctrl-C does not stop
+  a running command.
+- tsh has no redirection or pipes: `>` and `>>` are arguments of `echo`.
 - `echo one two` is refused: text with spaces needs quotes, because a positional arg
   takes one word.

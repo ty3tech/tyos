@@ -424,7 +424,8 @@ typedef char *debug_name_ref_t;
 #define USR_CFG(_name) CFG_USR_##_name
 #define MOD_CFG(_name) CFG_MOD_##_name
 
-#define CFG(_name) ((CFG_ ## _name) || USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name))
+// #define CFG(_name) ((CFG_ ## _name) || USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name))
+#define CFG(_name) (CFG_ ## _name)
 #define CFGD(_name, _default) ((CFG_ ## _name) || USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name) || _default)
 
 

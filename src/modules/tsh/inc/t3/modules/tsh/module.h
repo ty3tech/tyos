@@ -14,6 +14,10 @@
 #define TSH_CLI_UART_TX 8
 #define TSH_CLI_UART_RX 9
 #define TSH_CLI_UART_BAUD 115200
+// echo what is typed and handle backspace. turn off when only programs talk to tsh.
+#define TSH_CLI_ECHO true
+// printed when tsh is ready for the next line. NULL for none.
+#define TSH_CLI_PROMPT "> "
 
 
 typedef struct {

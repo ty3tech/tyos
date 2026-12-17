@@ -5,6 +5,8 @@
 static cli_reader_t __cli_reader;
 static cli_writer_t __cli_writer;
 tsh_session_t sh_local;
+// set once the cli is set up, tsh_update() polls it from then on
+static bool __cli_ready = false;
 
 
 static code_t __init_uart_iface(stream_t **out_stream) {
@@ -15,6 +17,8 @@ static code_t __init_uart_iface(stream_t **out_stream) {
     uart_config_t uart_cfg = UART_CONFIG();
     uart_cfg.baud = TSH_CLI_UART_BAUD;
     // uart_cfg.use_fifo = false;
+    // a terminal needs CR LF to start a new line, the cli writes LF
+    uart_cfg.translate_crlf = true;
     uart_activate(uart,
         board_get_pin(sys.board, TSH_CLI_UART_TX, PIN_NUM_SCHEME_GPIO), // tx
         board_get_pin(sys.board, TSH_CLI_UART_RX, PIN_NUM_SCHEME_GPIO), // rx
@@ -61,17 +65,23 @@ code_t tsh_init() {
     cli_reader_config_t cli_cfg = CLI_READER_CONFIG();
     cli_cfg.auto_invoke_cmds = true;
     cli_cfg.auto_parse_cmds = true;
-    cli_cfg.line_ending = CLI_LINE_ENDING_LF;
+    // tsh_update() polls the reader
+    cli_cfg.auto_update = false;
+    // terminals send CR for enter, scripts usually LF
+    cli_cfg.line_ending = CLI_LINE_ENDING_ANY;
     try_fail(cli_reader_init(&__cli_reader, comm_stream, &cli_cfg));
 
     cli_writer_config_t writer_cfg = CLI_WRITER_CONFIG();
     try_fail(cli_writer_init(&__cli_writer, comm_stream, &writer_cfg));
     
     cli_init(&sh_local.cli, &__cli_reader, &__cli_writer);
+    sh_local.cli.echo = TSH_CLI_ECHO;
+    sh_local.cli.prompt = TSH_CLI_PROMPT;
 
     // event_subscribe(&file_sys_tsh.cli_reader.on_receive, __cli_reader_receive_handler, &file_sys_tsh.cli_reader);
     // event_subscribe(&file_sys_tsh.cli_reader.on_cmd, __cli_reader_cmd_handler, &file_sys_tsh.cli_reader);
     event_subscribe(&__cli_reader.on_unknown_msg, __cli_reader_unknown_handler, &__cli_reader);
+    __cli_ready = true;
     
     return CODE_SUCCESS;
 }
@@ -99,7 +109,11 @@ code_t tsh_enable(bool enabled) {
 }
 
 code_t tsh_update() {
-    // TODO: called every frame while the module is still running
+    // called every frame while the module is running. reads what was typed, echoes it
+    // and runs the commands, all in task context.
+    if (__cli_ready) {
+        return cli_reader_update(&__cli_reader);
+    }
     return CODE_SUCCESS;
 }
 

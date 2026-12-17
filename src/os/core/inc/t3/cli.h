@@ -94,7 +94,8 @@
 #define ANSI_BG_RGB(_r, _g, _b) ANSI_BG_CODE ANSI_SEP ANSI_RGB_CODE ANSI_SEP #_r ";" #_b ";" #_g
 
 
-#define CLI_READER_BUF_SIZE 32
+// longest line the reader accepts, without the terminator. more input rings the bell.
+#define CLI_READER_LINE_MAX 255
 #define CLI_ARG_MAX_LEN 256
 
 typedef struct __cli_writer cli_writer_t;
@@ -108,7 +109,9 @@ typedef enum {
     CLI_LINE_ENDING_NULL,
     CLI_LINE_ENDING_CR,
     CLI_LINE_ENDING_LF,
+    // input: CR, LF and CR LF each end one line (the LF of a CR LF pair is dropped)
     CLI_LINE_ENDING_CRLF,
+    CLI_LINE_ENDING_ANY = CLI_LINE_ENDING_CRLF,
 } cli_line_ending_t;
 
 
@@ -388,7 +391,14 @@ typedef struct {
     .header_style = NULL
 #define CLI_TABLE_PRINT_CONFIG(...) CONFIG(cli_table_print_config_t, CLI_TABLE_PRINT_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
-// TODO: options to handle without events, update/poll based processing?
+/*
+ * Reads lines from a stream and turns them into commands. See docs/cli-commands.md,
+ * "The terminal".
+ *
+ * All of it runs in task context: with auto_update the reader polls its stream once a
+ * frame from a timed function, without it the owner calls cli_reader_update(). Nothing
+ * runs in the interrupt of the stream, that one only has to buffer what it receives.
+ */
 typedef struct __cli_reader {
     cli_t *cli;
     stream_t *stream;
@@ -400,10 +410,15 @@ typedef struct __cli_reader {
     event_t on_invalid_cmd;
     // [sender] cli_reader_t* [args] cli_msg_t*
     event_t on_unknown_msg;
-    blob_t buf;
     queue_t cmd_queue;
-    bin_reader_t reader;
-    bin_writer_t writer;
+    // the line being typed: line_len bytes, room for CLI_READER_LINE_MAX and a terminator
+    char *line;
+    len_t line_len;
+    // position in an escape sequence that is being skipped (0: not in one)
+    uint8_t esc_state;
+    // the last byte was a CR that ended a line, a LF right after it belongs to it
+    bool last_was_cr;
+    bool prompt_shown;
     cli_line_ending_t line_ending;
     bool auto_newline;
     bool auto_terminate;
@@ -414,7 +429,9 @@ typedef struct __cli_reader {
 
 typedef struct {
     cli_line_ending_t line_ending;
-    bool use_irq;
+    // poll the stream once a frame from a timed function. if false, the owner calls
+    // cli_reader_update() from its own loop.
+    bool auto_update;
     bool auto_newline;
     bool auto_terminate;
     bool auto_parse_cmds;
@@ -424,7 +441,7 @@ typedef struct {
 
 #define CLI_READER_CONFIG_DEFAULT \
     .line_ending = CLI_LINE_ENDING_LF, \
-    .use_irq = true, \
+    .auto_update = true, \
     .auto_newline = true, \
     .auto_terminate = true, \
     .auto_parse_cmds = true, \
@@ -444,8 +461,12 @@ typedef struct __cli {
     cli_reader_t *reader;
     cli_writer_t *writer;
     icli_log_writer_t log_writer;
-    // TODO: add configuration option for whether to echo input characters back to the output stream
+    // Write what is typed back to the output and handle backspace, ^C and ^U, like a
+    // terminal expects from the far end. Leave it off when a program talks to the cli.
+    // Can be changed at any time.
     bool echo;
+    // Printed when the cli is ready for the next line, e.g. "> ". NULL for none.
+    const char *prompt;
 } cli_t;
 
 

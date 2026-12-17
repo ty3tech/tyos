@@ -402,6 +402,10 @@ static void __init_timed_funcs(void *args) {
     __timed_funcs_initialized = true;
 
     log_config_t log_cfg = LOG_CONFIG();
+    // TODO: need more configurable logging options
+    log_cfg.threshold = CFG(LOGGING_SYS_TIMED_FUNCS);
+    component_log_init(&__log, NULL, "timed_funcs", &log_cfg);
+    
     log_cfg.tag = "timed_func_pool";
 
     pool_config_t pool_cfg = POOL_CONFIG();

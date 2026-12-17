@@ -1309,15 +1309,6 @@ static void __cli_reader_process_queue(cli_reader_t *self) {
 
             event_emit(&self->on_msg, self, msg);
 
-            if (self->cli != NULL && self->cli->echo && self->cli->writer != NULL) {
-                // TODO: echo the message back through the CLI writer? 
-                // where should this happen? seems silly to recreate the raw message here just for echoing,
-                // but parsing takes place inside of an IRQ so we might not have the raw message readily available here
-                // we would probably need to capture the raw message at the time it is received in the IRQ and store it for echoing here
-                // meaning parse it later, which might result in extra allocations since we need to store the 
-                // raw message, and it's parsted tokens...
-            }
-
             if (self->auto_parse_cmds) {
                 cmd = pool_take(&__cli_cmd_pool);
                 if (cmd == NULL) {
@@ -1414,100 +1405,199 @@ static void __cli_reader_process_queue(cli_reader_t *self) {
     }
 }
 
-static void __cli_reader_process_queue_callback(timed_func_t *timer) {
-    if (timer->state != NULL) {
-        cli_reader_t *self = (cli_reader_t*)timer->state;
-        __cli_reader_process_queue(self);
-    } else {
-        error(CODE_NULL_REF, "__cli_reader_process_queue_callback: timer state is NULL");
+/*
+ * The terminal side of the reader: line editing, echo and the prompt.
+ *
+ * A terminal emulator only sends keys and shows what comes back, so the echo, the
+ * handling of backspace and the prompt are the job of this end (on a unix system the tty
+ * line discipline and the shell do it). Everything here runs in task context, see
+ * __cli_reader_service.
+ */
+#define __CHAR_CTRL_C 0x03
+#define __CHAR_BELL 0x07
+#define __CHAR_BACKSPACE 0x08
+#define __CHAR_CTRL_U 0x15
+#define __CHAR_ESC 0x1b
+#define __CHAR_DEL 0x7f
+
+enum {
+    __ESC_NONE = 0,
+    // got ESC
+    __ESC_START,
+    // in a control sequence (ESC [ ... or ESC O ...), waiting for its final byte
+    __ESC_SEQ,
+};
+
+static bool __cli_reader_echoes(cli_reader_t *self) {
+    return self->cli != NULL && self->cli->echo && self->cli->writer != NULL;
+}
+
+static void __cli_reader_echo(cli_reader_t *self, const char *text, len_t len) {
+    if (__cli_reader_echoes(self)) {
+        cli_put(self->cli, (void *)text, len);
     }
 }
 
-static len_t __cli_reader_read_available(cli_reader_t *self, bool enqueue_events) {
-    len_t read = 0;
-    byte_t c = 0;
-    code_t result = CODE_SUCCESS;
-    bool found_nl = false;
-    bool found_cr = false;
-    bool found_null = false;
-    bool is_terminated = false;
-    len_t start_len = self->writer.len;
+static void __cli_reader_echo_newline(cli_reader_t *self) {
+    if (__cli_reader_echoes(self)) {
+        cli_newline(self->cli->writer, false);
+    }
+}
 
-    while (self->stream->can_read(self->stream)) {
-        result = self->stream->read_byte(self->stream, &c);
+static void __cli_reader_prompt(cli_reader_t *self) {
+    if (self->cli != NULL && self->cli->prompt != NULL && self->cli->writer != NULL) {
+        cli_put(self->cli, (void *)self->cli->prompt, strlen(self->cli->prompt));
+    }
+    self->prompt_shown = true;
+}
 
-        if (result == CODE_SUCCESS) {
-            if (self->line_ending == CLI_LINE_ENDING_CR && c == '\r') {
-                found_cr = true;
-            } else if (self->line_ending == CLI_LINE_ENDING_LF && c == '\n') {
-                found_nl = true;
-            } else if (c == '\0') {
-                found_null = true;
-            }
+// removes the last character of the line, and from the screen. a UTF-8 character is
+// several bytes in the line but one position on the screen.
+static void __cli_reader_erase_char(cli_reader_t *self) {
+    if (self->line_len == 0) {
+        return;
+    }
+    while (self->line_len > 1 && ((byte_t)self->line[self->line_len - 1] & 0xc0) == 0x80) {
+        self->line_len--;
+    }
+    self->line_len--;
+    __cli_reader_echo(self, "\b \b", 3);
+}
 
-            if (self->line_ending == CLI_LINE_ENDING_CR && found_cr) {
-                is_terminated = true;
-            } else if (self->line_ending == CLI_LINE_ENDING_LF && found_nl) {
-                is_terminated = true;
-            } else if (self->line_ending == CLI_LINE_ENDING_CRLF && (found_cr || found_nl)) {
-                is_terminated = true;
-            } else if (self->line_ending == CLI_LINE_ENDING_NULL && found_null) {
-                is_terminated = true;
-            }
+// a full line was received: run it
+static void __cli_reader_line(cli_reader_t *self) {
+    self->line[self->line_len] = '\0';
+    self->line_len = 0;
 
-            if (is_terminated) {
-                bin_write_byte(&self->writer, 0);
-                break;
-            } else {
-                bin_write_byte(&self->writer, &c);
-            }
-            read++;
+    char *p = self->line;
+    while (*p == ' ' || *p == '\t') {
+        p++;
+    }
+
+    // TODO: without auto_parse_cmds nobody gets the line, there is no on_receive event (yet?)
+    if (*p != '\0' && self->auto_parse_cmds) {
+        cli_msg_t *msg = pool_take(&__cli_msg_pool);
+        if (msg == NULL) {
+            error(CODE_ALLOC_FAIL, "cli_reader: failed to allocate command");
+            cli_println(self->cli, "out of memory");
+        } else if (IS_FAILURE(try(cli_reader_parse_msg(self, self->line, msg)))) {
+            cli_println(self->cli, "invalid command line. Type 'help' for a list of commands.");
+            cli_msg_dispose(msg);
+            pool_return(&__cli_msg_pool, msg);
         } else {
-            break;
+            queue_enqueue(&self->cmd_queue, msg);
+            __cli_reader_process_queue(self);
         }
     }
 
-    // TODO: is this useful? if so can we find a way to fire it from the main loop instead of an irq?
-    // event_emit(&self->on_receive, self, self->writer.data->buf + start_len);
+    __cli_reader_prompt(self);
+}
 
-    if (is_terminated) {
-        // info("cli_reader: found end of line: %.*s", self->writer.len, self->writer.data->buf);
-        if (self->auto_parse_cmds) {
-            cli_msg_t *cmd = pool_take(&__cli_msg_pool);
-            if (cmd == NULL) {
-                return error(CODE_ALLOC_FAIL, "cli_reader: failed to allocate command");
+// handles one received byte
+static void __cli_reader_input(cli_reader_t *self, byte_t c) {
+    // escape sequences (arrow keys, function keys, ...) are skipped: there is no cursor
+    // movement or history yet, and their bytes must not end up in the line
+    if (self->esc_state == __ESC_START) {
+        self->esc_state = (c == '[' || c == 'O') ? __ESC_SEQ : __ESC_NONE;
+        return;
+    } else if (self->esc_state == __ESC_SEQ) {
+        if (c >= 0x40 && c <= 0x7e) {
+            self->esc_state = __ESC_NONE;
+        }
+        return;
+    } else if (c == __CHAR_ESC) {
+        self->esc_state = __ESC_START;
+        return;
+    }
+
+    bool was_cr = self->last_was_cr;
+    self->last_was_cr = false;
+
+    bool is_end = false;
+    switch (self->line_ending) {
+        case CLI_LINE_ENDING_CR:
+            is_end = (c == '\r');
+            break;
+        case CLI_LINE_ENDING_LF:
+            is_end = (c == '\n');
+            break;
+        case CLI_LINE_ENDING_CRLF:
+            if (c == '\n' && was_cr) {
+                // second half of a CR LF pair
+                return;
             }
-            if_try (cli_reader_parse_msg(self, self->writer.data->buf, cmd)) {
-                queue_enqueue(&self->cmd_queue, cmd);
-                if (enqueue_events) {
-                    timed_func_reregister(self->timed_func.id, &self->timed_func);
-                } else {
-                    __cli_reader_process_queue(self);
-                }
-            } else {
-                pool_return(&__cli_msg_pool, cmd);
-            }
-        } 
-        // else if (self->on_receive.subscriber_count == 0) {
-        //     warn("cli_reader: __cli_reader_stream_rx cmd received but no subscribers for on_receive or on_cmd");
-        // }
-        bin_writer_reset(&self->writer, 0);
+            is_end = (c == '\r' || c == '\n');
+            self->last_was_cr = (c == '\r');
+            break;
+        case CLI_LINE_ENDING_NULL:
+            is_end = (c == '\0');
+            break;
+        default:
+            break;
+    }
+
+    if (is_end) {
+        __cli_reader_echo_newline(self);
+        __cli_reader_line(self);
+    } else if (c == __CHAR_BACKSPACE || c == __CHAR_DEL) {
+        __cli_reader_erase_char(self);
+    } else if (c == __CHAR_CTRL_C) {
+        // drop the line
+        self->line_len = 0;
+        __cli_reader_echo(self, "^C", 2);
+        __cli_reader_echo_newline(self);
+        __cli_reader_prompt(self);
+    } else if (c == __CHAR_CTRL_U) {
+        // erase the line
+        while (self->line_len > 0) {
+            __cli_reader_erase_char(self);
+        }
     } else {
-        // info("rx parial cmd: %.*s", self->writer.len, self->writer.data->buf);
-        // TODO: 
+        if (c == '\t') {
+            c = ' ';
+        }
+        if (c < 0x20) {
+            // other control characters, and the half of a line ending that is not used
+            return;
+        }
+        if (self->line_len >= CLI_READER_LINE_MAX) {
+            char bell = __CHAR_BELL;
+            __cli_reader_echo(self, &bell, 1);
+            return;
+        }
+        self->line[self->line_len++] = (char)c;
+        __cli_reader_echo(self, (char *)&c, 1);
+    }
+}
+
+// Takes what the stream has received and handles it: edits the line, echoes, and runs a
+// command for every full line. Must be called in task context, a command runs to its end
+// in here.
+static len_t __cli_reader_service(cli_reader_t *self) {
+    len_t read = 0;
+    byte_t c = 0;
+
+    if (!self->prompt_shown) {
+        __cli_reader_prompt(self);
+    }
+
+    while (self->stream->can_read(self->stream)) {
+        if (self->stream->read_byte(self->stream, &c) != CODE_SUCCESS) {
+            break;
+        }
+        read++;
+        __cli_reader_input(self, c);
     }
 
     return read;
 }
 
-vlen_t cli_reader_read(cli_reader_t *self, void *dest, len_t len) {
-    // TODO: alternative, manual way to read the cli from a main loop instead of an irq?
-    return 0;
-}
-
-static void __cli_reader_stream_rx_handler(event_args_t *eargs) {
-    cli_reader_t *self = (cli_reader_t*)eargs->state;
-    __cli_reader_read_available(self, true);
+static void __cli_reader_update_callback(timed_func_t *timer) {
+    if (timer->state != NULL) {
+        __cli_reader_service((cli_reader_t*)timer->state);
+    } else {
+        error(CODE_NULL_REF, "__cli_reader_update_callback: timer state is NULL");
+    }
 }
 
 // the info of an arg by its long or short name, or NULL. logs nothing.
@@ -2032,11 +2122,10 @@ code_t cli_reader_parse_msg(cli_reader_t *self, char *cmd, cli_msg_t *out_cmd) {
 code_t cli_reader_update(cli_reader_t *self) {
     validate(self != NULL);
     validate(self->stream != NULL);
-    validate(self->stream->can_read != NULL && self->stream->can_read(self->stream));
+    validate(self->stream->can_read != NULL);
+    validate(self->line != NULL);
 
-    if (self->stream->can_read(self->stream)) {
-        __cli_reader_read_available(self, false);
-    }
+    __cli_reader_service(self);
 
     return CODE_SUCCESS;
 }
@@ -2064,20 +2153,31 @@ code_t cli_reader_init(cli_reader_t *self, stream_t *input_stream, cli_reader_co
     // event_init(&self->on_receive);
     event_init(&self->on_cmd);
 
-    timed_func_init(&self->timed_func, TIMED_TRIGGER_DELAY, TIMED_ARGS_TICKS(1), TIMED_REPEAT_NONE, TIMED_ARGS_NONE, __cli_reader_process_queue_callback, self);
 
     queue_config_t queue_cfg = QUEUE_CONFIG();
     queue_cfg.auto_expand = true;
     queue_cfg.init_capacity = 4;
     try_fail(queue_init(&self->cmd_queue, &queue_cfg));
     
-    blob_init(&self->buf, NULL, CLI_READER_BUF_SIZE, false);
-    bin_writer_init(&self->writer, self->buf.ibuf, 0, DATABOUNDS_EXPAND);
-    bin_reader_init(&self->reader, self->buf.ibuf, 0, DATABOUNDS_EXPAND);
-
-    if (config->use_irq) {
-        event_manager_subscribe(&input_stream->events, &STREAM_EVENT_RX, __cli_reader_stream_rx_handler, self);
+    self->line = (char *)MALLOC(CLI_READER_LINE_MAX + 1);
+    if (self->line == NULL) {
+        return error(CODE_ALLOC_FAIL, "cli_reader_init: failed to allocate the line buffer");
     }
+    self->line_len = 0;
+    self->esc_state = __ESC_NONE;
+    self->last_was_cr = false;
+    self->prompt_shown = false;
+
+    // the stream is polled once a frame, in task context. its interrupt (if it has one)
+    // only buffers what it receives, nothing of the cli runs in there.
+    timed_func_init(&self->timed_func, TIMED_TRIGGER_REL_FRAME, TIMED_ARGS_FRAME(1), TIMED_REPEAT_REL_FRAME, TIMED_ARGS_FRAME(1), __cli_reader_update_callback, self);
+    if (config->auto_update) {
+        if (timed_func_register(&self->timed_func) == ID32_INVALID) {
+            return error(CODE_INVALID_STATE, "cli_reader_init: failed to register the update function");
+        }
+    }
+
+    return CODE_SUCCESS;
 }
 
 // len_t cli_reader_read_available(cli_reader_t *self, void *buf, len_t max_len, bool wait_for_data) {
@@ -2104,8 +2204,15 @@ code_t cli_reader_init(cli_reader_t *self, stream_t *input_stream, cli_reader_co
 void cli_reader_dispose(cli_reader_t *self) {
     if (self == NULL) return;
 
+    if (self->timed_func.id != ID32_INVALID) {
+        timed_func_stop(self->timed_func.id);
+    }
+    if (self->line != NULL) {
+        FREE(self->line);
+        self->line = NULL;
+    }
+
     if (self->stream != NULL) {
-        event_manager_unsubscribe(&self->stream->events, &STREAM_EVENT_RX, __cli_reader_stream_rx_handler);
         stream_release(self->stream, self);
         stream_dispose(self->stream);
         self->stream = NULL;

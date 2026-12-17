@@ -465,6 +465,6 @@ cat /test.txt
 
 `echo` and `cat` are in [src/modules/tsh/fs/](../../modules/tsh/fs/). `>` and `>>` are
 arguments of `echo` (tsh has no redirection), so they need a space on each side. tsh
-commands end with a line feed (`\n`). Command output is on the cli port (UART1), the log on
+echoes what is typed and takes CR, LF or CR LF as enter. Command output is on the cli port (UART1), the log on
 UART0. `help` lists the commands, see [docs/cli-commands.md](../../../docs/cli-commands.md).
 
