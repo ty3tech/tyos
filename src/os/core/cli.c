@@ -1293,6 +1293,15 @@ static void __cli_reader_process_queue(cli_reader_t *self) {
 
             event_emit(&self->on_msg, self, msg);
 
+            if (self->cli != NULL && self->cli->echo && self->cli->writer != NULL) {
+                // TODO: echo the message back through the CLI writer? 
+                // where should this happen? seems silly to recreate the raw message here just for echoing,
+                // but parsing takes place inside of an IRQ so we might not have the raw message readily available here
+                // we would probably need to capture the raw message at the time it is received in the IRQ and store it for echoing here
+                // meaning parse it later, which might result in extra allocations since we need to store the 
+                // raw message, and it's parsted tokens...
+            }
+
             if (self->auto_parse_cmds) {
                 cmd = pool_take(&__cli_cmd_pool);
                 if (cmd == NULL) {
@@ -1322,7 +1331,7 @@ static void __cli_reader_process_queue(cli_reader_t *self) {
                             byte_t tmp[cmd->info->impl_size + 4];
                             impl = (impl_t)tmp;
                         } else {
-                            impl = mem->alloc0(cmd->info->impl_size);
+                            impl = MALLOC0(cmd->info->impl_size);
                         }
 
                         if (impl == NULL) {
@@ -1336,37 +1345,35 @@ static void __cli_reader_process_queue(cli_reader_t *self) {
                         } else {
                             error(CODE_PARSE_FAIL, "__cli_reader_process_queue: failed to parse cmd: %s", cmd->info->name);
                             event_emit(&self->on_unknown_msg, self, msg);
-                            break;
                         }
                     } else {
                         error(CODE_INVALID_STATE, "__cli_reader_process_queue: failed to invoke cmd: %s, parse_cmd or invoke_cmd not implemented", cmd->info->name);
-                        break;
                     }
                 }
             }
-        }
 
-        if (impl != NULL) {
-            if (cmd != NULL && impl == cmd->impl) {
-                cmd->impl = NULL;
-            }
-            if (cmd != NULL && cmd->info != NULL) {
-                // only skip free if we know that the impl is on the stack
-                if (cmd->info->impl_size > __MAX_CMD_IMPL_SIZE_STACK) {
-                    mem->free(impl);
+            if (impl != NULL) {
+                if (cmd != NULL && impl == cmd->impl) {
+                    cmd->impl = NULL;
                 }
-            } else {
-                // if unsure, try to free it
-                mem->try_free(impl);
+                if (cmd != NULL && cmd->info != NULL) {
+                    // only skip free if we know that the impl is on the stack
+                    if (cmd->info->impl_size > __MAX_CMD_IMPL_SIZE_STACK) {
+                        FREE(impl);
+                    }
+                } else {
+                    // if unsure, try to free it
+                    TRY_FREE(impl);
+                }
             }
-        }
-        if (msg != NULL) {
-            cli_msg_dispose(msg);
-            pool_return(&__cli_msg_pool, msg);
-        }
-        if (cmd != NULL) {
-            cli_cmd_dispose(cmd);
-            pool_return(&__cli_cmd_pool, cmd);
+            if (msg != NULL) {
+                cli_msg_dispose(msg);
+                pool_return(&__cli_msg_pool, msg);
+            }
+            if (cmd != NULL) {
+                cli_cmd_dispose(cmd);
+                pool_return(&__cli_cmd_pool, cmd);
+            }
         }
     }
 }
@@ -1451,6 +1458,7 @@ static len_t __cli_reader_read_available(cli_reader_t *self, bool enqueue_events
         bin_writer_reset(&self->writer, 0);
     } else {
         // info("rx parial cmd: %.*s", self->writer.len, self->writer.data->buf);
+        // TODO: 
     }
 
     return read;
@@ -1855,15 +1863,15 @@ code_t cli_reader_parse_msg(cli_reader_t *self, char *cmd, cli_msg_t *out_cmd) {
     // Initialize the output command structure
     if (out_cmd->name != NULL) {
         warn("cli_reader: command name already set, overwriting");
-        mem->free(out_cmd->name);
+        TRY_FREE(out_cmd->name);
         out_cmd->name = NULL;
     }
     if (out_cmd->args != NULL) {
         warn("cli_reader: command args already set, overwriting");
         for (int i = 0; i < out_cmd->arg_count; i++) {
-            mem->free(out_cmd->args[i]);
+            TRY_FREE(out_cmd->args[i]);
         }
-        mem->free(out_cmd->args);
+        TRY_FREE(out_cmd->args);
         out_cmd->args = NULL;
     }
     out_cmd->arg_count = 0;
@@ -1888,7 +1896,7 @@ code_t cli_reader_parse_msg(cli_reader_t *self, char *cmd, cli_msg_t *out_cmd) {
         } else if (cmd_len == 0) {
             return error(CODE_INVALID_PARAM, "cli_reader: command name is empty");
         }
-        out_cmd->name = (char *)mem->alloc(cmd_len + 1);
+        out_cmd->name = (char *)MALLOC(cmd_len + 1);
         strncpy(out_cmd->name, cmd_start, cmd_len);
         out_cmd->name[cmd_len] = '\0';
     }
@@ -1907,14 +1915,14 @@ code_t cli_reader_parse_msg(cli_reader_t *self, char *cmd, cli_msg_t *out_cmd) {
             arg_end = (in_quotes && *p == '"') ? p : (is_space(*p) ? p : p + 1);
             len_t arg_len = arg_end - arg_start;
             if (arg_len > CLI_ARG_MAX_LEN) {
-                return error(CODE_INVALID_PARAM, "cli_reader: arg: '%.*s' too long", arg_len, cmd_start);
+                return error(CODE_INVALID_PARAM, "cli_reader: arg: '%.*s' too long", arg_len, arg_start);
             }
-            arg = (char *)mem->alloc(arg_len + 1);
+            arg = (char *)MALLOC(arg_len + 1);
             strncpy(arg, arg_start, arg_len);
             arg[arg_len] = '\0';
 
             // Add the argument to the output command structure
-            out_cmd->args = (char **)mem->realloc(out_cmd->args, sizeof(char *) * (out_cmd->arg_count + 1));
+            out_cmd->args = (char **)REALLOC(out_cmd->args, sizeof(char *) * (out_cmd->arg_count + 1));
             out_cmd->args[out_cmd->arg_count] = arg;
             out_cmd->arg_count++;
 
@@ -2032,16 +2040,16 @@ void cli_reader_dispose(cli_reader_t *self) {
 
 void cli_msg_dispose(cli_msg_t *cmd) {
     if (cmd->name != NULL) {
-        mem->free(cmd->name);
+        FREE(cmd->name);
     }
 
     if (cmd->args != NULL) {
         for (int i = 0; i < cmd->arg_count; i++) {
             if (cmd->args[i] != NULL) {
-                mem->free(cmd->args[i]);
+                FREE(cmd->args[i]);
             }
         }
-        mem->free(cmd->args);
+        FREE(cmd->args);
     }
     cmd->name = NULL;
     cmd->args = NULL;
@@ -2051,10 +2059,10 @@ void cli_msg_dispose(cli_msg_t *cmd) {
 void cli_cmd_dispose(cli_cmd_t *cmd) {
     if (cmd == NULL) return;
 
-    hashtable_clear(&cmd->args, true);
+    hashtable_dispose(&cmd->args, true);
 
     if (cmd->impl != NULL) {
-        mem->try_free(cmd->impl);
+        TRY_FREE(cmd->impl);
     }
     cmd->impl = NULL;
     cmd->cli = NULL;

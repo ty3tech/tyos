@@ -442,6 +442,8 @@ typedef struct __cli {
     cli_reader_t *reader;
     cli_writer_t *writer;
     icli_log_writer_t log_writer;
+    // TODO: add configuration option for whether to echo input characters back to the output stream
+    bool echo;
 } cli_t;
 
 
