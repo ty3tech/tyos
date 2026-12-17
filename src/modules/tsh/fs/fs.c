@@ -55,7 +55,7 @@ code_t fs_cmd_parse_lfs_config(index_t storage_device_index, index_t partition_i
     return CODE_SUCCESS;
 }
 
-code_t fs_cmd_get_mounted(fs_t **out_fs) {
+code_t fs_cmd_get_mounted(cli_cmd_t *cmd, fs_t **out_fs) {
     // TODO: there are no mount points yet, so a path can't say which file system it is on
     for (int i = 0; i < BOARD_STORAGE_DEVICE_COUNT; i++) {
         if (file_systems[i].is_mounted) {
@@ -63,7 +63,18 @@ code_t fs_cmd_get_mounted(fs_t **out_fs) {
             return CODE_SUCCESS;
         }
     }
-    return error(CODE_INVALID_STATE, "no file system is mounted. mount one first, e.g.: mount --fs lfs -p 1");
+    return cli_cmd_fail(cmd, CODE_INVALID_STATE, "no file system is mounted. Mount one first, e.g.: mount -p 1");
+}
+
+const char *fs_cmd_partition_name(cli_cmd_t *cmd, index_t storage_device_index, index_t partition_index, char *buf, len_t buf_len) {
+    if (storage_device_index < 0 || storage_device_index >= sys.board->storage_device_count ||
+        partition_index < 0 || partition_index >= sys.board->storage_devices[storage_device_index].partition_count) {
+        cli_cmd_fail(cmd, CODE_INVALID_PARAM, "no partition %lli on device %lli. See lsblk for the devices and partitions, counted from 0.", partition_index, storage_device_index);
+        return NULL;
+    }
+    storage_device_t *dev = &sys.board->storage_devices[storage_device_index];
+    snprintf(buf, buf_len, "%s/%s", dev->name, dev->partitions[partition_index].name);
+    return buf;
 }
 
 static void __register_tsh_fs_cmds() {

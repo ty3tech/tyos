@@ -260,6 +260,8 @@ typedef struct __cli_cmd {
     hashtable_t args;
     component_log_t log;
     impl_t impl;
+    // set by cli_cmd_fail: the user has been told on the cli why the command failed
+    bool error_reported;
 } cli_cmd_t;
 
 
@@ -510,6 +512,37 @@ code_t cli_cmd_get_int64(cli_cmd_t *cmd, const char *long_name, const char *shor
 code_t cli_cmd_get_bool(cli_cmd_t *cmd, const char *long_name, const char *short_name, bool *out_value, bool def_value);
 code_t cli_cmd_get_float(cli_cmd_t *cmd, const char *long_name, const char *short_name, float *out_value, float def_value);
 void cli_cmd_dispose(cli_cmd_t *cmd);
+
+/*
+ * Output of a command and help. See docs/cli-commands.md.
+ *
+ * The cli is what the user of a command reads. The log (info(), error(), ...) is for
+ * whoever debugs the system and can be on another port. A command writes its results and
+ * its own failures to the cli with the calls below, and logs as usual on top of that.
+ */
+// Write to the output of a cli, without and with a newline.
+code_t cli_print(cli_t *cli, const char *format, ...);
+code_t cli_println(cli_t *cli, const char *format, ...);
+// The same for the cli a command was typed on.
+code_t cli_cmd_print(cli_cmd_t *cmd, const char *format, ...);
+code_t cli_cmd_println(cli_cmd_t *cmd, const char *format, ...);
+/*
+ * Report that a command failed: prints `<command>: <message>` on the cli, logs the same
+ * line as an error with @code, and returns @code so it can be returned directly:
+ *     return cli_cmd_fail(self->cmd, CODE_NOT_FOUND, "%s: No such file or directory", path);
+ * Write the message for the person at the terminal: what went wrong and, if there is
+ * one, what to do about it. No function names, no codes.
+ * A command that returns a failure without calling this gets a generic
+ * `<command>: failed (CODE_...)` line from the reader.
+ */
+code_t cli_cmd_fail(cli_cmd_t *cmd, code_t code, const char *format, ...);
+// `Usage: ...` line of a command.
+void cli_cmd_print_usage(cli_t *cli, const cli_cmd_info_t *info);
+// Usage, help text and the list of arguments and options of a command, built from its
+// cli_cmd_info_t. This is what `help <command>` and `<command> --help` print.
+void cli_cmd_print_help(cli_t *cli, const cli_cmd_info_t *info);
+// The registered commands with their descriptions, sorted by name. `help` prints this.
+void cli_print_cmds(cli_t *cli);
 
 
 /*

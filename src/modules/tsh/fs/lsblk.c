@@ -48,7 +48,7 @@ static code_t __fs_lsblk_cmd_invoke(impl_t impl) {
 
     ansi_style_t *style = ansi_style_take();
     if (style == NULL) {
-        result = error(CODE_COLLECTION_EMPTY, "Failed to take ANSI style from pool");
+        result = cli_cmd_fail(self->cmd, CODE_COLLECTION_EMPTY, "out of text styles");
         goto cleanup;
     }
 

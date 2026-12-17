@@ -17,16 +17,21 @@ static code_t __fs_cat_cmd_invoke(impl_t impl) {
     fs_cmd_cat_t *self = (fs_cmd_cat_t *)impl;
 
     fs_t *fs = NULL;
-    try_fail(fs_cmd_get_mounted(&fs));
+    try_fail(fs_cmd_get_mounted(self->cmd, &fs));
 
     fs_desc_t *file = NULL;
-    try_fail(fs_open(fs, self->path, FS_FLAG_READ, &file));
+    code_t open_result = fs_open(fs, self->path, FS_FLAG_READ, &file);
+    if (open_result == CODE_NOT_FOUND) {
+        return cli_cmd_fail(self->cmd, open_result, "%s: No such file or directory", self->path);
+    } else if (IS_FAILURE(open_result)) {
+        return cli_cmd_fail(self->cmd, open_result, "%s: failed to open (%s)", self->path, code_to_string(open_result));
+    }
     fs_hnd_t hnd = file->hnd;
 
     code_t result = CODE_SUCCESS;
 
     if (fs_is_dir(file)) {
-        result = error(CODE_INVALID_PARAM, "cat: %s: Is a directory", self->path);
+        result = cli_cmd_fail(self->cmd, CODE_INVALID_PARAM, "%s: Is a directory", self->path);
     } else {
         char buf[CAT_CHUNK_SIZE + 1];
         len_t offset = 0;
@@ -34,7 +39,7 @@ static code_t __fs_cat_cmd_invoke(impl_t impl) {
         while (true) {
             vlen_t read = fs_read(fs, hnd, buf, offset, CAT_CHUNK_SIZE);
             if (read < 0) {
-                result = error((code_t)read, "cat: failed to read %s at offset %u", self->path, offset);
+                result = cli_cmd_fail(self->cmd, (code_t)read, "%s: read failed at offset %u", self->path, offset);
                 break;
             }
             if (read == 0) {
@@ -42,7 +47,7 @@ static code_t __fs_cat_cmd_invoke(impl_t impl) {
             }
             // TODO: this prints text. bytes that are 0 end the chunk early.
             buf[read] = '\0';
-            cli_write(self->cmd->cli->writer, false, false, "%s", buf);
+            cli_cmd_print(self->cmd, "%s", buf);
             offset += read;
         }
     }

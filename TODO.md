@@ -963,8 +963,17 @@ directories, and files larger than a few lines.
       mount that was there. Paths have no mount point: `echo`/`cat` use the first
       mounted file system (`fs_cmd_get_mounted`).
 - [ ] tsh has no redirection or pipes. `>` and `>>` are arguments of `echo`.
-- [ ] `cli_reader_parse_msg`: a last argument of one character reads one byte past the
-      end of the line (`cat /`). Not fixed.
+- [ ] cli, see [docs/cli-commands.md](docs/cli-commands.md): `valid_values` of an arg
+      are shown in the help but not enforced. Only `cli_cmd_get_str_req` falls back to
+      an arg's `default_value`. A positional arg takes one word, so `echo one two`
+      needs quotes. No prompt, no echo of typed characters, no history. `ls.c` and any
+      new command should report through `cli_cmd_println` / `cli_cmd_fail`.
+- [ ] The stream printf (`npf_begin_stream`) used the size and write position of a
+      stream as the end of the text. For a UART that is its 256-byte tx ring buffer, so
+      lines to the cli and to the log were cut short whenever the ring's write position
+      was near its end. Fixed on 2026-12-17 for UART, SPI, I2C and OTHER streams (no
+      end). `STREAM_TYPE_UNKNOWN` streams keep the old limit: check whether any of them
+      is really a device.
 - [ ] The boot automount (`__initialize_fs`) logs nothing on the serial port, not even
       for the partitions it can't mount. Not looked into: it may run before the log or
       the storage devices are up. `lsblk` shows `/` as the mount point of everything.
@@ -976,10 +985,6 @@ directories, and files larger than a few lines.
       popped and dropped by the lockout handler on the receiving core. Move them to
       doorbells, or to one fifo handler that serves both. `__core0_sio_irq_handler` and
       `__core1_sio_irq_handler` are unused now.
-- [ ] `cli`: after `format --fs lfs -p 1 --force`, a `mount --fs lfs -p 1` sent 8 s later
-      failed to parse with `failed to find arg info for --force`. Seen once on
-      2026-12-17, not looked into. Either the format was still running and the input
-      was mixed, or arguments of one message leak into the next.
 - [ ] Power-loss safety for `storage_partition_write_at`. Between its erase and its
       program the old content of the erase unit exists only in ram. Wanted for a future
       system/BIOS partition that lives outside a file system. Sketch: a journal in the
@@ -1048,4 +1053,3 @@ directories, and files larger than a few lines.
 - [ ] `fs_stat` assigns the result to its own parameter and returns nothing useful.
       `fs_get_hnd` is a stub. Directory handles open and close but nothing reads them.
 - [ ] `__lfs_sync` does nothing, which is right while nothing below littlefs caches.
-- [ ] `format` in tsh uses `-f` for both `--fs` and `--force`.

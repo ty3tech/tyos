@@ -71,9 +71,14 @@ extern const cli_cmd_info_t fs_cat_cmd_info;
 
 /**
  * The file system that commands taking a path work on: the first mounted one.
- * Fails with CODE_INVALID_STATE if nothing is mounted.
+ * If nothing is mounted it tells the user on the cli and fails with CODE_INVALID_STATE.
  */
-code_t fs_cmd_get_mounted(fs_t **out_fs);
+code_t fs_cmd_get_mounted(cli_cmd_t *cmd, fs_t **out_fs);
+/**
+ * "DEVICE/PARTITION" for messages, written to buf. If the indexes are not valid it tells
+ * the user on the cli and returns NULL.
+ */
+const char *fs_cmd_partition_name(cli_cmd_t *cmd, index_t storage_device_index, index_t partition_index, char *buf, len_t buf_len);
 code_t fs_cmd_parse_lfs_config(index_t storage_device_index, index_t partition_index, fs_config_t *fs_cfg, fs_t **out_fs);
 
 

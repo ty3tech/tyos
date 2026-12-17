@@ -19,10 +19,10 @@ static code_t __fs_echo_cmd_parse(cli_cmd_t *cmd, impl_t impl) {
 
     if (self->redirect != NULL) {
         if (strcmp(self->redirect, ">") != 0 && strcmp(self->redirect, ">>") != 0) {
-            return error(CODE_INVALID_PARAM, "echo: expected > or >> after the text, got '%s'. text with spaces needs double quotes.", self->redirect);
+            return cli_cmd_fail(cmd, CODE_INVALID_PARAM, "expected > or >> after the text, got '%s'. Text with spaces needs double quotes.", self->redirect);
         }
         if (self->path == NULL) {
-            return error(CODE_INVALID_PARAM, "echo: missing file name after %s", self->redirect);
+            return cli_cmd_fail(cmd, CODE_INVALID_PARAM, "missing file name after %s", self->redirect);
         }
     }
     return CODE_SUCCESS;
@@ -32,15 +32,18 @@ static code_t __fs_echo_cmd_invoke(impl_t impl) {
     fs_cmd_echo_t *self = (fs_cmd_echo_t *)impl;
 
     if (self->redirect == NULL) {
-        return cli_write(self->cmd->cli->writer, true, false, "%s", self->text);
+        return cli_cmd_println(self->cmd, "%s", self->text);
     }
 
     fs_t *fs = NULL;
-    try_fail(fs_cmd_get_mounted(&fs));
+    try_fail(fs_cmd_get_mounted(self->cmd, &fs));
 
     bool append = strcmp(self->redirect, ">>") == 0;
     fs_desc_t *file = NULL;
-    try_fail(fs_open(fs, self->path, FS_FLAG_WRITE | FS_FLAG_CREATE | (append ? FS_FLAG_APPEND : FS_FLAG_TRUNCATE), &file));
+    code_t open_result = fs_open(fs, self->path, FS_FLAG_WRITE | FS_FLAG_CREATE | (append ? FS_FLAG_APPEND : FS_FLAG_TRUNCATE), &file);
+    if (IS_FAILURE(open_result)) {
+        return cli_cmd_fail(self->cmd, open_result, "%s: failed to open for writing (%s)", self->path, code_to_string(open_result));
+    }
     fs_hnd_t hnd = file->hnd;
 
     len_t text_len = strlen(self->text);
@@ -51,21 +54,21 @@ static code_t __fs_echo_cmd_invoke(impl_t impl) {
     if (text_len > 0) {
         vlen_t written = fs_write(fs, hnd, self->text, offset, text_len);
         if (written != text_len) {
-            result = error(written < 0 ? (code_t)written : CODE_IO_ERROR, "echo: wrote %lli of %u bytes to %s", written, text_len, self->path);
+            result = cli_cmd_fail(self->cmd, written < 0 ? (code_t)written : CODE_IO_ERROR, "%s: write failed", self->path);
         }
         offset += text_len;
     }
     if (!IS_FAILURE(result)) {
         vlen_t written = fs_write(fs, hnd, "\n", offset, 1);
         if (written != 1) {
-            result = error(written < 0 ? (code_t)written : CODE_IO_ERROR, "echo: failed to write the newline to %s", self->path);
+            result = cli_cmd_fail(self->cmd, written < 0 ? (code_t)written : CODE_IO_ERROR, "%s: write failed", self->path);
         }
     }
 
     // the close is what commits the data, so its result counts
     code_t close_result = fs_close(fs, hnd);
     if (IS_FAILURE(close_result)) {
-        return error(close_result, "echo: failed to close %s", self->path);
+        return cli_cmd_fail(self->cmd, close_result, "%s: failed to save the file", self->path);
     }
     return result;
 }

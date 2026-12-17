@@ -1259,12 +1259,28 @@ static code_t __cli_cmd_init(cli_cmd_t *cmd, cli_t *cli) {
     cmd->cli = cli;
     cmd->info = NULL;
     cmd->impl = NULL;
+    cmd->error_reported = false;
     hashtable_config_t ht_cfg = HASHTABLE_CONFIG();
     ht_cfg.init_capacity = 4; // should be able to know this from the cmd_info
     ht_cfg.key_type = HASHTABLE_KEY_STR;
     return hashtable_init(&cmd->args, &ht_cfg);
 }
 
+
+static bool __msg_wants_help(cli_msg_t *msg) {
+    for (int i = 0; i < msg->arg_count; i++) {
+        if (strcmp(msg->args[i], "--help") == 0 || strcmp(msg->args[i], "-h") == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// printed after a command was given bad arguments
+static void __print_usage_hint(cli_t *cli, const cli_cmd_info_t *info) {
+    cli_cmd_print_usage(cli, info);
+    cli_println(cli, "Try '%s --help' for more information.", info->name);
+}
 
 static void __cli_reader_process_queue(cli_reader_t *self) {
     cli_cmd_t *cmd = NULL;
@@ -1311,20 +1327,33 @@ static void __cli_reader_process_queue(cli_reader_t *self) {
                 
                 __cli_cmd_init(cmd, self->cli);
 
-                if_try(cli_cmd_parse(cmd, msg)) {
-                    // TODO: chance to cancel auto_invoke here in the return value of the event?                         
-                    event_emit(&self->on_cmd, self, cmd);
-                } else {
-                    error(CODE_PARSE_FAIL, "__cli_reader_process_queue: failed to parse cli_msg: %s", msg->name);
+                // what the user sees goes to the cli (cli_cmd_fail, cli_println), the
+                // details go to the log.
+                bool run = true;
+                const cli_cmd_info_t *known = hashtable_get(&__cli_cmd_reg, (char *)msg->name);
+
+                if (known != NULL && __msg_wants_help(msg)) {
+                    // `<command> --help` or `<command> -h`: print the help, don't run it
+                    cli_cmd_print_help(self->cli, known);
+                    run = false;
+                } else if (IS_FAILURE(try(cli_cmd_parse(cmd, msg)))) {
+                    run = false;
                     if (cmd->info == NULL) {
+                        cli_println(self->cli, "%s: command not found. Type 'help' for a list of commands.", msg->name);
                         event_emit(&self->on_unknown_msg, self, msg);
                     } else {
+                        if (!cmd->error_reported) {
+                            cli_println(self->cli, "%s: invalid arguments", cmd->info->name);
+                        }
+                        __print_usage_hint(self->cli, cmd->info);
                         event_emit(&self->on_invalid_cmd, self, cmd);
                     }
-                    break;
+                } else {
+                    // TODO: chance to cancel auto_invoke here in the return value of the event?                         
+                    event_emit(&self->on_cmd, self, cmd);
                 }
 
-                if (self->auto_invoke_cmds) {
+                if (run && self->auto_invoke_cmds) {
                     if (cmd->info->parse_cmd != NULL && cmd->info->invoke_cmd != NULL) {
                         if (cmd->info->impl_size <= __MAX_CMD_IMPL_SIZE_STACK) {
                             // TODO: use a stack buffer instead of heap for small impls?
@@ -1336,18 +1365,25 @@ static void __cli_reader_process_queue(cli_reader_t *self) {
 
                         if (impl == NULL) {
                             error(CODE_ALLOC_FAIL, "cli_reader: failed to allocate impl for %s", cmd->info->name);
-                            break;
-                        }
-
-                        if_try(cmd->info->parse_cmd(cmd, impl)) {
-                            cmd->impl = impl;
-                            try(cmd->info->invoke_cmd(impl));
+                            cli_println(self->cli, "%s: out of memory", cmd->info->name);
+                        } else if (IS_FAILURE(try(cmd->info->parse_cmd(cmd, impl)))) {
+                            // the command did not accept its arguments
+                            if (!cmd->error_reported) {
+                                cli_println(self->cli, "%s: invalid arguments", cmd->info->name);
+                            }
+                            __print_usage_hint(self->cli, cmd->info);
+                            event_emit(&self->on_invalid_cmd, self, cmd);
                         } else {
-                            error(CODE_PARSE_FAIL, "__cli_reader_process_queue: failed to parse cmd: %s", cmd->info->name);
-                            event_emit(&self->on_unknown_msg, self, msg);
+                            cmd->impl = impl;
+                            code_t invoke_result = try(cmd->info->invoke_cmd(impl));
+                            if (IS_FAILURE(invoke_result) && !cmd->error_reported) {
+                                // the command failed without saying why on the cli
+                                cli_println(self->cli, "%s: failed (%s). See the log for details.", cmd->info->name, code_to_string(invoke_result));
+                            }
                         }
                     } else {
                         error(CODE_INVALID_STATE, "__cli_reader_process_queue: failed to invoke cmd: %s, parse_cmd or invoke_cmd not implemented", cmd->info->name);
+                        cli_println(self->cli, "%s: command is not implemented", cmd->info->name);
                     }
                 }
             }
@@ -1474,20 +1510,30 @@ static void __cli_reader_stream_rx_handler(event_args_t *eargs) {
     __cli_reader_read_available(self, true);
 }
 
+// the info of an arg by its long or short name, or NULL. logs nothing.
+static cli_cmd_arg_info_t *__lookup_arg_info(cli_cmd_info_t *info, const char *long_name, const char *short_name) {
+    for (int i = 0; i < info->arg_count; i++) {
+        cli_cmd_arg_info_t *arg = &info->args[i];
+        if ((long_name != NULL && arg->long_name != NULL && strncmp(arg->long_name, long_name, CLI_ARG_MAX_LEN) == 0) ||
+            (short_name != NULL && arg->short_name != NULL && strncmp(arg->short_name, short_name, CLI_ARG_MAX_LEN) == 0)) {
+            return arg;
+        }
+    }
+    return NULL;
+}
+
 static code_t __find_arg_info(cli_cmd_t *cmd, const char *long_name, const char *short_name, cli_cmd_arg_info_t **out_arg_info) {
     validate(cmd != NULL);
     validate(cmd->info != NULL);
     validate(long_name != NULL || short_name != NULL);
     validate(cmd->info->args != NULL || cmd->info->arg_count == 0);
 
-    for (int i = 0; i < cmd->info->arg_count; i++) {
-        if ((long_name != NULL && strncmp(cmd->info->args[i].long_name, long_name, CLI_ARG_MAX_LEN) == 0) ||
-            (short_name != NULL && strncmp(cmd->info->args[i].short_name, short_name, CLI_ARG_MAX_LEN) == 0)) {
-            if (out_arg_info != NULL) {
-                *out_arg_info = &cmd->info->args[i];
-                return CODE_SUCCESS;
-            }
+    cli_cmd_arg_info_t *arg = __lookup_arg_info(cmd->info, long_name, short_name);
+    if (arg != NULL) {
+        if (out_arg_info != NULL) {
+            *out_arg_info = arg;
         }
+        return CODE_SUCCESS;
     }
     return error(CODE_NOT_FOUND, "cli_cmd_get_arg[%s]: failed to find arg info for %s or %s", cmd->info->name, long_name, short_name);
 }
@@ -1529,8 +1575,15 @@ code_t cli_cmd_get_str_opt(cli_cmd_t *cmd, const char *long_name, const char *sh
 code_t cli_cmd_get_str_req(cli_cmd_t *cmd, const char *long_name, const char *short_name, char **out_value) {
     code_t result = cli_cmd_get_str_opt(cmd, long_name, short_name, out_value, NULL);
     if (!SUCCESS) {
-        return error(CODE_NOT_FOUND, "cli_cmd_get_str_req: failed to find required arg %s or %s", long_name, short_name);
+        // not on the command line: use the default value of the arg, if it has one
+        cli_cmd_arg_info_t *arg_info = __lookup_arg_info(cmd->info, long_name, short_name);
+        if (arg_info != NULL && arg_info->default_value != NULL) {
+            *out_value = (char *)arg_info->default_value;
+            return CODE_SUCCESS;
+        }
+        return cli_cmd_fail(cmd, CODE_NOT_FOUND, "missing %s", long_name != NULL ? long_name : short_name);
     }
+    return CODE_SUCCESS;
 }
 
 code_t cli_cmd_get_int8(cli_cmd_t *cmd, const char *long_name, const char *short_name, int8_t *out_value, int8_t def_value) {
@@ -1641,19 +1694,25 @@ code_t cli_cmd_parse(cli_cmd_t *cmd, cli_msg_t *msg) {
             // long option arg name
             if (arg_len > 2 && msg->args[i][0] == '-' && msg->args[i][1] == '-') {
                 if (arg_name != NULL) {
-                    return error(CODE_PARSE_FAIL, "cli_reader: found long option '%s' but never found value for previous arg %s", msg->args[i], arg_name);
+                    return cli_cmd_fail(cmd, CODE_PARSE_FAIL, "option '%s' needs a value", arg_name);
                 }
                 
                 arg_name = msg->args[i];
-                try_fail(__find_arg_info(cmd, arg_name, NULL, &arg_info));
+                arg_info = __lookup_arg_info(cmd->info, arg_name, NULL);
+                if (arg_info == NULL) {
+                    return cli_cmd_fail(cmd, CODE_PARSE_FAIL, "unknown option '%s'", arg_name);
+                }
             // short option arg name / flag
             } else if (arg_len > 1 && msg->args[i][0] == '-') {
                 if (arg_name != NULL) {
-                    return error(CODE_PARSE_FAIL, "cli_reader: found short option '%s' but never found value for previous arg %s", msg->args[i], arg_name);
+                    return cli_cmd_fail(cmd, CODE_PARSE_FAIL, "option '%s' needs a value", arg_name);
                 }
 
                 arg_name = msg->args[i];
-                try_fail(__find_arg_info(cmd, NULL, arg_name, &arg_info));
+                arg_info = __lookup_arg_info(cmd->info, NULL, arg_name);
+                if (arg_info == NULL) {
+                    return cli_cmd_fail(cmd, CODE_PARSE_FAIL, "unknown option '%s'", arg_name);
+                }
                 
                 // args are keyed by their long name, so we need to set the arg_name to the long name
                 arg_name = (char *)arg_info->long_name;
@@ -1679,7 +1738,7 @@ code_t cli_cmd_parse(cli_cmd_t *cmd, cli_msg_t *msg) {
                 // both are written
                 arg_pos_index++;
                 if (arg_pos_index >= arg_pos_count) {
-                    return error(CODE_PARSE_FAIL, "cli_reader: found arg '%s' but %s takes %lli positional args", msg->args[i], cmd->info->name, arg_pos_count);
+                    return cli_cmd_fail(cmd, CODE_PARSE_FAIL, "unexpected argument '%s'", msg->args[i]);
                 }
                 index_t pos = 0;
                 for (int j = 0; j < cmd->info->arg_count; j++) {
@@ -1720,7 +1779,7 @@ code_t cli_cmd_parse(cli_cmd_t *cmd, cli_msg_t *msg) {
             if (!has_flags(arg_info->flags, CLI_ARG_FLAG_NO_VALUE) && !datatype_is_str(arg_info->datatype)) {
                 len_t arg_size = datatype_get_size(arg_info->datatype, arg_len, arg_value);
                 if (arg_size == 0) {
-                    return error(CODE_PARSE_FAIL, "cli_reader: found arg '%s' but failed to parse value '%s'", arg_info->long_name, arg_value);
+                    return cli_cmd_fail(cmd, CODE_PARSE_FAIL, "invalid value '%s' for '%s'", (char *)arg_value, arg_info->long_name);
                 }
                 void *arg_alloc = mem->alloc(arg_size);
                 if (arg_alloc == NULL) {
@@ -1835,11 +1894,18 @@ code_t cli_cmd_parse(cli_cmd_t *cmd, cli_msg_t *msg) {
         // }
     }
 
-    // validate parsed cmd
+    if (arg_info != NULL) {
+        // the line ended on an option that takes a value
+        return cli_cmd_fail(cmd, CODE_PARSE_FAIL, "option '%s' needs a value", arg_info->long_name);
+    }
+
+    // validate parsed cmd. a required arg that has a default value may be left out
+    // (see cli_cmd_get_str_req).
     for (int i = 0; i < cmd->info->arg_count; i++) {
-        if (has_flags(cmd->info->args[i].flags, CLI_ARG_FLAG_REQUIRED)) {
+        if (has_flags(cmd->info->args[i].flags, CLI_ARG_FLAG_REQUIRED) && cmd->info->args[i].default_value == NULL) {
             if (hashtable_get(&cmd->args, (void *)cmd->info->args[i].long_name) == NULL) {
-                return error(CODE_PARSE_FAIL, "cli_reader: required arg %s not found", cmd->info->args[i].long_name);
+                return cli_cmd_fail(cmd, CODE_PARSE_FAIL, "missing %s '%s'", 
+                    has_flags(cmd->info->args[i].flags, CLI_ARG_FLAG_POSITIONAL) ? "argument" : "option", cmd->info->args[i].long_name);
             }
         }
     }
@@ -1901,35 +1967,47 @@ code_t cli_reader_parse_msg(cli_reader_t *self, char *cmd, cli_msg_t *out_cmd) {
         out_cmd->name[cmd_len] = '\0';
     }
 
-    // // Parse the arguments
+    // Parse the arguments: words separated by whitespace. a word in double quotes can
+    // hold whitespace. the scan never goes past the terminator of the line: the buffer
+    // behind it still holds what is left of earlier, longer lines.
     p = cmd_end;
-    while (*p != '\0' || arg_start != NULL) {
-        if (arg_start == NULL && !is_space(*p)) {
-            if (*p == '"') {
-                in_quotes = true;
-                arg_start = p + 1;
-            } else {
-                arg_start = p;
-            }
-        } else if (arg_start != NULL && ((in_quotes && *p == '"') || (!in_quotes && is_space(*p)) || *(p + 1) == '\0' || *(p + 1) == '\n')) {
-            arg_end = (in_quotes && *p == '"') ? p : (is_space(*p) ? p : p + 1);
-            len_t arg_len = arg_end - arg_start;
-            if (arg_len > CLI_ARG_MAX_LEN) {
-                return error(CODE_INVALID_PARAM, "cli_reader: arg: '%.*s' too long", arg_len, arg_start);
-            }
-            arg = (char *)MALLOC(arg_len + 1);
-            strncpy(arg, arg_start, arg_len);
-            arg[arg_len] = '\0';
-
-            // Add the argument to the output command structure
-            out_cmd->args = (char **)REALLOC(out_cmd->args, sizeof(char *) * (out_cmd->arg_count + 1));
-            out_cmd->args[out_cmd->arg_count] = arg;
-            out_cmd->arg_count++;
-
-            arg_start = NULL;
-            in_quotes = false;
+    while (p != NULL && *p != '\0') {
+        while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') {
+            p++;
         }
-        p++;
+        if (*p == '\0') {
+            break;
+        }
+
+        in_quotes = (*p == '"');
+        if (in_quotes) {
+            p++;
+        }
+        arg_start = p;
+        while (*p != '\0' && (in_quotes ? (*p != '"') : !(*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n'))) {
+            p++;
+        }
+        arg_end = p;
+        if (*p != '\0') {
+            // step over the closing quote or the whitespace
+            p++;
+        }
+
+        len_t arg_len = arg_end - arg_start;
+        if (arg_len > CLI_ARG_MAX_LEN) {
+            return error(CODE_INVALID_PARAM, "cli_reader: arg: '%.*s' too long", arg_len, arg_start);
+        }
+        arg = (char *)mem->alloc(arg_len + 1);
+        if (arg == NULL) {
+            return error(CODE_ALLOC_FAIL, "cli_reader: failed to allocate arg");
+        }
+        memcpy(arg, arg_start, arg_len);
+        arg[arg_len] = '\0';
+
+        // Add the argument to the output command structure
+        out_cmd->args = (char **)mem->realloc(out_cmd->args, sizeof(char *) * (out_cmd->arg_count + 1));
+        out_cmd->args[out_cmd->arg_count] = arg;
+        out_cmd->arg_count++;
     }
 
     // if (arg_start != NULL && arg_end == NULL) {
@@ -2069,6 +2147,249 @@ void cli_cmd_dispose(cli_cmd_t *cmd) {
     cmd->info = NULL;
 }
 
+
+/********* CLI OUTPUT AND HELP *********/
+#define __CLI_LINE_MAX 200
+// column where the description starts in help listings
+#define __CLI_HELP_DESC_COL 26
+
+static code_t __cli_printv(cli_t *cli, bool newline, const char *format, va_list valist) {
+    if (cli == NULL || cli->writer == NULL) {
+        return CODE_NULL_REF;
+    }
+    return cli_writev(cli->writer, newline, false, (char *)format, valist);
+}
+
+code_t cli_print(cli_t *cli, const char *format, ...) {
+    va_list valist;
+    va_start(valist, format);
+    code_t result = __cli_printv(cli, false, format, valist);
+    va_end(valist);
+    return result;
+}
+
+code_t cli_println(cli_t *cli, const char *format, ...) {
+    va_list valist;
+    va_start(valist, format);
+    code_t result = __cli_printv(cli, true, format, valist);
+    va_end(valist);
+    return result;
+}
+
+code_t cli_cmd_print(cli_cmd_t *cmd, const char *format, ...) {
+    validate_not_null(cmd);
+    va_list valist;
+    va_start(valist, format);
+    code_t result = __cli_printv(cmd->cli, false, format, valist);
+    va_end(valist);
+    return result;
+}
+
+code_t cli_cmd_println(cli_cmd_t *cmd, const char *format, ...) {
+    validate_not_null(cmd);
+    va_list valist;
+    va_start(valist, format);
+    code_t result = __cli_printv(cmd->cli, true, format, valist);
+    va_end(valist);
+    return result;
+}
+
+code_t cli_cmd_fail(cli_cmd_t *cmd, code_t code, const char *format, ...) {
+    char msg[__CLI_LINE_MAX];
+    va_list valist;
+    va_start(valist, format);
+    vsnprintf(msg, sizeof(msg), format, valist);
+    va_end(valist);
+
+    if (!IS_FAILURE(code)) {
+        code = CODE_ERROR;
+    }
+
+    const char *name = (cmd != NULL && cmd->info != NULL) ? cmd->info->name : "cli";
+    if (cmd != NULL) {
+        // the user gets one plain line, in the way shell commands report: `name: what`
+        cli_println(cmd->cli, "%s: %s", name, msg);
+        cmd->error_reported = true;
+    }
+    // the log gets the same line with the code
+    return error(code, "%s: %s", name, msg);
+}
+
+void cli_cmd_print_usage(cli_t *cli, const cli_cmd_info_t *info) {
+    if (info == NULL) {
+        return;
+    }
+    cli_println(cli, "Usage: %s", info->usage != NULL ? info->usage : info->name);
+}
+
+// one line of a help listing: the left part padded to the description column
+static void __print_help_line(cli_t *cli, const char *left, const char *desc) {
+    char line[__CLI_LINE_MAX];
+    int len = snprintf(line, sizeof(line), "  %s", left);
+    if (len < 0) {
+        return;
+    }
+    if (len >= (int)sizeof(line)) {
+        len = sizeof(line) - 1;
+    }
+    if (desc != NULL && desc[0] != '\0') {
+        // at least two spaces between the two parts
+        do {
+            if (len < (int)sizeof(line) - 1) {
+                line[len++] = ' ';
+            }
+        } while (len < __CLI_HELP_DESC_COL && len < (int)sizeof(line) - 1);
+        line[len] = '\0';
+        snprintf(line + len, sizeof(line) - len, "%s", desc);
+    }
+    cli_println(cli, "%s", line);
+}
+
+static void __print_arg_help(cli_t *cli, const cli_cmd_arg_info_t *arg) {
+    char left[96];
+    char desc[__CLI_LINE_MAX];
+    int len = 0;
+
+    if (has_flags(arg->flags, CLI_ARG_FLAG_POSITIONAL)) {
+        len = snprintf(left, sizeof(left), "%s", arg->long_name);
+    } else {
+        if (arg->short_name != NULL) {
+            len = snprintf(left, sizeof(left), "%s, %s", arg->short_name, arg->long_name);
+        } else {
+            len = snprintf(left, sizeof(left), "    %s", arg->long_name);
+        }
+        if (!has_flags(arg->flags, CLI_ARG_FLAG_NO_VALUE) && len > 0 && len < (int)sizeof(left)) {
+            // the values an option takes: `<a|b>` if they are listed, `<value>` if not
+            len += snprintf(left + len, sizeof(left) - len, " <");
+            if (arg->valid_values != NULL && arg->valid_values[0] != NULL) {
+                for (int i = 0; arg->valid_values[i] != NULL && len < (int)sizeof(left); i++) {
+                    len += snprintf(left + len, sizeof(left) - len, "%s%s", i > 0 ? "|" : "", arg->valid_values[i]);
+                }
+            } else if (len < (int)sizeof(left)) {
+                len += snprintf(left + len, sizeof(left) - len, "value");
+            }
+            if (len < (int)sizeof(left)) {
+                snprintf(left + len, sizeof(left) - len, ">");
+            }
+        }
+    }
+
+    bool show_default = arg->default_value != NULL && !has_flags(arg->flags, CLI_ARG_FLAG_NO_VALUE);
+    snprintf(desc, sizeof(desc), "%s%s%s%s", 
+        arg->description != NULL ? arg->description : "", 
+        show_default ? " (default: " : "", 
+        show_default ? arg->default_value : "", 
+        show_default ? ")" : "");
+    __print_help_line(cli, left, desc);
+}
+
+void cli_cmd_print_help(cli_t *cli, const cli_cmd_info_t *info) {
+    if (info == NULL) {
+        return;
+    }
+    cli_cmd_print_usage(cli, info);
+    if (info->help != NULL || info->description != NULL) {
+        cli_println(cli, "%s", info->help != NULL ? info->help : info->description);
+    }
+
+    // positional args first, then the options
+    for (int pass = 0; pass < 2; pass++) {
+        bool positional = (pass == 0);
+        bool heading = false;
+        for (int i = 0; i < info->arg_count; i++) {
+            const cli_cmd_arg_info_t *arg = &info->args[i];
+            if (has_flags(arg->flags, CLI_ARG_FLAG_POSITIONAL) != positional) {
+                continue;
+            }
+            if (!heading) {
+                cli_println(cli, "");
+                cli_println(cli, positional ? "Arguments:" : "Options:");
+                heading = true;
+            }
+            __print_arg_help(cli, arg);
+        }
+        if (!positional) {
+            if (!heading) {
+                cli_println(cli, "");
+                cli_println(cli, "Options:");
+            }
+            __print_help_line(cli, "-h, --help", "Show this help");
+        }
+    }
+}
+
+#define __CLI_LIST_CMDS_MAX 64
+
+void cli_print_cmds(cli_t *cli) {
+    const cli_cmd_info_t *infos[__CLI_LIST_CMDS_MAX];
+    int count = 0;
+
+    iterator_t itr;
+    if_try(hashtable_get_iterator(&__cli_cmd_reg, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_DIR_FORWARD)) {
+        while (iterator_next(&itr) && count < __CLI_LIST_CMDS_MAX) {
+            const cli_cmd_info_t *info = (const cli_cmd_info_t *)itr.current;
+            if (info == NULL || info->name == NULL) {
+                continue;
+            }
+            // keep the list sorted by name as it is filled
+            int pos = count;
+            while (pos > 0 && strcmp(infos[pos - 1]->name, info->name) > 0) {
+                infos[pos] = infos[pos - 1];
+                pos--;
+            }
+            infos[pos] = info;
+            count++;
+        }
+    }
+
+    cli_println(cli, "Commands:");
+    for (int i = 0; i < count; i++) {
+        __print_help_line(cli, infos[i]->name, infos[i]->description);
+    }
+    cli_println(cli, "");
+    cli_println(cli, "Type 'help <command>' or '<command> --help' for details.");
+}
+
+typedef struct {
+    cli_cmd_t *cmd;
+    char *name;
+} cli_help_cmd_t;
+
+static code_t __help_cmd_parse(cli_cmd_t *cmd, impl_t impl) {
+    cli_help_cmd_t *self = (cli_help_cmd_t *)impl;
+    self->cmd = cmd;
+    cli_cmd_get_str_opt(cmd, "command", NULL, &self->name, NULL);
+    return CODE_SUCCESS;
+}
+
+static code_t __help_cmd_invoke(impl_t impl) {
+    cli_help_cmd_t *self = (cli_help_cmd_t *)impl;
+    if (self->name == NULL) {
+        cli_print_cmds(self->cmd->cli);
+        return CODE_SUCCESS;
+    }
+    const cli_cmd_info_t *info = hashtable_get(&__cli_cmd_reg, self->name);
+    if (info == NULL) {
+        return cli_cmd_fail(self->cmd, CODE_NOT_FOUND, "no such command '%s'. Type 'help' for a list of commands.", self->name);
+    }
+    cli_cmd_print_help(self->cmd->cli, info);
+    return CODE_SUCCESS;
+}
+
+// registered for every cli in __cli_init
+static const cli_cmd_info_t __help_cmd_info = {
+    .name = "help",
+    .description = "List the commands, or show the help of one",
+    .usage = "help [COMMAND]",
+    .help = "Without an argument, lists the available commands. With the name of a command, shows what it does and the arguments it takes.",
+    .impl_size = sizeof(cli_help_cmd_t),
+    .arg_count = 1,
+    .args = {
+        CLI_ARG2("command", false, CLI_ARG_FLAG_POSITIONAL | CLI_ARG_FLAG_SINGLE_VALUE, .datatype = DATATYPE_STRING, .description = "Command to show the help of"),
+    },
+    .parse_cmd = __help_cmd_parse,
+    .invoke_cmd = __help_cmd_invoke,
+};
 
 code_t cli_cmd_register(const cli_cmd_info_t *cmd_info) {
     validate(cmd_info != NULL);
@@ -2286,6 +2607,7 @@ static void __cli_init(void *args) {
     hashtable_config_t ht_cfg = HASHTABLE_CONFIG();
     ht_cfg.key_type = HASHTABLE_KEY_STR;
     hashtable_init(&__cli_cmd_reg, &ht_cfg);
+    cli_cmd_register(&__help_cmd_info);
 }
 
 STARTUP_TASK(__cli_init, SET_PRIORITY(PRIORITY_MAX, -3), NULL);

@@ -35,8 +35,22 @@ code_t npf_begin_stream(npf_stream_putc_ctx_t *bufputc_ctx, npf_stream_cnt_putc_
 
     if (bufputc_ctx) {
         bufputc_ctx->dst = stream;
-        if (stream->cfg.auto_expand) {
+        // a stream over a buffer or a storage range ends somewhere, and the text is cut off
+        // there. a stream to a device (uart, spi, ...) has no end: its size and position
+        // are those of a ring buffer that is drained while it is written, and using them
+        // as a limit cut lines short whenever the ring's write position was near its end.
+        bool has_end = stream->cfg.stream_type == STREAM_TYPE_UNKNOWN || 
+            stream->cfg.stream_type == STREAM_TYPE_RAM || 
+            stream->cfg.stream_type == STREAM_TYPE_STORAGE;
+        if (stream->cfg.auto_expand || (!has_end && streamsz == 0)) {
             bufputc_ctx->len = SIZE_MAX;
+            bufputc_ctx->cur = 0;
+            if (pc_cnt != NULL) {
+                pc_cnt->pc = npf_streamputc;
+                pc_cnt->ctx = bufputc_ctx;
+                pc_cnt->n = 0;
+            }
+            return CODE_SUCCESS;
         } else {
             bufputc_ctx->len = (streamsz > 0 ? streamsz : 
                 (stream->can_seek(stream, STREAM_CHANNEL_WRITE) ? stream->get_size(stream, STREAM_CHANNEL_WRITE) : 

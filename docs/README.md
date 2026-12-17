@@ -33,6 +33,7 @@ more detailed documentation.
 
 | Component | Doc |
 | --- | --- |
+| cli commands | [cli-commands.md](cli-commands.md). How to write a command: output to the cli against logging, reporting failures, how help is built, argument macros |
 | io layer | [src/os/io/README.md](../src/os/io/README.md). Stub: the DMA channel lifecycle (claim, set up, abort, release), the SPI objects, chip select and transfer rules, what a port has to provide, how to choose whether a read or write waits, and storage (partitions, raw erase/program against `write_at`, littlefs, `blktest`) |
 | Displays | [src/os/ic/displays/README.md](../src/os/ic/displays/README.md). Stub: the parts of the display stack, which settings belong to the panel and not the controller, inversion and backlight |
 | rp2 port | [src/ports/rp2/README.md](../src/ports/rp2/README.md). Stub: SPI pins, slave mode and the receive path, I2C, and the flash driver (layout, alignment rules, interrupts and the other core) |

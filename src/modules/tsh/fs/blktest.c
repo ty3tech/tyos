@@ -19,8 +19,9 @@ static const uint8_t __src_in_flash[] = "blktest: this string is in flash, not i
 #define __CHECK(_cond, _name, ...) \
     do { \
         if (_cond) { \
-            info("blktest: PASS " _name, ##__VA_ARGS__); \
+            cli_cmd_println(self->cmd, "PASS " _name, ##__VA_ARGS__); \
         } else { \
+            cli_cmd_println(self->cmd, "FAIL " _name, ##__VA_ARGS__); \
             error(CODE_ERROR, "blktest: FAIL " _name, ##__VA_ARGS__); \
             failed++; \
         } \
@@ -44,7 +45,7 @@ static code_t __fs_blktest_cmd_parse(cli_cmd_t *cmd, impl_t impl) {
     cli_cmd_get_int16(cmd, "--partition", "-p", &self->partition_index, -1);
 
     if (self->storage_device_index < 0 || self->storage_device_index >= sys.board->storage_device_count) {
-        return error(CODE_INVALID_PARAM, "blktest: invalid storage device index %d", self->storage_device_index);
+        return cli_cmd_fail(cmd, CODE_INVALID_PARAM, "no storage device %d. See lsblk.", self->storage_device_index);
     }
     return CODE_SUCCESS;
 }
@@ -63,12 +64,12 @@ static code_t __fs_blktest_cmd_invoke(impl_t impl) {
             }
         }
         if (part == NULL) {
-            return error(CODE_NOT_FOUND, "blktest: device %s has no partition with read, write and erase permission", dev->name);
+            return cli_cmd_fail(self->cmd, CODE_NOT_FOUND, "device %s has no partition that can be read, written and erased", dev->name);
         }
     } else if (self->partition_index < dev->partition_count) {
         part = &dev->partitions[self->partition_index];
     } else {
-        return error(CODE_INVALID_PARAM, "blktest: invalid partition index %d", self->partition_index);
+        return cli_cmd_fail(self->cmd, CODE_INVALID_PARAM, "no partition %d on device %s. See lsblk.", self->partition_index, dev->name);
     }
 
     storage_segment_size_t erase_unit = storage_interface_min_erase_unit(dev->interface);
@@ -77,7 +78,7 @@ static code_t __fs_blktest_cmd_invoke(impl_t impl) {
     len_t psize = dev->segment_sizes[write_unit.unit].size * write_unit.size;
 
     if (esize < 4 * psize || psize < sizeof(__src_in_flash) || part->size < 2 * esize) {
-        return error(CODE_UNSUPPORTED, "blktest: unsupported geometry: erase unit %u, write unit %u, partition size %u", esize, psize, part->size);
+        return cli_cmd_fail(self->cmd, CODE_UNSUPPORTED, "can't test this device: erase unit %u, write unit %u, partition size %u", esize, psize, part->size);
     }
 
     // the two erase units under test, as offsets from the start of the partition
@@ -86,7 +87,7 @@ static code_t __fs_blktest_cmd_invoke(impl_t impl) {
     len_t marker_offset = part->size - psize;
 
     if (!self->force) {
-        warn("blktest: this overwrites the last %u bytes of %s/%s (offset 0x%x and up). run it again with --force.", 2 * esize, dev->name, part->name, u0);
+        cli_cmd_println(self->cmd, "This overwrites the last %u bytes of %s/%s (offset 0x%x and up). Run it again with --force.", 2 * esize, dev->name, part->name, u0);
         return CODE_NO_CHANGE;
     }
 
@@ -95,22 +96,22 @@ static code_t __fs_blktest_cmd_invoke(impl_t impl) {
     if (buf == NULL || page == NULL) {
         if (buf != NULL) FREE(buf);
         if (page != NULL) FREE(page);
-        return error(CODE_ALLOC_FAIL, "blktest: failed to allocate buffers");
+        return cli_cmd_fail(self->cmd, CODE_ALLOC_FAIL, "out of memory");
     }
 
     int failed = 0;
     vlen_t n;
 #define __ADDR(_offset) storage_partition_addr_rel(part, (storage_ptr_t)(_offset))
 
-    info("blktest: %s/%s, erase unit %u, write unit %u, testing offsets 0x%x - 0x%x", dev->name, part->name, esize, psize, u0, part->size);
+    cli_cmd_println(self->cmd, "testing %s/%s, offsets 0x%x - 0x%x (erase unit %u, write unit %u)", dev->name, part->name, u0, part->size, esize, psize);
 
     // 0. marker left by the last run: shows that data survives a reset
     blktest_marker_t marker = {0};
     n = storage_partition_read(part, &marker, marker_offset, sizeof(marker));
     if (n == sizeof(marker) && marker.magic == BLKTEST_MAGIC) {
-        info("blktest: found the marker of run %u", marker.run_count);
+        cli_cmd_println(self->cmd, "found the marker of run %u", marker.run_count);
     } else {
-        info("blktest: no marker of an earlier run");
+        cli_cmd_println(self->cmd, "no marker of an earlier run");
         marker.run_count = 0;
     }
 
@@ -139,6 +140,7 @@ static code_t __fs_blktest_cmd_invoke(impl_t impl) {
     __CHECK(n == psize && memcmp(buf, __src_in_flash, sizeof(__src_in_flash)) == 0, "page 1 reads back");
 
     // 4. things that must fail. each of these logs an error, that is expected.
+    // each of the refused calls logs an error. that is expected, so say so in the log.
     info("blktest: the next 4 errors are expected");
     memset(buf, 0xFF, psize);
     n = storage_partition_program(part, __ADDR(u0), buf, psize);
@@ -200,9 +202,9 @@ static code_t __fs_blktest_cmd_invoke(impl_t impl) {
     FREE(page);
 
     if (failed > 0) {
-        return error(CODE_ERROR, "blktest: %d checks FAILED", failed);
+        return cli_cmd_fail(self->cmd, CODE_ERROR, "%d checks FAILED. See the log for details.", failed);
     }
-    info("blktest: all checks passed");
+    cli_cmd_println(self->cmd, "all checks passed");
     return CODE_SUCCESS;
 }
 
@@ -214,9 +216,9 @@ const cli_cmd_info_t fs_blktest_cmd_info = {
     .impl_size = sizeof(fs_cmd_blktest_t),
     .arg_count = 3,
     .args = {
-        CLI_ARG1("--device", false, .short_name = "-d", .datatype = DATATYPE_INT16, CLI_ARG_DEFAULT("0"), CLI_ARG_VALID("0 - " STR(BOARD_STORAGE_DEVICE_COUNT - 1)), .description = "Storage device index"),
-        CLI_ARG1("--partition", false, .short_name = "-p", .datatype = DATATYPE_INT16, CLI_ARG_DEFAULT("-1"), .description = "Partition index, default is the first writable partition"),
-        CLI_ARG_FLAG("--force", .short_name = "-f", CLI_ARG_DEFAULT("0"), .description = "Required: confirms that the end of the partition may be overwritten"),
+        CLI_ARG1("--device", false, .short_name = "-d", .datatype = DATATYPE_INT16, CLI_ARG_DEFAULT("0"), .description = "Storage device index"),
+        CLI_ARG1("--partition", false, .short_name = "-p", .datatype = DATATYPE_INT16, .description = "Partition index, default is the first writable partition"),
+        CLI_ARG_FLAG("--force", .short_name = "-f", .description = "Required: confirms that the end of the partition may be overwritten"),
     },
     .parse_cmd = __fs_blktest_cmd_parse,
     .invoke_cmd = __fs_blktest_cmd_invoke,
