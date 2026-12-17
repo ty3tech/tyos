@@ -213,3 +213,77 @@ its own timeout.
 Tracked in [TODO.md](../../../TODO.md) §9d: slave mode, transfers driven by interrupts,
 and what is left of DMA. Do not link the SDK's `pico_i2c_slave` library to get slave mode: it exports
 `i2c_slave_init`, which is also the name of the generic layer's function.
+
+## Flash
+
+Source: [src/flash.c](src/flash.c). It is the `storage_interface_t` for the QSPI flash that
+the firmware itself runs from. The generic side is described in
+[src/os/io/README.md](../../os/io/README.md#storage).
+
+Status (2026-12-17): checked on the Pico 2 with `blktest` in tsh while core 1 was running
+its scheduler, so through the lockout path. The path for an idle core 1 was not run.
+
+### Layout
+
+The flash is one storage device named `FLASH` at `XIP_BASE` (0x10000000), size
+`BOARD_FLASH_STORAGE_SIZE` (4 MB on the Pico 2). The partitions are macros at the top of
+`flash.c`:
+
+| Partition | Size | Permissions | Use |
+| --- | --- | --- | --- |
+| `ROM` | the rest | read, execute | The firmware image. |
+| `STOR` | 1 MB (`FLASH_PERSISTENT_SIZE`) | read, write, erase, sync | Data, littlefs. |
+| `FSWAP` | 64 KB (`FLASH_BLOCK_SIZE`) | none | Reserved for a write journal. Unused. |
+
+Units, from the SDK: page 256 bytes (program), sector 4096 bytes (erase), block 65536.
+
+### Rules the driver enforces
+
+- **Program**: offset and length are multiples of 256. **Erase**: multiples of 4096.
+  Anything else is refused with `CODE_INVALID_ARGS`. The SDK calls only assert this in
+  debug builds.
+- **Nothing may touch the firmware image.** A program or erase below
+  `__flash_binary_end` is refused with `CODE_ACCESS_DENIED`, whatever the partition table
+  says. At init the driver logs an error if the image is larger than `ROM`.
+- **Every program and erase is verified** by reading back through XIP. A program that
+  does not read back fails with `CODE_IO_ERROR`. The usual cause is that the range was not
+  erased.
+- **Read** is a memcpy from the XIP address.
+- **A source buffer that is itself in flash** (a string literal, a `const` table) is
+  copied through a 256-byte buffer on the stack, one page at a time, because flash can't
+  be read while it is being programmed.
+
+### Interrupts and the other core
+
+While the SDK's `flash_range_program` or `flash_range_erase` runs, XIP is off: no code
+and no data can be read from flash, on either core. Those two functions live in ram.
+Everything else, including every interrupt handler, may not run. `__flash_exec` picks one
+of three cases:
+
+| Other core | What happens |
+| --- | --- |
+| Is a lockout victim (`multicore_lockout_victim_init` was called on it) | `flash_safe_execute`: parks the other core in ram and turns interrupts off on this one. |
+| Not running | Interrupts off on this core, then the call. |
+| Running, not a lockout victim | Refused with `CODE_INVALID_STATE`. |
+
+`flash_safe_execute` on its own returns `PICO_ERROR_NOT_PERMITTED` in the second case,
+which is why the driver handles it.
+
+Interrupts stay off for the whole operation: well under a millisecond for a page program,
+about 50 ms for a sector erase (the chip's worst case is several hundred).
+
+Each core registers itself as a lockout victim: core 0 in `hal_cpu_core_init`, core 1 at
+the start of `__multicore_entry` ([src/cpu.c](src/cpu.c)). `multicore_lockout_victim_init`
+registers the core it is called on, so it can't be done for core 1 from core 0. Being a
+victim hands the core's SIO fifo interrupt to the SDK's lockout handler, which pops every
+word and drops what is not a lockout request.
+
+If the other core has its interrupts off for more than `FLASH_MULTICORE_TIMEOUT_MS`
+(100 ms) it can't be parked, and the operation fails with a timeout.
+
+### Known gaps
+
+- A flash operation started on core 1 has not been tried.
+- A long erase is not split up, so interrupts are off, and the other core is parked, for
+  all of it.
+- tyos signals over the inter-core fifo no longer reach a handler (TODO 15a).

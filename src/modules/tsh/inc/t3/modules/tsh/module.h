@@ -10,6 +10,10 @@
 #include "t3/modules/tsh/fs.h"
 
 
+#define TSH_CLI_UART_INST 1
+#define TSH_CLI_UART_TX 8
+#define TSH_CLI_UART_RX 9
+#define TSH_CLI_UART_BAUD 115200
 
 
 typedef struct {

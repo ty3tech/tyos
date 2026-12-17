@@ -16,19 +16,24 @@
 #endif
 
 
+// how long flash_safe_execute waits for the other core to park in ram
 #define FLASH_MULTICORE_TIMEOUT_MS 100
 
 #include "hardware/flash.h"
 #include "pico/multicore.h"
 #include "pico/flash.h"
+#include "hardware/sync.h"
 #include "t3/io/storage.h"
+#include "t3/rp2/board.h"
+#include "t3/rp2/cpu.h"
+#include <string.h>
 
 
 
 // TODO: make more of this user configurable
 #define FLASH_TOTAL_SIZE BOARD_FLASH_STORAGE_SIZE
 #define FLASH_SWAP_SIZE FLASH_BLOCK_SIZE
-#define FLASH_PERSISTENT_SIZE (1024 * 32)
+#define FLASH_PERSISTENT_SIZE (1024 * 1024)
 #define FLASH_ROM_SIZE (FLASH_TOTAL_SIZE - FLASH_PERSISTENT_SIZE - FLASH_SWAP_SIZE)
 #define FLASH_START ((storage_ptr_t)(XIP_BASE))
 #define FLASH_END ((storage_ptr_t)(XIP_BASE + FLASH_TOTAL_SIZE))
@@ -122,262 +127,242 @@ static code_t __end_op(rp2_flash_storage_interface_t *self) {
     return CODE_SUCCESS;
 }
 
-static void __call_flash_write(void *param) {
-    rp2_flash_storage_interface_t *self = param;
-    if_not_try(__handle_op(self)) {
-        return;
-    }
+// end of the firmware image in flash, from the linker script
+extern char __flash_binary_end;
 
-    storage_ptr_t write_addr = storage_addr_to_abs(&self->current_op.dest_addr) + self->current_op.offset;
-    // self->current_op.result = mem->cpy(write_addr, self->current_op.src_addr.ptr, self->current_op.len);
-
-    index_t offset = storage_device_get_offset_at(self->base.device, &self->current_op.dest_addr);
-    if (offset < 0 || (offset + self->current_op.offset) >= FLASH_TOTAL_SIZE) {
-        self->current_op.code = error(CODE_OUT_OF_BOUNDS, "__call_flash_write: offset %li for addr %p is outside of flash bounds", offset, self->current_op.dest_addr.ptr);
-        self->current_op.result = NULL;
-        try(__end_op(self));
-        return;
+/**
+ * number of bytes at the start of flash that hold the running firmware
+ */
+static uint32_t __flash_image_size() {
+    uint32_t end = (uint32_t)&__flash_binary_end;
+    if (end < XIP_BASE || end > XIP_BASE + FLASH_TOTAL_SIZE) {
+        // not running from flash (a ram build)
+        return 0;
     }
-    
-    flash_range_program((uint32_t)offset + self->current_op.offset, (const uint8_t *)self->current_op.src_addr.ptr, self->current_op.len);
-    self->current_op.result = write_addr;
-    
-    if (self->current_op.result == NULL) {
-        self->current_op.code = error(CODE_INVALID_STATE, "__call_flash_write: failed to write %d bytes from %p to %p", self->current_op.len, self->current_op.src_addr.ptr, write_addr);
-    } else {
-        self->current_op.code = CODE_SUCCESS;
-    }
-    try(__end_op(self));
+    return end - XIP_BASE;
 }
 
-static void __call_flash_read(void *param) {
-    rp2_flash_storage_interface_t *self = param;
-    if_not_try(__handle_op(self)) {
-        return;
+/**
+ * Turn an address into an offset from the start of flash and check it.
+ * `align` is the unit the offset and len must be multiples of (1 for none).
+ * `modify` is true for program and erase, which may not touch the firmware image.
+ */
+static code_t __flash_resolve(rp2_flash_storage_interface_t *self, const char *op, storage_addr_t addr, 
+    len_t len, uint32_t align, bool modify, uint32_t *out_offset) {
+    if (addr.device == NULL) {
+        addr.device = self->base.device;
+    }
+    if (len == 0) {
+        return error(CODE_INVALID_ARGS, "rp2 flash %s: len is 0", op);
     }
 
-    storage_ptr_t read_addr = storage_addr_to_abs(&self->current_op.src_addr) + self->current_op.offset;
-    self->current_op.result = mem->cpy(self->current_op.dest_addr.ptr, read_addr, self->current_op.len);
-
-    if (self->current_op.result == NULL) {
-        self->current_op.code = error(CODE_INVALID_STATE, "__call_flash_read: failed to read %d bytes from %p to %p", self->current_op.len, self->current_op.dest_addr.ptr, read_addr);
-    } else {
-        self->current_op.code = CODE_SUCCESS;
+    uint32_t abs = (uint32_t)storage_addr_to_abs(&addr);
+    if (abs < XIP_BASE || (uint64_t)(abs - XIP_BASE) + len > FLASH_TOTAL_SIZE) {
+        return error(CODE_OUT_OF_BOUNDS, "rp2 flash %s: range %p + %u is outside of flash", op, (void *)abs, len);
     }
-    try(__end_op(self));
+
+    uint32_t offset = abs - XIP_BASE;
+    if (((offset | len) & (align - 1)) != 0) {
+        return error(CODE_INVALID_ARGS, "rp2 flash %s: offset 0x%x and len %u must be multiples of %u", op, offset, len, align);
+    }
+
+    if (modify && offset < __flash_image_size()) {
+        return error(CODE_ACCESS_DENIED, "rp2 flash %s: offset 0x%x is inside the firmware image (ends at 0x%x)", op, offset, __flash_image_size());
+    }
+
+    *out_offset = offset;
+    return CODE_SUCCESS;
 }
 
-static void __call_flash_erase(void *param) {
-    rp2_flash_storage_interface_t *self = param;
-    if_not_try(__handle_op(self)) {
-        return;
-    }
+typedef struct {
+    uint32_t offset;
+    const uint8_t *data;
+    size_t len;
+} rp2_flash_call_t;
 
-    storage_ptr_t erase_addr = storage_addr_to_abs(&self->current_op.dest_addr) + self->current_op.offset;
-
-    if ((uint32_t)(erase_addr + self->current_op.len) > XIP_END) {
-        error(CODE_OUT_OF_BOUNDS, "__call_flash_erase: addr range %p - %p is out of bounds of flash storage", erase_addr, erase_addr + self->current_op.len);
-    }
-
-    index_t offset = storage_device_get_offset_at(self->base.device, &self->current_op.dest_addr);
-    if (offset < 0 || (offset + self->current_op.offset) >= FLASH_TOTAL_SIZE) {
-        self->current_op.code = error(CODE_OUT_OF_BOUNDS, "__call_flash_erase: offset %li for addr %p is outside of flash bounds", offset, self->current_op.dest_addr.ptr);
-        self->current_op.result = NULL;
-        try(__end_op(self));
-        return;
-    }
-
-    // self->current_op.result = memset(erase_addr, 1, self->current_op.len);
-    flash_range_erase((uint32_t)offset + self->current_op.offset, self->current_op.len);
-    self->current_op.result = erase_addr;
-
-    if (self->current_op.result == NULL) {
-        self->current_op.code = error(CODE_INVALID_STATE, "__call_flash_erase: failed to erase %d bytes between %p to %p", self->current_op.len, erase_addr, erase_addr + self->current_op.len);
-    } else {
-        self->current_op.code = CODE_SUCCESS;
-    }
-    try(__end_op(self));
+// The two functions below run with interrupts off and the other core locked out, and flash
+// can't be read while the sdk call is running. Keep them to the one sdk call (which lives
+// in ram): no logging, no error handling, nothing else that could need an interrupt.
+static void __flash_program_locked(void *param) {
+    rp2_flash_call_t *call = param;
+    flash_range_program(call->offset, call->data, call->len);
 }
 
-static void __call_flash_sync(void *param) {
-    rp2_flash_storage_interface_t *self = param;
-    if_not_try(__handle_op(self)) {
-        return;
+static void __flash_erase_locked(void *param) {
+    rp2_flash_call_t *call = param;
+    flash_range_erase(call->offset, call->len);
+}
+
+static bool __other_core_is_running(uint other) {
+    if (other == 0) {
+        // core 0 always runs
+        return true;
+    }
+#if OS_CAPS(IO_CPU)
+    rp2_cpu_core_t *core = board_get_rp2_core(other);
+    // entry is set before the core is launched and cleared when it exits
+    return core != NULL && (core->state.is_running || core->state.entry != NULL);
+#else
+    return false;
+#endif
+}
+
+/**
+ * Run a flash program or erase so that nothing executes from flash while it runs.
+ * XIP is off for the duration, so interrupts are off on this core and the other core has to
+ * be parked in ram:
+ * - if the other core is a lockout victim, flash_safe_execute parks it and turns the
+ *   interrupts off.
+ * - if the other core is not running, turning the interrupts off is enough.
+ * - if the other core is running and is not a lockout victim, there is no safe way to do
+ *   this and the call fails.
+ * An erase of one sector takes around 50 ms, and up to 400 ms on a worn chip. Interrupts
+ * are off for that long.
+ */
+static code_t __flash_exec(void (*func)(void *), rp2_flash_call_t *call) {
+    uint other = get_core_num() ^ 1;
+
+    if (multicore_lockout_victim_is_initialized(other)) {
+        int rp2_code = flash_safe_execute(func, call, FLASH_MULTICORE_TIMEOUT_MS);
+        if (rp2_code != PICO_OK) {
+            code_t result = hal_sys_translate_native_code(rp2_code);
+            return error(IS_FAILURE(result) ? result : CODE_ERROR, "rp2 flash: flash_safe_execute failed with native code %d", rp2_code);
+        }
+        return CODE_SUCCESS;
     }
 
-    // TODO: implement flash sync, if caching is enable need to ensure all data is flushed to memory
-    // seems no way to know what effect the cache flush had, so we assume it succeeded
-    flash_flush_cache();
-    self->current_op.code = CODE_SUCCESS;
-    try(__end_op(self));
+    // check with interrupts off, so nothing on this core can start the other one in between
+    uint32_t irq_state = save_and_disable_interrupts();
+    if (__other_core_is_running(other)) {
+        restore_interrupts(irq_state);
+        return error(CODE_INVALID_STATE, "rp2 flash: core%u is running and is not a lockout victim, can't program or erase safely", other);
+    }
+    func(call);
+    restore_interrupts(irq_state);
+    return CODE_SUCCESS;
+}
+
+static bool __is_in_flash(const void *ptr, len_t len) {
+    uint32_t start = (uint32_t)ptr;
+    return start < XIP_BASE + FLASH_TOTAL_SIZE && (uint64_t)start + len > XIP_BASE;
 }
 
 static vlen_t __rp2_flash_storage_read(storage_interface_t *iface, storage_ptr_t dest_addr, storage_addr_t src_addr, len_t len) {
     rp2_flash_storage_interface_t *self = iface->impl;
-    try_fail(__begin_op(self));
-
-    storage_bounds_t op_bounds;
-    storage_bounds_init(&op_bounds, self->base.device, src_addr.partition, src_addr.addressing, src_addr.ptr, storage_addr_offset(&src_addr, len).ptr);
-
-    if (!storage_bounds_contains(&self->base.device->bounds, &op_bounds)) {
-        __reset_op(self);
-        return error(CODE_OUT_OF_BOUNDS, "__rp2_flash_storage_write: addr bounds %p - %p is out of bounds of device %s", op_bounds.start, op_bounds.end);
+    uint32_t offset;
+    try_fail(__flash_resolve(self, "read", src_addr, len, 1, false, &offset));
+    if (dest_addr == NULL) {
+        return error(CODE_NULL_REF, "rp2 flash read: dest_addr is NULL");
     }
 
-    if (src_addr.partition == NULL) {
-        storage_device_get_partition_at(self->base.device, src_addr, &self->current_op.partition);
-    } else {
-        self->current_op.partition = src_addr.partition;
-    }
-
-    if (self->current_op.partition == NULL) {
-        __reset_op(self);
-        return error(CODE_INVALID_STATE, "__rp2_flash_storage_write: failed to find partition for addr %p", src_addr.ptr);
-    }
-
-    if (!storage_bounds_contains(&self->current_op.partition->bounds, &op_bounds)) {
-        __reset_op(self);
-        return error(CODE_OUT_OF_BOUNDS, "__rp2_flash_storage_write: erase bounds are out of bounds of partition %s", src_addr.ptr, self->current_op.partition->name);
-    }
-
-    self->current_op.dest_addr = storage_device_addr(self->base.device, STORAGE_ADDRESSING_ABSOLUTE, dest_addr);
-    self->current_op.src_addr = src_addr;
-    self->current_op.len = len;
-    self->current_op.partition_action = STORAGE_PARTITION_ACTION_READ;
-
-    code_t result = CODE_UNHANDLED;
-    int rp2_code = PICO_OK;
-
-    if (multicore_lockout_victim_is_initialized(get_core_num()^1)) {
-        rp2_code = flash_safe_execute(__call_flash_read, self, FLASH_MULTICORE_TIMEOUT_MS);
-        result = hal_sys_translate_native_code(rp2_code);
-    } else {
-        // if the other core is not initialized, we can just call the function directly
-        __call_flash_read(self);
-        result = self->current_op.code;
-    }
-
-    if (FAILURE) {
-        return error(result, "__rp2_flash_storage_read: operation failed with native code: %d", rp2_code);
-    }
-
-    if (self->current_op.result != NULL) {
-        // everything looks like success, return the requested read len. 
-        return len;
-    } else {
-        return error(CODE_INVALID_STATE, "__rp2_flash_storage_read: operation reported success but no result was set.");
-    }
+    // flash is memory mapped (XIP), a read is a copy. if the other core is in the middle of
+    // a program or erase, this core is parked by the lockout and never gets here.
+    memcpy(dest_addr, (const void *)(XIP_BASE + offset), len);
+    return len;
 }
 
+/**
+ * raw page program. does not erase: bits can only go from 1 to 0.
+ */
 static vlen_t __rp2_flash_storage_write(storage_interface_t *iface, storage_addr_t dst_addr, storage_ptr_t src_addr, len_t len) {
     rp2_flash_storage_interface_t *self = iface->impl;
+    uint32_t offset;
+    try_fail(__flash_resolve(self, "program", dst_addr, len, FLASH_PAGE_SIZE, true, &offset));
+    if (src_addr == NULL) {
+        return error(CODE_NULL_REF, "rp2 flash program: src_addr is NULL");
+    }
+
     try_fail(__begin_op(self));
-
-    storage_bounds_t op_bounds;
-    storage_bounds_init(&op_bounds, self->base.device, dst_addr.partition, dst_addr.addressing, dst_addr.ptr, storage_addr_offset(&dst_addr, len).ptr);
-
-    if (!storage_bounds_contains(&self->base.device->bounds, &op_bounds)) {
-        __reset_op(self);
-        return error(CODE_OUT_OF_BOUNDS, "__rp2_flash_storage_write: addr bounds %p - %p is out of bounds of device %s", op_bounds.start, op_bounds.end);
-    }
-
-    storage_device_get_partition_at(self->base.device, dst_addr, &self->current_op.partition);
-    if (self->current_op.partition == NULL) {
-        __reset_op(self);
-        return error(CODE_INVALID_STATE, "__rp2_flash_storage_write: failed to find partition for addr %p", dst_addr.ptr);
-    }
-
-    if (!storage_bounds_contains(&self->current_op.partition->bounds, &op_bounds)) {
-        __reset_op(self);
-        return error(CODE_OUT_OF_BOUNDS, "__rp2_flash_storage_write: erase bounds are out of bounds of partition %s", dst_addr.ptr, self->current_op.partition->name);
-    }
-
     self->current_op.dest_addr = dst_addr;
     self->current_op.src_addr = storage_device_addr(self->base.device, STORAGE_ADDRESSING_ABSOLUTE, src_addr);
     self->current_op.len = len;
+    self->current_op.partition = dst_addr.partition;
     self->current_op.partition_action = STORAGE_PARTITION_ACTION_WRITE;
+    try(__handle_op(self));
 
-    code_t result = CODE_UNHANDLED;
-    int rp2_code = PICO_OK;
+    // flash can't be read while it is being programmed, so a source that is itself in flash
+    // (a string literal, a const table) goes through a page buffer on the stack
+    bool bounce = __is_in_flash(src_addr, len);
+    uint8_t page[FLASH_PAGE_SIZE];
+    const uint8_t *src = src_addr;
+    code_t result = CODE_SUCCESS;
+    len_t done = 0;
 
-    if (multicore_lockout_victim_is_initialized(get_core_num()^1)) {
-        rp2_code = flash_safe_execute(__call_flash_write, self, FLASH_MULTICORE_TIMEOUT_MS);
-        result = hal_sys_translate_native_code(rp2_code);
-    } else {
-        // if the other core is not initialized, we can just call the function directly
-        __call_flash_write(self);
-        result = self->current_op.code;
+    while (done < len) {
+        rp2_flash_call_t call = {
+            .offset = offset + done,
+            .data = src + done,
+            .len = len - done,
+        };
+        if (bounce) {
+            memcpy(page, src + done, FLASH_PAGE_SIZE);
+            call.data = page;
+            call.len = FLASH_PAGE_SIZE;
+        }
+
+        result = __flash_exec(__flash_program_locked, &call);
+        if (IS_FAILURE(result)) {
+            break;
+        }
+
+        if (memcmp((const void *)(XIP_BASE + call.offset), call.data, call.len) != 0) {
+            result = error(CODE_IO_ERROR, "rp2 flash program: verify failed at offset 0x%x, len %u. was the range erased?", call.offset, call.len);
+            break;
+        }
+        done += call.len;
     }
 
-    if (FAILURE) {
-        return error(result, "__rp2_flash_storage_write: operation failed with native code: %d", rp2_code);
-    }
+    self->current_op.code = result;
+    try(__end_op(self));
 
-    if (self->current_op.result != NULL) {
-        // everything looks like success, return the requested read len. 
-        return len;
-    } else {
-        return error(CODE_INVALID_STATE, "__rp2_flash_storage_write: operation reported success but no result was set.");
+    // not a ?: of the two: len is unsigned and would turn a negative code into a huge length
+    if (IS_FAILURE(result)) {
+        return result;
     }
+    return len;
 }
 
 static code_t __rp2_flash_storage_sync(storage_interface_t *iface) {
-    rp2_flash_storage_interface_t *self = iface->impl;
-    __reset_op(self);
-    self->current_op.device_action = STORAGE_DEVICE_ACTION_SYNC;
-
-    // TODO: implement flash sync, if caching is enable need to ensure all data is flushed to memory
-
+    // nothing is cached: program and erase return when the data is in flash
     return CODE_SUCCESS;
 }
 
 static vlen_t __rp2_flash_storage_erase(storage_interface_t *iface, storage_addr_t start_addr, len_t len) {
     rp2_flash_storage_interface_t *self = iface->impl;
-    
+    uint32_t offset;
+    try_fail(__flash_resolve(self, "erase", start_addr, len, FLASH_SECTOR_SIZE, true, &offset));
+
     try_fail(__begin_op(self));
-
-    storage_bounds_t op_bounds;
-    storage_bounds_init(&op_bounds, self->base.device, start_addr.partition, start_addr.addressing, start_addr.ptr, storage_addr_offset(&start_addr, len).ptr);
-
-    if (!storage_bounds_contains(&self->base.device->bounds, &op_bounds)) {
-        __reset_op(self);
-        return error(CODE_OUT_OF_BOUNDS, "__rp2_flash_storage_erase: addr %p is out of bounds of device %s", start_addr, self->base.device->name);
-    }
-
-    storage_device_get_partition_at(self->base.device, start_addr, &self->current_op.partition);
-    if (self->current_op.partition == NULL) {
-        __reset_op(self);
-        return error(CODE_INVALID_STATE, "__rp2_flash_storage_erase: failed to find partition for addr %p", start_addr);
-    }
-
-    if (!storage_bounds_contains(&self->current_op.partition->bounds, &op_bounds)) {
-        __reset_op(self);
-        return error(CODE_OUT_OF_BOUNDS, "__rp2_flash_storage_erase: erase bounds are out of bounds of partition %s", start_addr, self->current_op.partition->name);
-    }
-    
     self->current_op.dest_addr = start_addr;
     self->current_op.len = len;
+    self->current_op.partition = start_addr.partition;
     self->current_op.partition_action = STORAGE_PARTITION_ACTION_ERASE;
-    self->current_op.device_action = STORAGE_DEVICE_ACTION_NOP;
-    self->current_op.src_addr = STORAGE_ADDR_NULL;
-    self->current_op.offset = 0;
+    try(__handle_op(self));
 
-    code_t result = CODE_UNHANDLED;
-    int rp2_code = PICO_OK;
+    rp2_flash_call_t call = {
+        .offset = offset,
+        .data = NULL,
+        .len = len,
+    };
+    code_t result = __flash_exec(__flash_erase_locked, &call);
 
-    if (multicore_lockout_victim_is_initialized(get_core_num()^1)) {
-        rp2_code = flash_safe_execute(__call_flash_erase, self, FLASH_MULTICORE_TIMEOUT_MS);
-        result = hal_sys_translate_native_code(rp2_code);
-    } else {
-        // if the other core is not initialized, we can just call the function directly
-        __call_flash_erase(self);
-        result = self->current_op.code;
+    if (!IS_FAILURE(result)) {
+        const uint8_t *erased = (const uint8_t *)(XIP_BASE + offset);
+        for (len_t i = 0; i < len; i++) {
+            if (erased[i] != 0xFF) {
+                result = error(CODE_IO_ERROR, "rp2 flash erase: verify failed at offset 0x%x", offset + i);
+                break;
+            }
+        }
     }
-    
-    if (FAILURE) {
-        return error(result, "__rp2_flash_storage_erase: operation failed with native code: %d", rp2_code);
-    }
 
+    self->current_op.code = result;
+    try(__end_op(self));
+
+    // not a ?: of the two: len is unsigned and would turn a negative code into a huge length
+    if (IS_FAILURE(result)) {
+        return result;
+    }
     return len;
 }
 
@@ -436,6 +421,13 @@ code_t rp2_flash_storage_device_init(storage_device_t *self, inst_num_t inst_num
             partition_start, partition_sizes[i], self, permissions, partition_flags[i]));
 
         partition_start += partition_sizes[i];
+    }
+
+    // the firmware image has to end inside the first partition. program and erase refuse to
+    // touch the image either way (__flash_resolve), this just says so at boot.
+    if (__flash_image_size() > partition_sizes[0]) {
+        error(CODE_OUT_OF_BOUNDS, "rp2_flash_storage_device_init: firmware image (%u bytes) runs past partition %s (%u bytes)", 
+            __flash_image_size(), partition_names[0], partition_sizes[0]);
     }
 
     rp2_flash_storage_interface_init(&__flash_interface, self);

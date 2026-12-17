@@ -38,9 +38,6 @@ typedef enum {
 #define RP2_SIO_IRQ_NUM(_n) SIO_IRQ_FIFO
 #endif
 
-#ifndef CFG_RP2_CPU_CORE_DEADLOCK_VICTIM
-#define CFG_RP2_CPU_CORE_DEADLOCK_VICTIM 1
-#endif
 #define RP2_DOORBELL_NUM_INVALID -1
 
 static void __core0_sio_irq_handler() {
@@ -61,6 +58,17 @@ static void __core1_sio_irq_handler() {
     }
 }
 
+
+/**
+ * make the core this runs on a lockout victim. this takes over the SIO fifo interrupt of
+ * the core: the sdk's handler pops every word from the fifo and drops what is not a
+ * lockout request. so a core that is a victim can't also receive tyos signals over the
+ * fifo by interrupt (__core0_sio_irq_handler / __core1_sio_irq_handler).
+ */
+static void __lockout_victim_init(rp2_cpu_core_t *rp2_core) {
+    multicore_lockout_victim_init();
+    rp2_core->is_deadlock_victim = true;
+}
 
 inst_num_t get_other_core_num() {
     inst_num_t core_num = get_core_num();
@@ -89,20 +97,14 @@ code_t hal_cpu_core_init(cpu_core_t *core) {
     }
 #endif
 
-#ifdef CFG_RP2_CPU_CORE_DEADLOCK_VICTIM
-    if (CFG_RP2_CPU_CORE_DEADLOCK_VICTIM == core->core_num) {
-        do {
-            for (uint8_t i = 0; i < BOARD_CPU_CORE_COUNT; i++) {
-                if (i != core->core_num && multicore_lockout_victim_is_initialized(i)) {
-                    warn("hal_cpu_core_init: lockout victim is already set to core%i while initializing core%i. can only change victim from core%i", i, core->core_num, i);
-                    break;
-                }
-            }
-            multicore_lockout_victim_init();
-            rp2_core->is_deadlock_victim = true;
-        } while (false);
+    // Lockout: a core that is a lockout victim can be parked in ram by the other core
+    // (multicore_lockout_start_*), which flash program/erase needs (see flash.c).
+    // multicore_lockout_victim_init registers the core it is CALLED ON, so it can only be
+    // called here for the core this code runs on (core 0, at board init). core 1
+    // registers itself in __multicore_entry.
+    if (core->core_num == get_core_num()) {
+        __lockout_victim_init(rp2_core);
     }
-#endif
 
     return CODE_SUCCESS;
 }
@@ -274,7 +276,10 @@ static void __multicore_entry() {
     if (irq == NULL) {
         error(CODE_NULL_REF, "hal_proc_run_async: irq is NULL");
     }
-    irq_enable_handler(irq, __core1_sio_irq_handler);
+    // the fifo interrupt of this core belongs to the lockout handler from here on, so the
+    // other core can park this one while it programs or erases flash. it replaces
+    // irq_enable_handler(irq, __core1_sio_irq_handler), which only logged what arrived.
+    __lockout_victim_init(core);
     
     uint core_num = core->base->core_num;
 

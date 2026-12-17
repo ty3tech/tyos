@@ -39,12 +39,41 @@ typedef struct {
 } fs_cmd_unmount_t;
 
 
+typedef struct {
+    cli_cmd_t *cmd;
+    sindex_t storage_device_index;
+    sindex_t partition_index;
+    bool force;
+} fs_cmd_blktest_t;
+
+
+typedef struct {
+    cli_cmd_t *cmd;
+    char *text;
+    char *redirect;
+    char *path;
+} fs_cmd_echo_t;
+
+typedef struct {
+    cli_cmd_t *cmd;
+    char *path;
+} fs_cmd_cat_t;
+
+
 extern fs_t file_systems[BOARD_STORAGE_DEVICE_COUNT];
 extern const cli_cmd_info_t fs_format_cmd_info;
 extern const cli_cmd_info_t fs_mount_cmd_info;
 extern const cli_cmd_info_t fs_lsblk_cmd_info;
+extern const cli_cmd_info_t fs_blktest_cmd_info;
+extern const cli_cmd_info_t fs_echo_cmd_info;
+extern const cli_cmd_info_t fs_cat_cmd_info;
 
 
+/**
+ * The file system that commands taking a path work on: the first mounted one.
+ * Fails with CODE_INVALID_STATE if nothing is mounted.
+ */
+code_t fs_cmd_get_mounted(fs_t **out_fs);
 code_t fs_cmd_parse_lfs_config(index_t storage_device_index, index_t partition_index, fs_config_t *fs_cfg, fs_t **out_fs);
 
 

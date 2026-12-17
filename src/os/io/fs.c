@@ -122,6 +122,7 @@ code_t fs_unmount(fs_t *fs) {
         hashtable_clear(&fs->tbl, false);
         fs->root = NULL;
         fs->cwd = NULL;
+        fs->is_mounted = false;
         return CODE_SUCCESS;
     } else {
         return error(result, "fs_unmount: failed to unmount filesystem");
@@ -214,6 +215,10 @@ code_t fs_open(fs_t *fs, const char *path, fs_flags_t open_mode, fs_desc_t **out
     validate(path != NULL);
     validate(out_file != NULL);
 
+    if (!fs->is_mounted) {
+        return error(CODE_INVALID_STATE, "fs_open: file system is not mounted");
+    }
+
     fs_desc_t *file = pool_take(&__fs_desc_pool);
     if (file == NULL) {
         return error(CODE_ALLOC_FAIL, "fs_open: failed to allocate file descriptor");
@@ -262,9 +267,10 @@ code_t fs_close(fs_t *fs, fs_hnd_t hnd) {
     } else {
         return error(result, "__lfs_impl_close: failed to close file hnd: %x", hnd);
     }
+    return CODE_SUCCESS;
 }
 
-code_t fs_read(fs_t *fs, fs_hnd_t file, void *buf, len_t file_offset, len_t size) {
+vlen_t fs_read(fs_t *fs, fs_hnd_t file, void *buf, len_t file_offset, len_t size) {
     validate(fs != NULL);
     validate(file != NULL);
     validate(buf != NULL);
@@ -274,15 +280,14 @@ code_t fs_read(fs_t *fs, fs_hnd_t file, void *buf, len_t file_offset, len_t size
         return error(CODE_NOT_FOUND, "fs_read: file hnd %x not found", file);
     }
 
-    code_t result = fs->impl.read(&fs->impl, file, buf, file_offset, size);
-    if (result == CODE_SUCCESS) {
-        return CODE_SUCCESS;
-    } else {
-        return error(result, "fs_read: failed to read file hnd: %x", file);
+    vlen_t result = fs->impl.read(&fs->impl, file, buf, file_offset, size);
+    if (result < 0) {
+        return error((code_t)result, "fs_read: failed to read file hnd: %x", file);
     }
+    return result;
 }
 
-code_t fs_write(fs_t *fs, fs_hnd_t file, const void *buf, len_t file_offset, len_t size) {
+vlen_t fs_write(fs_t *fs, fs_hnd_t file, const void *buf, len_t file_offset, len_t size) {
     validate(fs != NULL);
     validate(file != NULL);
     validate(buf != NULL);
@@ -292,12 +297,11 @@ code_t fs_write(fs_t *fs, fs_hnd_t file, const void *buf, len_t file_offset, len
         return error(CODE_NOT_FOUND, "fs_write: file hnd %x not found", file);
     }
 
-    code_t result = fs->impl.write(&fs->impl, file, buf, file_offset, size);
-    if (result == CODE_SUCCESS) {
-        return CODE_SUCCESS;
-    } else {
-        return error(result, "fs_write: failed to write file hnd: %x", file);
+    vlen_t result = fs->impl.write(&fs->impl, file, buf, file_offset, size);
+    if (result < 0) {
+        return error((code_t)result, "fs_write: failed to write file hnd: %x", file);
     }
+    return result;
 }
 
 code_t fs_remove(fs_t *fs, fs_hnd_t file) {
@@ -330,6 +334,7 @@ code_t fs_remove(fs_t *fs, fs_hnd_t file) {
     } else {
         return error(result, "__lfs_impl_remove: failed to remove file hnd: %x", file);
     }
+    return CODE_SUCCESS;
 }
 
 code_t fs_move(fs_t *fs, fs_hnd_t hnd, const char *new_path) {
@@ -418,8 +423,15 @@ static code_t __translate_lfs_code(int lfs_code) {
             return CODE_CORRUPT;
         case LFS_ERR_IO:
             return CODE_IO_ERROR;
+        case LFS_ERR_NOENT:
+            return CODE_NOT_FOUND;
+        case LFS_ERR_NOMEM:
+            return CODE_ALLOC_FAIL;
+        case LFS_ERR_NAMETOOLONG:
+            return CODE_INVALID_PATH;
         default:
-            return CODE_ERROR;
+            // every lfs error is negative. a positive value is a count, not an error.
+            return lfs_code < 0 ? CODE_ERROR : CODE_SUCCESS;
     }
 }
 
@@ -490,7 +502,9 @@ static int __lfs_prog(const struct lfs_config *cfg, lfs_block_t block_index,
         return __translate_os_code(error(_os_code, "__lfs_read: failed to verify sector addr: %p, offset: %d, size: %d", block_addr, block_offset, size));
     }
 
-    vlen_t wrote = storage_partition_write_at(fs->partition, addr, (ptr_t)buffer, size);
+    // raw program: littlefs has already erased the block and keeps track of what is free
+    // in it. storage_partition_write_at would erase and rewrite the whole block here.
+    vlen_t wrote = storage_partition_program(fs->partition, addr, (ptr_t)buffer, size);
     if (wrote < 0) {
         return __translate_os_code(error((code_t)wrote, "__lfs_prog: failed to write %d bytes to addr: %p, offset: %d", size, block_addr, block_offset));
     } else if (wrote != size) {
@@ -600,10 +614,21 @@ static code_t __lfs_impl_open(fs_impl_t *self, const char *path, fs_flags_t mode
     }
 
     struct lfs_info info;
-    lfs_try_fail(lfs_stat(lfs, path, &info));
+    int lfs_code = lfs_stat(lfs, path, &info);
+    const char *name = info.name;
+
+    if (lfs_code == LFS_ERR_NOENT && (mode & FS_FLAG_CREATE)) {
+        // a file that does not exist yet and is about to be created
+        info.type = LFS_TYPE_REG;
+        info.size = 0;
+        name = strrchr(path, '/');
+        name = (name != NULL) ? name + 1 : path;
+    } else if (lfs_code < 0) {
+        return error(__translate_lfs_code(lfs_code), "__lfs_impl_open: %s: lfs_stat failed with %d", path, lfs_code);
+    }
 
     if (info.type == LFS_TYPE_REG) {
-        lfs_file_t *file = mem->alloc(sizeof(lfs_file_t));
+        lfs_file_t *file = mem->alloc0(sizeof(lfs_file_t));
         if (file == NULL) {
             return error(CODE_ALLOC_FAIL, "__lfs_impl_open: failed to allocate file");
         }
@@ -615,6 +640,9 @@ static code_t __lfs_impl_open(fs_impl_t *self, const char *path, fs_flags_t mode
         if (mode & FS_FLAG_WRITE) {
             flags |= LFS_O_WRONLY;
         }
+        if (flags == 0) {
+            flags = LFS_O_RDONLY;
+        }
         if (mode & FS_FLAG_APPEND) {
             flags |= LFS_O_APPEND;
         }
@@ -625,53 +653,60 @@ static code_t __lfs_impl_open(fs_impl_t *self, const char *path, fs_flags_t mode
             flags |= LFS_O_TRUNC;
         }
 
-        code_t result = __translate_lfs_code(lfs_file_open(lfs, file, path, flags));
-        
-        lfs_if_not_try(lfs_file_open(lfs, file, path, flags)) {
+        lfs_code = lfs_file_open(lfs, file, path, flags);
+        if (lfs_code < 0) {
             mem->free(file);
-            return error(result, "__lfs_impl_open: failed to open file %s", path);
+            return error(__translate_lfs_code(lfs_code), "__lfs_impl_open: failed to open file %s: %d", path, lfs_code);
         }
-        
-        out_file->hnd = self->fs->root + file->pos;
 
-        if (fs_is_open(self->fs, out_file->hnd)) {
-            mem->free(file);
-            return error(CODE_ACCESS_DENIED, "__lfs_impl_open: file is already open: %s", path);
-        }
-        
+        // the handle is the address of the open lfs file: unique for as long as it is open
+        out_file->hnd = file;
         out_file->path = strlclone(path, LFS_NAME_MAX);
-        out_file->name = strlclone(info.name, LFS_NAME_MAX);
-        out_file->size = info.size;
-        out_file->path;
+        out_file->name = strlclone(name, LFS_NAME_MAX);
+        out_file->size = lfs_file_size(lfs, file);
         out_file->flags = mode;
         out_file->offset = file->pos;
         out_file->fs = self->fs;
         out_file->impl = file;
         out_file->attrs = FS_ATTR_NONE;
     } else if (info.type == LFS_TYPE_DIR) {
-        lfs_dir_t *dir = mem->alloc(sizeof(lfs_dir_t));
-        lfs_if_not_try(lfs_dir_open(lfs, dir, path)) {
+        lfs_dir_t *dir = mem->alloc0(sizeof(lfs_dir_t));
+        if (dir == NULL) {
+            return error(CODE_ALLOC_FAIL, "__lfs_impl_open: failed to allocate dir");
+        }
+        lfs_code = lfs_dir_open(lfs, dir, path);
+        if (lfs_code < 0) {
             mem->free(dir);
-            return error(CODE_ACCESS_DENIED, "__lfs_impl_open: failed to open directory %s", path);
+            return error(__translate_lfs_code(lfs_code), "__lfs_impl_open: failed to open directory %s: %d", path, lfs_code);
         }
 
-        out_file->hnd = self->fs->root + dir->pos;
-
-        if (fs_is_open(self->fs, out_file->hnd)) {
-            mem->free(dir);
-            return error(CODE_ACCESS_DENIED, "__lfs_impl_open: dir is already open: %s", path);
-        }
-
+        out_file->hnd = dir;
         out_file->path = strlclone(path, LFS_NAME_MAX);
-        out_file->name = strlclone(info.name, LFS_NAME_MAX);
+        out_file->name = strlclone(name, LFS_NAME_MAX);
         out_file->size = info.size;
         out_file->impl = dir;
         out_file->flags = mode;
         out_file->offset = dir->pos;
         out_file->fs = self->fs;
         out_file->attrs = FS_ATTR_DIRECTORY;
+    } else {
+        return error(CODE_UNSUPPORTED, "__lfs_impl_open: %s has unknown type %d", path, info.type);
     }
     return CODE_SUCCESS;
+}
+
+/**
+ * the open lfs file behind a handle, or NULL if the handle is not an open regular file
+ */
+static lfs_file_t *__lfs_get_file(fs_impl_t *self, fs_hnd_t hnd, fs_desc_t **out_desc) {
+    fs_desc_t *desc = hashtable_get(&self->fs->tbl, hnd);
+    if (out_desc != NULL) {
+        *out_desc = desc;
+    }
+    if (desc == NULL || desc->fs != self->fs || desc->impl == NULL || fs_is_dir(desc)) {
+        return NULL;
+    }
+    return (lfs_file_t *)desc->impl;
 }
 
 static code_t __lfs_impl_close(fs_impl_t *self, fs_hnd_t file) {
@@ -683,21 +718,25 @@ static code_t __lfs_impl_close(fs_impl_t *self, fs_hnd_t file) {
         return error(CODE_NULL_REF, "__lfs_impl_close: lfs is NULL");
     }
 
-    lfs_file_t *lfs_file = (lfs_file_t *)self->impl;
-    if (lfs_file == NULL) {
-        return error(CODE_NULL_REF, "__lfs_impl_close: file is NULL");
+    fs_desc_t *desc = hashtable_get(&self->fs->tbl, file);
+    if (desc == NULL || desc->impl == NULL) {
+        return error(CODE_NOT_FOUND, "__lfs_impl_close: hnd %x is not open", file);
     }
 
-    code_t result = __translate_lfs_code(lfs_file_close(lfs, lfs_file));
-    
-    if (FAILURE) {
-        return error(result, "__lfs_impl_close: failed to close file");
+    // closing a file is what commits its data. lfs releases the file either way, so the
+    // memory is freed even if the close reports an error.
+    int lfs_code = fs_is_dir(desc) ? lfs_dir_close(lfs, (lfs_dir_t *)desc->impl) : lfs_file_close(lfs, (lfs_file_t *)desc->impl);
+    mem->free(desc->impl);
+    desc->impl = NULL;
+
+    if (lfs_code < 0) {
+        return error(__translate_lfs_code(lfs_code), "__lfs_impl_close: failed to close %s: %d", desc->path, lfs_code);
     }
 
     return CODE_SUCCESS;
 }
 
-code_t __lfs_impl_read(fs_impl_t *self, fs_hnd_t file, void *buf, len_t file_offset, len_t size) {
+vlen_t __lfs_impl_read(fs_impl_t *self, fs_hnd_t file, void *buf, len_t file_offset, len_t size) {
     validate(self != NULL);
     validate(file != NULL);
     validate(buf != NULL);
@@ -707,32 +746,26 @@ code_t __lfs_impl_read(fs_impl_t *self, fs_hnd_t file, void *buf, len_t file_off
         return error(CODE_NULL_REF, "__lfs_impl_read: lfs is NULL");
     }
 
-    fs_desc_t *file_desc = hashtable_get(&self->fs->tbl, file);
-    lfs_file_t *lfs_file = (lfs_file_t *)self->impl;
-
-    validate(file_desc != NULL);
-    validate(lfs_file != NULL);
-    validate(file_offset < file_desc->size);
-    validate(size > 0);
-    validate(file_offset + size <= file_desc->size);
-    validate(file_desc->fs == self->fs);
-    
-    lfs_file->pos = file_offset;
-
+    lfs_file_t *lfs_file = __lfs_get_file(self, file, NULL);
     if (lfs_file == NULL) {
-        return error(CODE_NULL_REF, "__lfs_impl_read: file is NULL");
+        return error(CODE_NOT_FOUND, "__lfs_impl_read: hnd %x is not an open file", file);
     }
 
-    code_t result = __translate_lfs_code(lfs_file_read(lfs, lfs_file, buf, size));
-    
-    if (FAILURE) {
-        return error(result, "__lfs_impl_read: failed to read file");
+    lfs_soff_t lfs_code = lfs_file_seek(lfs, lfs_file, file_offset, LFS_SEEK_SET);
+    if (lfs_code < 0) {
+        return error(__translate_lfs_code(lfs_code), "__lfs_impl_read: failed to seek to %u: %d", file_offset, lfs_code);
     }
 
-    return CODE_SUCCESS;
+    // reads up to size bytes, less at the end of the file
+    lfs_ssize_t read = lfs_file_read(lfs, lfs_file, buf, size);
+    if (read < 0) {
+        return error(__translate_lfs_code(read), "__lfs_impl_read: failed to read file: %d", read);
+    }
+
+    return read;
 }
 
-code_t __lfs_impl_write(fs_impl_t *self, fs_hnd_t file, const void *buf, len_t file_offset, len_t size) {
+vlen_t __lfs_impl_write(fs_impl_t *self, fs_hnd_t file, const void *buf, len_t file_offset, len_t size) {
     validate(self != NULL);
     validate(file != NULL);
     validate(buf != NULL);
@@ -742,29 +775,29 @@ code_t __lfs_impl_write(fs_impl_t *self, fs_hnd_t file, const void *buf, len_t f
         return error(CODE_NULL_REF, "__lfs_impl_write: lfs is NULL");
     }
 
-    fs_desc_t *file_desc = hashtable_get(&self->fs->tbl, file);
-    lfs_file_t *lfs_file = (lfs_file_t *)self->impl;
-
-    validate(file_desc != NULL);
-    validate(lfs_file != NULL);
-    validate(file_offset < file_desc->size);
-    validate(size > 0);
-    validate(file_offset + size <= file_desc->size);
-    validate(file_desc->fs == self->fs);
-    
-    lfs_file->pos = file_offset;
-
+    fs_desc_t *desc = NULL;
+    lfs_file_t *lfs_file = __lfs_get_file(self, file, &desc);
     if (lfs_file == NULL) {
-        return error(CODE_NULL_REF, "__lfs_impl_write: file is NULL");
+        return error(CODE_NOT_FOUND, "__lfs_impl_write: hnd %x is not an open file", file);
     }
 
-    code_t result = __translate_lfs_code(lfs_file_write(lfs, lfs_file, buf, size));
-    
-    if (FAILURE) {
-        return error(result, "__lfs_impl_write: failed to write file");
+    // a file opened for append always writes at its end, lfs takes care of that
+    if (!(desc->flags & FS_FLAG_APPEND)) {
+        lfs_soff_t lfs_code = lfs_file_seek(lfs, lfs_file, file_offset, LFS_SEEK_SET);
+        if (lfs_code < 0) {
+            return error(__translate_lfs_code(lfs_code), "__lfs_impl_write: failed to seek to %u: %d", file_offset, lfs_code);
+        }
     }
 
-    return CODE_SUCCESS;
+    // the data reaches the storage device when the file is closed
+    lfs_ssize_t written = lfs_file_write(lfs, lfs_file, buf, size);
+    if (written < 0) {
+        return error(__translate_lfs_code(written), "__lfs_impl_write: failed to write file: %d", written);
+    }
+
+    desc->size = lfs_file_size(lfs, lfs_file);
+
+    return written;
 }
 
 code_t __lfs_impl_mkdir(fs_impl_t *self, const char *path, bool recursive) {
@@ -938,7 +971,9 @@ code_t lfs_config_init(struct lfs_config *lfs_cfg, fs_config_t *fs_cfg) {
     lfs_cfg->block_size = device->segment_sizes[device->primary_segment_unit].size;
     lfs_cfg->cache_size = device->segment_sizes[STORAGE_SEGMENT_TYPE_PAGE].size;
     lfs_cfg->read_size = 16;
-    lfs_cfg->prog_size = 16;
+    // every prog call from littlefs is a multiple of prog_size at a multiple of prog_size,
+    // which is what storage_partition_program needs
+    lfs_cfg->prog_size = device->segment_sizes[STORAGE_SEGMENT_TYPE_PAGE].size;
     lfs_cfg->lookahead_size = 64;
     lfs_cfg->block_cycles = 500;
 
@@ -1020,6 +1055,40 @@ code_t fs_init_littlefs(fs_t *self, fs_config_t *fs_cfg) {
 
     // we are temporarily storing the config on the lfs struct so we can find it again
     lfs->cfg = lfs_cfg;
+
+    return CODE_SUCCESS;
+}
+
+// used by the automount in __initialize_fs, with or without the fstab
+static code_t __lfs_try_mount(storage_partition_t *part) {
+    struct lfs_config *lfs_cfg = MALLOC0(sizeof(struct lfs_config));
+    lfs_t *lfs = MALLOC0(sizeof(lfs_t));
+    fs_config_t fs_cfg = FS_CONFIG(
+        .partition = part,
+    );
+    try_fail(lfs_config_init(lfs_cfg, &fs_cfg));
+
+    int result = lfs_mount(lfs, lfs_cfg);
+
+    if (result < 0) {
+        FREE(lfs_cfg);
+        FREE(lfs);
+        info("Failed to mount LittleFS on dev_id=%d, part_index=%d: %d", part->device->id, part->index, result);
+        return CODE_UNHANDLED;
+    } else {
+        fs_t *fs = MALLOC0(sizeof(fs_t));
+        fs_cfg.impl = lfs;
+        if_not_try(fs_init_littlefs(fs, &fs_cfg)) {
+            error(CODE_INIT_FAIL, "Failed to initialize LittleFS on dev_id=%d, part_index=%d", part->device->id, part->index);
+            FREE(lfs_cfg);
+            FREE(lfs);
+            FREE(fs);
+
+            return _os_code;
+        } else {
+            info("Successfully mounted LittleFS on dev_id=%d, part_index=%d", part->device->id, part->index);
+        }
+    }
 
     return CODE_SUCCESS;
 }
@@ -1169,39 +1238,6 @@ static code_t __fstab_add_entry(fstab_t *self, storage_partition_t *part) {
     return CODE_SUCCESS;
 }
 
-static code_t __lfs_try_mount(storage_partition_t *part) {
-    struct lfs_config *lfs_cfg = MALLOC0(sizeof(struct lfs_config));
-    lfs_t *lfs = MALLOC0(sizeof(lfs_t));
-    fs_config_t fs_cfg = FS_CONFIG(
-        .partition = part,
-    );
-    try_fail(lfs_config_init(lfs_cfg, &fs_cfg));
-
-    int result = lfs_mount(lfs, lfs_cfg);
-
-    if (result < 0) {
-        FREE(lfs_cfg);
-        FREE(lfs);
-        info("Failed to mount LittleFS on dev_id=%d, part_index=%d: %d", part->device->id, part->index, result);
-        return CODE_UNHANDLED;
-    } else {
-        fs_t *fs = MALLOC0(sizeof(fs_t));
-        fs_cfg.impl = lfs;
-        if_not_try(fs_init_littlefs(fs, &fs_cfg)) {
-            error(CODE_INIT_FAIL, "Failed to initialize LittleFS on dev_id=%d, part_index=%d", part->device->id, part->index);
-            FREE(lfs_cfg);
-            FREE(lfs);
-            FREE(fs);
-
-            return _os_code;
-        } else {
-            info("Successfully mounted LittleFS on dev_id=%d, part_index=%d", part->device->id, part->index);
-        }
-    }
-
-    return CODE_SUCCESS;
-}
-
 static code_t __fstab_load(fstab_t *self, storage_partition_t *part, len_t offset) {
     if (__fstab.version != 0) {
         return error(CODE_ALREADY_INITIALIZED, "__fstab_load: fstab already initialized");
@@ -1281,6 +1317,12 @@ static code_t __fstab_load(fstab_t *self, storage_partition_t *part, len_t offse
 #else
 #define __FSTAB_INITIALIZED false
 #endif
+
+// TODO: WIP on "FSTAB", idea was a filesystem table that describes which filesystems should be 
+// mounted on which partitions at boot time so we can automatically mount them during initialization
+// instead of blindly detecting them. also paves the way for more advanced filesystem management features in the future,
+// as well as a small "BIOS"-like layer for managing filesystem initialization and mounting at boot time,
+// as well as entry point control (i.e. running startup code from a specific filesystem or partition at boot time)
 
 void __initialize_fs(void *args) {
     pool_config_t pool_args = POOL_CONFIG();

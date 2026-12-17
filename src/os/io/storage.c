@@ -237,7 +237,7 @@ bool storage_bounds_contains_addr(storage_bounds_t *self, storage_addr_t addr) {
     storage_ptr_t ptr = storage_addr_to(&addr, self->addressing);
 
     // TODO: should 'contains' be inclusive or exclusive of start/end addrs? or add an arg to specify?
-    return ptr >= self->start && ptr <= self->end;
+    return ptr >= self->start && ptr < self->end;
 }
 
 bool storage_bounds_contains(storage_bounds_t *self, storage_bounds_t *other) {
@@ -250,10 +250,11 @@ bool storage_bounds_contains(storage_bounds_t *self, storage_bounds_t *other) {
         return false;
     }
 
+    // the end of a bounds is exclusive, so compare the last byte of other
     storage_addr_t start = storage_addr(other->device, other->partition, other->addressing, other->start);
-    storage_addr_t end = storage_addr(other->device, other->partition, other->addressing, other->end);
+    storage_addr_t last = storage_addr(other->device, other->partition, other->addressing, other->end - 1);
     
-    return storage_bounds_contains_addr(self, start) && storage_bounds_contains_addr(self, end);
+    return other->end > other->start && storage_bounds_contains_addr(self, start) && storage_bounds_contains_addr(self, last);
 }
 
 storage_addr_t storage_bounds_start_addr(storage_bounds_t *self) {
@@ -675,7 +676,8 @@ code_t storage_partition_validate_addr(storage_partition_t *self, storage_addr_t
     }
 
     if (len > 0) {
-        storage_addr_t end = storage_addr_offset(&start, len);
+        // check the last byte of the range, the end itself is exclusive
+        storage_addr_t end = storage_addr_offset(&start, len - 1);
         if (!storage_bounds_contains_addr(&self->bounds, end)) {
             return error(CODE_OUT_OF_BOUNDS, "storage_partition_verify_addr: addr %p is out of bounds", addr->ptr);
         }
@@ -825,67 +827,159 @@ index_t storage_partition_get_index(storage_partition_t *self, storage_segment_u
     // return index;
 }
 
+/**
+ * size in bytes of a unit reported by the interface (min write unit, min erase unit, ...)
+ */
+static len_t __unit_size(storage_device_t *device, storage_segment_size_t unit) {
+    if (unit.unit >= STORAGE_SEGMENT_TYPE_COUNT) {
+        return 0;
+    }
+    return device->segment_sizes[unit.unit].size * unit.size;
+}
+
+/**
+ * Resolve an address for an operation of `len` bytes on a partition.
+ * Checks that the whole range [addr, addr + len) is inside the partition. If `align` is
+ * greater than 1 the start (as an offset from the device base) and `len` must both be
+ * multiples of it.
+ * @param out_addr the same location as an absolute address that carries the partition
+ * @param out_offset offset of the location from the start of the partition
+ */
+static code_t __partition_resolve(storage_partition_t *self, const char *op, storage_addr_t addr, 
+    len_t len, len_t align, storage_addr_t *out_addr, len_t *out_offset) {
+    if (addr.device == NULL) {
+        addr.device = self->device;
+    }
+    if (addr.device != self->device || (addr.partition != NULL && addr.partition != self)) {
+        return error(CODE_INVALID_ARGS, "storage_partition_%s: addr %p does not belong to partition %s", op, addr.ptr, self->name);
+    }
+    if (len == 0) {
+        return error(CODE_INVALID_ARGS, "storage_partition_%s: len is 0", op);
+    }
+
+    // partition bounds are always absolute (see storage_partition_init)
+    uint32_t abs = (uint32_t)storage_addr_to_abs(&addr);
+    uint32_t start = (uint32_t)self->bounds.start;
+
+    if (abs < start || (uint64_t)(abs - start) + len > self->size) {
+        return error(CODE_OUT_OF_BOUNDS, "storage_partition_%s: range %p + %u is outside of partition %s", op, (void *)abs, len, self->name);
+    }
+
+    if (align > 1) {
+        uint32_t device_offset = abs - (uint32_t)self->device->base_addr;
+        if (device_offset % align != 0 || len % align != 0) {
+            return error(CODE_INVALID_ARGS, "storage_partition_%s: device offset 0x%x and len %u must be multiples of %u", op, device_offset, len, align);
+        }
+    }
+
+    if (out_addr != NULL) {
+        *out_addr = storage_partition_addr_abs(self, (storage_ptr_t)abs);
+    }
+    if (out_offset != NULL) {
+        *out_offset = abs - start;
+    }
+    return CODE_SUCCESS;
+}
+
 // TODO: read_at?
 vlen_t storage_partition_read_from(storage_partition_t *self, ptr_t dst_addr, storage_addr_t src_addr, len_t read_len) {
     __VALIDATE_PARTITION_ACTION(self, read, READ)
-    if (src_addr.partition != self) {
-        error(CODE_INVALID_STATE, "storage_partition_read_from: src_addr %p is not in partition %u", src_addr.ptr, self->index);
-        return 0;
+    if (dst_addr == NULL) {
+        return error(CODE_NULL_REF, "storage_partition_read_from: dst_addr is NULL");
     }
-    return self->device->interface->read(self->device->interface, dst_addr, src_addr, read_len);
+    storage_addr_t addr;
+    try_fail(__partition_resolve(self, "read", src_addr, read_len, 1, &addr, NULL));
+    return self->device->interface->read(self->device->interface, dst_addr, addr, read_len);
 }
 
 vlen_t storage_partition_read(storage_partition_t *self, ptr_t dst_addr, len_t offset, len_t len) {
     return storage_partition_read_from(self, dst_addr, storage_partition_addr(self, self->bounds.addressing, self->bounds.start + offset), len);
 }
 
-static storage_partition_t *__get_fswap_partition(storage_device_t *device) {
-    for (slen_t i = 0; i < device->partition_count; i++) {
-        if (device->partitions[i].flags & STORAGE_PARTITION_FLAG_FSWAP) {
-            return &device->partitions[i];
-        }
+vlen_t storage_partition_program(storage_partition_t *self, storage_addr_t dst_addr, ptr_t src_addr, len_t len) {
+    __VALIDATE_PARTITION_ACTION(self, write, WRITE)
+    if (src_addr == NULL) {
+        return error(CODE_NULL_REF, "storage_partition_program: src_addr is NULL");
     }
-    return NULL;
+    len_t unit = __unit_size(self->device, storage_interface_min_write_unit(self->device->interface));
+    if (unit == 0) {
+        return error(CODE_INVALID_STATE, "storage_partition_program: device %s has no write unit", self->device->name);
+    }
+    storage_addr_t addr;
+    try_fail(__partition_resolve(self, "program", dst_addr, len, unit, &addr, NULL));
+    return self->device->interface->write(self->device->interface, addr, src_addr, len);
 }
 
-static code_t __preserve_flash_block(storage_partition_t *self, storage_addr_t erase_start_addr, len_t erase_len) {
-    // this function should handle the preservation of flash blocks during write operations.
-    // it would typically read the entire erase block into a buffer, modify the relevant portion,
-    // and then write the entire block back to the storage device.
-    // for now, this is a placeholder and should be implemented according to the specific requirements.
-    stream_t *swap_stream;
+vlen_t storage_partition_erase(storage_partition_t *self, storage_addr_t start, len_t len) {
+    __VALIDATE_PARTITION_ACTION(self, erase, ERASE)
+    len_t unit = __unit_size(self->device, storage_interface_min_erase_unit(self->device->interface));
+    if (unit == 0) {
+        return error(CODE_INVALID_STATE, "storage_partition_erase: device %s has no erase unit", self->device->name);
+    }
+    storage_addr_t addr;
+    try_fail(__partition_resolve(self, "erase", start, len, unit, &addr, NULL));
+    return self->device->interface->erase(self->device->interface, addr, len);
+}
 
-    // first see if the storage device has a dedicated swap partition and use it for preserving flash blocks if available.
-    storage_partition_t *swap_part = __get_fswap_partition(self->device);
+/**
+ * read-modify-erase-write of one erase unit of a flash partition. `buf` is a scratch
+ * buffer of one erase unit. `unit_offset` is the offset of the erase unit from the start
+ * of the partition, `in_unit` the offset of the new data inside the unit.
+ */
+static code_t __flash_update_unit(storage_partition_t *self, uint8_t *buf, len_t unit_offset, 
+    len_t erase_size, len_t prog_size, len_t in_unit, const uint8_t *src, len_t len) {
+    storage_addr_t unit_addr = storage_partition_addr_rel(self, (storage_ptr_t)unit_offset);
 
-    if (swap_part != NULL) {
-        storage_stream_t ss;
-        try_fail(storage_partition_stream_init(&ss, swap_part, 0, erase_len));
-        swap_stream =  &ss.base;
-    } else {
-        // if no swap partition is available, try to reserve a block of temporary memory
-        void *swap = MALLOC(erase_len);
-        if (swap == NULL) {
-            return error(CODE_OUT_OF_MEMORY, "Failed to allocate temporary memory for flash block preservation");
+    vlen_t done = storage_partition_read_from(self, buf, unit_addr, erase_size);
+    if (done != erase_size) {
+        return error(done < 0 ? (code_t)done : CODE_IO_ERROR, "storage_partition_write_at: failed to read back unit at offset 0x%x", unit_offset);
+    }
+
+    // programming can only clear bits. an erase is needed if any bit has to go from 0 to 1.
+    bool changed = false;
+    bool need_erase = false;
+    for (len_t i = 0; i < len; i++) {
+        uint8_t old = buf[in_unit + i];
+        if (old != src[i]) {
+            changed = true;
+            if ((src[i] & ~old) != 0) {
+                need_erase = true;
+                break;
+            }
         }
-        
-        stream_t bs;
-        bytes_t b;
-        try_fail(bytes_init(&b, swap, erase_len, true));
-        try_fail(bin_stream_init(&bs, b.ibuf, NULL, DATABOUNDS_ERROR));
-        swap_stream = &bs;
     }
 
-    if (swap_stream == NULL) {
-        return error(CODE_ERROR, "Failed to initialize swap stream for flash block preservation");
+    if (!changed) {
+        return CODE_NO_CHANGE;
     }
 
-    // read the existing data from the flash block into the swap stream
-    storage_stream_t es;
-    try_fail(storage_partition_stream_init(&es, self, 
-        storage_bounds_get_offset_at(&self->bounds, &erase_start_addr), erase_len));
-    
-    try_fail(stream_copy(swap_stream, &es.base, 0, 0, erase_len));
+    // a NAND page can't be programmed twice between erases
+    if (self->device->device_type != STORAGE_DEVICE_TYPE_FLASH_NOR) {
+        need_erase = true;
+    }
+
+    memcpy(buf + in_unit, src, len);
+
+    len_t prog_start = 0;
+    len_t prog_len = erase_size;
+
+    if (need_erase) {
+        done = storage_partition_erase(self, unit_addr, erase_size);
+        if (done != erase_size) {
+            return error(done < 0 ? (code_t)done : CODE_IO_ERROR, "storage_partition_write_at: failed to erase unit at offset 0x%x", unit_offset);
+        }
+    } else {
+        // only the pages that hold new data need to be programmed
+        prog_start = (in_unit / prog_size) * prog_size;
+        prog_len = (((in_unit + len + prog_size - 1) / prog_size) * prog_size) - prog_start;
+    }
+
+    done = storage_partition_program(self, storage_addr_offset(&unit_addr, prog_start), buf + prog_start, prog_len);
+    if (done != prog_len) {
+        // if this follows an erase the old content of the unit is lost here. see the note on
+        // power loss in storage.h.
+        return error(done < 0 ? (code_t)done : CODE_IO_ERROR, "storage_partition_write_at: failed to program unit at offset 0x%x%s", unit_offset, need_erase ? " after erasing it" : "");
+    }
 
     return CODE_SUCCESS;
 }
@@ -893,36 +987,61 @@ static code_t __preserve_flash_block(storage_partition_t *self, storage_addr_t e
 // TODO: write_to?
 vlen_t storage_partition_write_at(storage_partition_t *self, storage_addr_t dst_addr, ptr_t src_addr, len_t len) {
     __VALIDATE_PARTITION_ACTION(self, write, WRITE)
-    if (storage_device_is_flash(self->device)) {
-        // flash memory can only set bits from 1 to 0 without an erase operation, 
-        // so to safely write, an erase may be required beforehand.
-        // first find the bounds of the write operation within the flash memory.
-        ptr_t dst_ptr = storage_addr_to_rel(&dst_addr);
-        storage_segment_size_t min_erase = storage_interface_min_erase_unit(self->device->interface);
-        size_t min_erase_size = (self->device->segment_sizes[min_erase.unit].size * min_erase.size);
-        divmodu32_result_t divmod_start = divmodu32((uint32_t)dst_ptr, min_erase_size);
-        len_t start_sect = divmod_start.quotient;
-        divmodu32_result_t divmod_end = divmodu32((uint32_t)(dst_ptr + len - 1), min_erase_size);
-        len_t end_sect = divmod_end.quotient;
-
-        storage_addr_t erase_start_addr = storage_partition_addr(self, STORAGE_ADDRESSING_RELATIVE, (ptr_t)(start_sect * min_erase_size)); 
-        len_t erase_len = (end_sect - start_sect + 1) * min_erase_size;
-
-        // to preserve the existing data, we must read the entire erase block into a buffer,
-        // modify the relevant portion with the new data, and then write the entire block back.
-        // this can be done in RAM, or using a dedicated space on the storage device for these ops.
-        // caution: this approach may have performance implications due to the read-modify-write cycle.
-        // a more sophisticated implementation could track dirty blocks and only perform the read-modify-write cycle when necessary.
-        // one benefit to using a dedicated space on the storage device for these operations is that it 
-        // can be recovered in the case of an outage or unexpected power loss mid-operation. the swap space
-        // and operation are not cleared until the entire operation has successfully completed.
-
-        try_fail(__preserve_flash_block(self, erase_start_addr, erase_len));
-
-        // now we need to perform the actual write operation, which will be handled by the underlying storage interface.
-        // however, flash has a minimum write size as well, so the write operation may need to be aligned and padded accordingly.
+    if (src_addr == NULL) {
+        return error(CODE_NULL_REF, "storage_partition_write_at: src_addr is NULL");
     }
-    return self->device->interface->write(self->device->interface, dst_addr, src_addr, len);
+
+    storage_addr_t addr;
+    len_t offset;
+    try_fail(__partition_resolve(self, "write_at", dst_addr, len, 1, &addr, &offset));
+
+    if (!storage_device_is_flash(self->device)) {
+        return self->device->interface->write(self->device->interface, addr, src_addr, len);
+    }
+
+    // flash can only be programmed in whole pages and only clears bits. bits are set again
+    // by erasing a whole erase unit. so each erase unit the write touches is read into ram,
+    // changed there, erased if needed and programmed back.
+    len_t erase_size = __unit_size(self->device, storage_interface_min_erase_unit(self->device->interface));
+    len_t prog_size = __unit_size(self->device, storage_interface_min_write_unit(self->device->interface));
+    if (erase_size == 0 || prog_size == 0 || erase_size % prog_size != 0) {
+        return error(CODE_INVALID_STATE, "storage_partition_write_at: device %s has invalid erase unit %u or write unit %u", self->device->name, erase_size, prog_size);
+    }
+    // the erase units are counted from the device base, the partition must start on one
+    if (((uint32_t)self->bounds.start - (uint32_t)self->device->base_addr) % erase_size != 0) {
+        return error(CODE_INVALID_STATE, "storage_partition_write_at: partition %s does not start on an erase unit", self->name);
+    }
+
+    uint8_t *buf = MALLOC(erase_size);
+    if (buf == NULL) {
+        return error(CODE_ALLOC_FAIL, "storage_partition_write_at: failed to allocate %u bytes", erase_size);
+    }
+
+    const uint8_t *src = src_addr;
+    len_t written = 0;
+    code_t result = CODE_SUCCESS;
+
+    while (written < len) {
+        len_t unit_offset = ((offset + written) / erase_size) * erase_size;
+        len_t in_unit = (offset + written) - unit_offset;
+        len_t count = len - written;
+        if (count > erase_size - in_unit) {
+            count = erase_size - in_unit;
+        }
+
+        result = __flash_update_unit(self, buf, unit_offset, erase_size, prog_size, in_unit, src + written, count);
+        if (IS_FAILURE(result)) {
+            break;
+        }
+        written += count;
+    }
+
+    FREE(buf);
+
+    if (IS_FAILURE(result)) {
+        return result;
+    }
+    return written;
 }
 
 vlen_t storage_partition_write(storage_partition_t *self, len_t offset, ptr_t src_addr, len_t len) {
@@ -936,7 +1055,7 @@ vlen_t storage_partition_write_pattern_at(storage_partition_t *self, storage_add
     vlen_t written = 0;
 
     for (len_t i = 0; i < divmod.quotient; i++) {
-        written = storage_partition_write_at(self, storage_addr_offset(&dst_addr, written), src_addr, pattern_len);
+        written = storage_partition_write_at(self, storage_addr_offset(&dst_addr, total), src_addr, pattern_len);
 
         if (written < 0) {
             return error((code_t)written, "storage_partition_write_pattern_at: write failed");
@@ -946,7 +1065,7 @@ vlen_t storage_partition_write_pattern_at(storage_partition_t *self, storage_add
     }
 
     if (divmod.remainder > 0) {
-        written = storage_partition_write_at(self, storage_addr_offset(&dst_addr, written), src_addr, divmod.remainder);
+        written = storage_partition_write_at(self, storage_addr_offset(&dst_addr, total), src_addr, divmod.remainder);
 
         if (written < 0) {
             return error((code_t)written, "storage_partition_write_pattern_at: write failed");
@@ -965,16 +1084,6 @@ vlen_t storage_partition_write_pattern(storage_partition_t *self, len_t offset, 
 vlen_t storage_partition_set(storage_partition_t *self, storage_addr_t dst_addr, len_t write_len, char c) {
     __VALIDATE_PARTITION_ACTION(self, write, WRITE)
     return storage_partition_write_pattern_at(self, dst_addr, (storage_ptr_t)&c, write_len, 1);
-}
-
-vlen_t storage_partition_erase(storage_partition_t *self, storage_addr_t start, len_t len) {
-    __VALIDATE_PARTITION_ACTION(self, erase, ERASE)
-
-    storage_bounds_t erase_bounds = storage_partition_bounds(self, start.addressing, start.ptr, start.ptr + len);
-    
-    try_fail(storage_bounds_validate_alignment(&erase_bounds));
-    
-    return self->device->interface->erase(self->device->interface, start, len);
 }
 
 bool storage_partition_has_permission(storage_partition_t *self, storage_partition_action_t permission) {
@@ -1152,14 +1261,18 @@ storage_addr_t storage_device_get_addr(storage_device_t *self, storage_addressin
         return in_addr;
     }
 
+    // the result is a device address: absolute, or relative to the device base
+    if (in_addr.device == NULL) {
+        in_addr.device = self;
+    }
     storage_addr_t addr;
     addr.device = self;
+    addr.partition = NULL;
     addr.addressing = out_addressing;
+    addr.ptr = storage_addr_to_abs(&in_addr);
 
-    if (out_addressing == STORAGE_ADDRESSING_ABSOLUTE) {
-        addr.ptr = storage_device_get_abs_addr(self, in_addr.ptr);
-    } else {
-        addr.ptr = storage_device_get_rel_addr(self, in_addr.ptr);
+    if (out_addressing == STORAGE_ADDRESSING_RELATIVE) {
+        addr.ptr = storage_device_get_rel_addr(self, addr.ptr);
     }
 
     return addr;
@@ -1251,9 +1364,9 @@ code_t storage_device_get_partition_from(storage_device_t *self, len_t offset, s
 
 /********* STORAGE_STREAM *********/
 #define STORAGE_STREAM_WRITE_PTR(_stream) (_stream)->input
-#define STORAGE_STREAM_WRITE_ADDR(_self) storage_addr(_self->device, _self->partition, _self->addressing, STORAGE_STREAM_WRITE_PTR(&_self->base))
+#define STORAGE_STREAM_WRITE_ADDR(_self) storage_addr(_self->device, _self->partition, _self->bounds.addressing, STORAGE_STREAM_WRITE_PTR(&_self->base))
 #define STORAGE_STREAM_READ_PTR(_stream) (_stream)->output
-#define STORAGE_STREAM_READ_ADDR(_self) storage_addr(_self->device, _self->partition, _self->addressing, STORAGE_STREAM_READ_PTR(&_self->base))
+#define STORAGE_STREAM_READ_ADDR(_self) storage_addr(_self->device, _self->partition, _self->bounds.addressing, STORAGE_STREAM_READ_PTR(&_self->base))
 
 static bool __storage_stream_can_read(stream_t *stream) {
     storage_stream_t *self = stream->impl;
@@ -1307,10 +1420,10 @@ static storage_addr_t __storage_stream_get_addr(stream_t *stream, stream_channel
     }
 
     if (self->partition != NULL) {
-        return storage_partition_get_addr(self->partition, self->addressing, 
-            storage_addr(partition->device, self->partition, self->addressing, ptr));
+        return storage_partition_get_addr(self->partition, self->bounds.addressing, 
+            storage_addr(partition->device, self->partition, self->bounds.addressing, ptr));
     } else {
-        return storage_device_get_addr(self->device, self->addressing, storage_addr(self->device, self->partition, self->addressing, ptr));
+        return storage_device_get_addr(self->device, self->bounds.addressing, storage_addr(self->device, self->partition, self->bounds.addressing, ptr));
     }
 }
 
@@ -1520,6 +1633,7 @@ code_t storage_partition_stream_init(storage_stream_t *store_stream, storage_par
         partition != NULL
     );
 
+    store_stream->partition = partition;
     storage_partition_bounds_init(&store_stream->bounds, partition, partition->bounds.addressing, partition->bounds.start + offset, partition->bounds.start + offset + stream_len); 
     try_fail(storage_bounds_validate(&store_stream->bounds, false));
     
@@ -1540,6 +1654,7 @@ code_t storage_partition_stream_init(storage_stream_t *store_stream, storage_par
     
     stream_t *stream = &store_stream->base;
     stream_init(stream, NULL);
+    
 
     // start_addr = storage_partition_get_addr(partition, STORAGE_ADDRESSING_RELATIVE, start_addr);
     // storage_addr_t end_addr = storage_addr_offset(start_addr, stream_len);
@@ -1569,6 +1684,8 @@ code_t storage_partition_stream_init(storage_stream_t *store_stream, storage_par
     
     
     stream->state = STREAM_STATE_INITIALIZED;
+
+    return CODE_SUCCESS;
 }
 
 // code_t storage_device_stream_init(storage_stream_t *store_stream, storage_device_t *device,

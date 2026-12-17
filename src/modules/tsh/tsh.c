@@ -8,15 +8,16 @@ tsh_session_t sh_local;
 
 
 static code_t __init_uart_iface(stream_t **out_stream) {
-    uart_t *uart = board_get_uart(sys.board, 0);
+    uart_t *uart = board_get_uart(sys.board, TSH_CLI_UART_INST);
     if (uart == NULL) {
         return error(CODE_NOT_FOUND, "file_sys_init: failed to get uart");
     }
     uart_config_t uart_cfg = UART_CONFIG();
+    uart_cfg.baud = TSH_CLI_UART_BAUD;
     // uart_cfg.use_fifo = false;
     uart_activate(uart,
-        board_get_pin(sys.board, 0, PIN_NUM_SCHEME_GPIO), // tx
-        board_get_pin(sys.board, 1, PIN_NUM_SCHEME_GPIO), // rx
+        board_get_pin(sys.board, TSH_CLI_UART_TX, PIN_NUM_SCHEME_GPIO), // tx
+        board_get_pin(sys.board, TSH_CLI_UART_RX, PIN_NUM_SCHEME_GPIO), // rx
         &uart_cfg);
     // event_manager_subscribe(&uart->stream.events, &STREAM_EVENT_RX, __uart_stream_rx_handler, NULL);
     uart_irq_enable(uart, true, true);

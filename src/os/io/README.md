@@ -1,8 +1,8 @@
 # io layer (`src/os/io`)
 
 Generic drivers for on-chip peripherals. They call the port through the `hal_*` functions
-declared in `src/os/hal`. This is a stub: only SPI, I2C and the DMA channel lifecycle are
-described so far.
+declared in `src/os/hal`. This is a stub: only SPI, I2C, the DMA channel lifecycle and
+storage are described so far.
 
 ## SPI
 
@@ -331,3 +331,139 @@ The port's handler has to service every channel pending on the line.
 - `hal_dma_ch_get_irq_inst_num`, `hal_dma_ch_irq_set_enabled`: see Completion interrupts.
 
 Open items are in [TODO.md](../../../TODO.md) §13.
+
+## Storage
+
+Source: [storage.c](storage.c), API in [inc/t3/io/storage.h](inc/t3/io/storage.h), types
+and the driver interface in [../hal/inc/t3/hal/storage.h](../hal/inc/t3/hal/storage.h).
+File systems are in [fs.c](fs.c). For the rp2 flash driver see
+[src/ports/rp2/README.md](../../ports/rp2/README.md#flash). Open work is in
+[TODO.md](../../../TODO.md) section 15.
+
+Status (2026-12-17): the calls below were checked on the Pico 2 with `blktest` and by
+formatting and mounting littlefs (see [Testing](#testing)). Streams
+over storage (`storage_partition_stream_init`) and the fstab in `fs.c` are unfinished, and
+the fstab is switched off (`CFG_IO_FS_FSTAB`).
+
+### Objects
+
+| Object | What it is |
+| --- | --- |
+| `storage_device_t` | One chip or card. Has a base address, a type (`FLASH_NOR`, `SDCARD`, ...), the sizes of its units and a list of partitions. |
+| `storage_partition_t` | A fixed range of a device with a name and permissions (read, write, erase, execute, sync). All data access goes through a partition. |
+| `storage_interface_t` | The driver, provided by the port: `read`, `write` (raw program), `erase`, `sync`. |
+| `storage_addr_t` | A location: device, optional partition, and a pointer that is either absolute or relative. A relative address with a partition counts from the start of the partition, without one from the start of the device. |
+
+A device names its units in `segment_sizes`: block, sector, page, byte. What matters for
+writing are two numbers the interface reports: the **minimum write unit**
+(`storage_interface_min_write_unit`, one page on flash unless the driver says otherwise)
+and the **minimum erase unit** (`storage_interface_min_erase_unit`, one sector on flash).
+On the Pico 2 these are 256 and 4096 bytes.
+
+### Why flash needs two kinds of write
+
+A flash bit can be programmed from 1 to 0. Only an erase sets it back to 1, and an erase
+always covers a whole erase unit. Programming happens a page at a time. So "write these
+10 bytes here" has no direct equivalent: if any of the bits has to go from 0 to 1, the
+whole 4096-byte sector around them has to be erased and written again.
+
+The storage layer therefore has two levels:
+
+| Call | What it does | Who uses it |
+| --- | --- | --- |
+| `storage_partition_read`, `_read_from` | Read any range. | Everyone. |
+| `storage_partition_erase` | Erase whole erase units. Offset and length must be multiples of the erase unit. | File systems. |
+| `storage_partition_program` | Raw program. No erase. Offset and length must be multiples of the write unit. The range should be erased. | File systems. |
+| `storage_partition_write_at`, `_write` | Write any range of any length. Does the erase when one is needed. | Code that keeps data outside a file system. |
+
+All of them return the length on success and a negative `code_t` on failure, and all of
+them check the range against the partition and the partition's permissions.
+
+A file system (littlefs) erases a block itself and then programs into it bit by bit. It
+must use the raw calls. If its program call went through `storage_partition_write_at`,
+every small program would turn into an erase and rewrite of the block.
+
+### What `storage_partition_write_at` does on flash
+
+For each erase unit the range touches:
+
+1. Read the whole unit into a ram buffer (one erase unit, taken from the heap for the
+   duration of the call).
+2. Compare with the new data. If nothing changes, skip the unit.
+3. If some bit has to go from 0 to 1 (or the device is not NOR flash): erase the unit and
+   program all of it back from the buffer.
+4. Otherwise: program only the pages that hold new data, with no erase. NOR flash allows
+   programming a page again as long as bits only go from 1 to 0.
+
+On devices that are not flash it passes the write straight to the driver.
+
+**It is not safe against power loss.** Between the erase and the program in step 3 the
+old content of the unit exists only in ram. If power is lost there, the whole unit is
+lost, including bytes that were not part of the write. Keep data that has to survive
+that in a file system. A journal for raw writes is planned (TODO 15a).
+
+It is also slow and wears the flash: every call that needs an erase costs one erase cycle
+of the sector (a NOR sector is good for about 100,000). Do not call it in a loop for small
+pieces: collect the data and write it once.
+
+### File systems
+
+`lfs_config_init` in [fs.c](fs.c) maps littlefs onto a partition: block size is the
+device's primary unit (one sector), `prog_size` and `cache_size` are one page,
+`read_size` is 16. `__lfs_prog` calls `storage_partition_program` and `__lfs_erase` calls
+`storage_partition_erase`. littlefs does its own wear levelling and is safe against power
+loss by design.
+
+Files, checked on the Pico 2 with littlefs:
+
+```c
+fs_desc_t *file;
+fs_open(fs, "/test.txt", FS_FLAG_WRITE | FS_FLAG_CREATE | FS_FLAG_TRUNCATE, &file);
+fs_write(fs, file->hnd, "hello\n", 0, 6);   // returns 6, or a negative code_t
+fs_close(fs, file->hnd);                    // the data is safe after the close
+
+fs_open(fs, "/test.txt", FS_FLAG_READ, &file);
+vlen_t n = fs_read(fs, file->hnd, buf, 0, sizeof(buf));   // bytes read, 0 at the end
+fs_close(fs, file->hnd);
+```
+
+- The file system has to be mounted (`fs_mount`).
+- `fs_read` and `fs_write` take the offset in the file on every call. A file opened with
+  `FS_FLAG_APPEND` ignores it and writes at its end.
+- The handle is only valid until `fs_close`. The `fs_desc_t` goes back to a pool then.
+- `fs_stat`, `fs_remove`, `fs_move`, `fs_mkdir` and directories are not checked yet.
+
+At boot, with `CFG_IO_FS_AUTOMOUNT` set, `__initialize_fs` tries to mount littlefs on
+every partition.
+
+### What a driver has to provide
+
+The contract is written out above `storage_interface_t` in
+[../hal/inc/t3/hal/storage.h](../hal/inc/t3/hal/storage.h). In short: `write` is a raw
+program with no erase, `write` and `erase` get aligned ranges and return when the data is
+on the device, both must either be safe with other cores running or fail, and the driver
+copes with a source buffer it can't read during the operation.
+
+### Testing
+
+`blktest --force` in tsh ([src/modules/tsh/fs/blktest.c](../../modules/tsh/fs/blktest.c))
+erases and overwrites the last two erase units of the first writable partition and checks
+erase, raw program, the calls that must be refused, and `write_at` inside a page, into an
+erased area and across two erase units. It leaves a run counter in the last page and
+reports the counter of the previous run, which shows that data survived a reset. Do not
+run it on a partition whose file system uses those last two units.
+
+For files, in tsh:
+
+```
+format --fs lfs -p 1          (once: makes an empty littlefs on partition 1, STOR)
+mount --fs lfs -p 1           (after every reset)
+echo "hello world" > /test.txt
+echo second >> /test.txt
+cat /test.txt
+```
+
+`echo` and `cat` are in [src/modules/tsh/fs/](../../modules/tsh/fs/). `>` and `>>` are
+arguments of `echo` (tsh has no redirection), so they need a space on each side. tsh
+commands end with a line feed (`\n`).
+

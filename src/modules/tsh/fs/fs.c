@@ -55,10 +55,24 @@ code_t fs_cmd_parse_lfs_config(index_t storage_device_index, index_t partition_i
     return CODE_SUCCESS;
 }
 
+code_t fs_cmd_get_mounted(fs_t **out_fs) {
+    // TODO: there are no mount points yet, so a path can't say which file system it is on
+    for (int i = 0; i < BOARD_STORAGE_DEVICE_COUNT; i++) {
+        if (file_systems[i].is_mounted) {
+            *out_fs = &file_systems[i];
+            return CODE_SUCCESS;
+        }
+    }
+    return error(CODE_INVALID_STATE, "no file system is mounted. mount one first, e.g.: mount --fs lfs -p 1");
+}
+
 static void __register_tsh_fs_cmds() {
     cli_cmd_register(&fs_format_cmd_info);
     cli_cmd_register(&fs_mount_cmd_info);
     cli_cmd_register(&fs_lsblk_cmd_info);
+    cli_cmd_register(&fs_blktest_cmd_info);
+    cli_cmd_register(&fs_echo_cmd_info);
+    cli_cmd_register(&fs_cat_cmd_info);
 }
 
 STARTUP_TASK(__register_tsh_fs_cmds, PRIORITY_MIN, NULL);

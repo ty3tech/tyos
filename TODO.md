@@ -937,3 +937,115 @@ the UART TX write waits for room, where it used to overwrite unsent bytes.
       counts and `MOUNT` is a fixed `/`.
 - [ ] `ansi_style_take()` and `__cli_init` both initialise `__ansi_style_pool`. If a log
       line takes a style before `__cli_init` runs, the pool is initialised twice.
+
+## 15. Storage and file systems
+
+How it works now is in [src/os/io/README.md](src/os/io/README.md#storage) and
+[src/ports/rp2/README.md](src/ports/rp2/README.md#flash). State on 2026-12-17: the raw
+erase/program path, `storage_partition_write_at` (read-modify-erase-write) and the rp2 flash
+driver were rewritten and checked on the Pico 2 with core 1 running its scheduler:
+`blktest --force` passes all 25 checks, its marker survives a reset and a reflash, and a
+littlefs made with `format --fs lfs -p 1` mounts again after a reset and a reflash.
+A file written with `echo "hello world" > /test.txt` reads back with `cat /test.txt` after
+a reset, and `>>` and a second `>` behave as expected.
+Not checked: a flash operation started on core 1, behaviour under load on core 1,
+directories, and files larger than a few lines.
+
+### 15a. Next
+
+- [ ] tsh file commands: there is `echo` (with `>` and `>>`) and `cat`. Missing: `ls`
+      (a stub in `ls.c`, not registered, reads the wrong impl struct), `rm`, `mkdir`,
+      `umount`. `fs_remove` and `fs_move` take the handle of an open file, where `rm`
+      and `mv` need to work on a path.
+- [ ] tsh keeps one `fs_t` per storage device (`file_systems[]`) and
+      `fs_cmd_parse_lfs_config` initialises it again on every `mount` and `format`,
+      which allocates a new `lfs_t` and a new handle table each time and forgets a
+      mount that was there. Paths have no mount point: `echo`/`cat` use the first
+      mounted file system (`fs_cmd_get_mounted`).
+- [ ] tsh has no redirection or pipes. `>` and `>>` are arguments of `echo`.
+- [ ] `cli_reader_parse_msg`: a last argument of one character reads one byte past the
+      end of the line (`cat /`). Not fixed.
+- [ ] The boot automount (`__initialize_fs`) logs nothing on the serial port, not even
+      for the partitions it can't mount. Not looked into: it may run before the log or
+      the storage devices are up. `lsblk` shows `/` as the mount point of everything.
+- [ ] `hal_cpu_core_run` with `await_ready_timeout > 0` enables `CORE0_SIO_IRQ` with
+      `__core0_sio_irq_handler`. The SIO fifo line now belongs to the SDK's lockout
+      handler on both cores, and `irq_set_exclusive_handler` asserts when a different
+      handler is already installed. Nothing passes a timeout today (`cpu_core_run`
+      passes 0). The ready/exit signals over the fifo (`__multicore_signal_send`) are
+      popped and dropped by the lockout handler on the receiving core. Move them to
+      doorbells, or to one fifo handler that serves both. `__core0_sio_irq_handler` and
+      `__core1_sio_irq_handler` are unused now.
+- [ ] `cli`: after `format --fs lfs -p 1 --force`, a `mount --fs lfs -p 1` sent 8 s later
+      failed to parse with `failed to find arg info for --force`. Seen once on
+      2026-12-17, not looked into. Either the format was still running and the input
+      was mixed, or arguments of one message leak into the next.
+- [ ] Power-loss safety for `storage_partition_write_at`. Between its erase and its
+      program the old content of the erase unit exists only in ram. Wanted for a future
+      system/BIOS partition that lives outside a file system. Sketch: a journal in the
+      `FSWAP` partition: write the new content of the unit plus a header (target offset,
+      length, sequence number, CRC) to swap, mark it valid, erase and program the
+      target, mark it done. At boot a valid, not-done entry is replayed. The swap sectors
+      take one erase per write, so rotate through the 16 sectors of the partition. The
+      alternative for small records is an A/B pair of sectors with a sequence number and
+      a CRC, which needs no swap. `FSWAP` has no read or write permission today (masks
+      `0b110` / `0b010` in `flash.c`) and nothing uses it.
+- [ ] fstab is switched off (`CFG_IO_FS_FSTAB` defaults to false in
+      `config/t3/config.in.yaml`). The code is still in `fs.c` and has these problems: it
+      puts the table at offset 0 of the first read/write partition, which is where
+      littlefs keeps its superblock. `__fstab_load` reads from offset 0 (the key) and not
+      from after it, reads the fields only when the version is older than current, and
+      reads the entries into the `entries` pointer itself. `__fstab_save` never writes the
+      entries. The erase of `sizeof(FSTAB_KEY)` bytes is refused (not a whole sector). No
+      CRC. Options when it comes back: no table at all (boot probes each partition, as the
+      automount does now), a file in the root file system, or a small partition with A/B
+      copies.
+
+### 15b. rp2 flash driver (`src/ports/rp2/src/flash.c`)
+
+- [ ] Interrupts are off for the whole of an erase (about 50 ms per sector, more for
+      several sectors in one call). Nothing splits a long erase into sectors with the
+      interrupts back on in between.
+- [ ] `FLASH_PERSISTENT_START`/`FLASH_PERSISTENT_END` describe the last bytes of flash,
+      but the partition order is ROM, STOR, FSWAP. They are unused.
+- [ ] The partition table is a set of macros in the driver. Sizes should come from the
+      board config.
+- [ ] The `current_op` bookkeeping (`__begin_op`/`__end_op`) is not atomic and does not
+      protect against two cores. The SDK's lockout mutex does that when the lockout path
+      is used.
+
+### 15c. `storage.c`
+
+- [ ] `storage_partition_write_pattern_at` and `storage_partition_set` call
+      `storage_partition_write_at` once per pattern, so on flash a fill is one
+      read-modify-write of a sector per pattern. Build the data a sector at a time.
+- [ ] `storage_partition_stream_init` does not set `device` on the stream
+      (`__storage_stream_seek` needs it). The stream code is untested. On flash a stream
+      write goes through `storage_partition_write_at`, so small writes are slow.
+- [ ] `__storage_partition_validate`: for partition 0 every branch of the alignment
+      check ends in an error. The fix-up for an unaligned start adds the remainder and
+      should add `block - remainder`, and it does not move `bounds.end`.
+      `storage_device_init` keeps only the result of the last partition.
+- [ ] `storage_partition_get_addr` returns an address with `partition` not set, and
+      `storage_partition_get_abs_addr`/`get_rel_addr` use the device base and not the
+      partition start.
+- [ ] `storage_bounds_validate` compares an absolute `end` with the device size, and
+      looks up the partition of `end`, which is now one past the range.
+- [ ] `storage_ptr_t` is `void *` and holds both real pointers and offsets. An offset
+      type (`uint32_t`) for device and partition offsets would remove most of the casts
+      and the absolute/relative guessing in `storage_partition_find_addr`.
+- [ ] The block size littlefs uses comes from `primary_segment_unit`, the erase calls
+      check against `min_erase_unit`. They are the same on rp2 (one sector). Use one.
+
+### 15d. `fs.c`
+
+- [ ] `lfs_config_init` sets `context` to the `fs_config_t`, the callbacks cast it to
+      `fs_t`. `__lfs_try_mount` mounts in that state. It only works because both structs
+      start with `partition`.
+- [ ] `__lfs_try_mount` leaks on the `lfs_config_init` failure path and never sets
+      `part->fs`. The automount tries it on every partition, including the firmware
+      (`ROM`) and `FSWAP` (no read permission, logs an error at every boot).
+- [ ] `fs_stat` assigns the result to its own parameter and returns nothing useful.
+      `fs_get_hnd` is a stub. Directory handles open and close but nothing reads them.
+- [ ] `__lfs_sync` does nothing, which is right while nothing below littlefs caches.
+- [ ] `format` in tsh uses `-f` for both `--fs` and `--force`.

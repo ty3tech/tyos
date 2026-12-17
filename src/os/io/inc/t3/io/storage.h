@@ -41,7 +41,6 @@ typedef struct {
 
 typedef struct {
     stream_t base;
-    storage_addressing_t addressing;
     storage_partition_t *partition;
     storage_device_t *device;
     storage_addr_t current_addr;
@@ -146,11 +145,39 @@ storage_addr_t storage_partition_find_addr(storage_partition_t *self, storage_pt
 bool storage_partition_has_permission(storage_partition_t *self, storage_partition_action_t permission);
 vlen_t storage_partition_read(storage_partition_t *self, ptr_t dst_addr, len_t offset, len_t len);
 vlen_t storage_partition_read_from(storage_partition_t *self, ptr_t dst_addr, storage_addr_t src_addr, len_t read_len);
-vlen_t storage_partition_write(storage_partition_t *self, len_t offset, ptr_t src_addr, len_t len);
+/**
+ * Raw program: hand `len` bytes to the device as they are. Nothing is erased first.
+ * On flash this can only clear bits, so the target should have been erased with
+ * storage_partition_erase. The device offset of `dst_addr` and `len` must be multiples of
+ * the device's minimum write unit (storage_interface_min_write_unit, one page on flash).
+ * This is the call a file system should use: it keeps its own track of what is erased.
+ * @return `len`, or a negative code_t
+ */
+vlen_t storage_partition_program(storage_partition_t *self, storage_addr_t dst_addr, ptr_t src_addr, len_t len);
+/**
+ * Write `len` bytes at any offset of the partition, at any length.
+ * On flash this is a read-modify-erase-write: each erase unit that the range touches is
+ * read into a ram buffer (one erase unit, from the heap), changed, erased only if a bit
+ * has to go from 0 to 1, and programmed back. Units that already hold the data are left
+ * alone.
+ * NOT safe against power loss: if power is lost between the erase and the program, the
+ * whole erase unit is lost, including bytes that were not part of the write. Data that
+ * must survive that belongs in a file system, or needs a journal (see TODO.md section 15).
+ * Do not use it under a file system: use storage_partition_program and
+ * storage_partition_erase there.
+ * @return `len`, or a negative code_t
+ */
 vlen_t storage_partition_write_at(storage_partition_t *self, storage_addr_t dst_addr, ptr_t src_addr, len_t len);
+/** storage_partition_write_at with an offset from the start of the partition. */
+vlen_t storage_partition_write(storage_partition_t *self, len_t offset, ptr_t src_addr, len_t len);
 vlen_t storage_partition_write_pattern(storage_partition_t *self, len_t offset, ptr_t src_addr, len_t write_len, len_t pattern_len);
 vlen_t storage_partition_write_pattern_at(storage_partition_t *self, storage_addr_t dst_addr, ptr_t src_addr, len_t write_len, len_t pattern_len);
 vlen_t storage_partition_set(storage_partition_t *self, storage_addr_t dst_addr, len_t write_len, char c);
+/**
+ * Erase a range. The device offset of `start` and `len` must be multiples of the device's
+ * minimum erase unit (storage_interface_min_erase_unit, one sector on flash).
+ * @return `len`, or a negative code_t
+ */
 vlen_t storage_partition_erase(storage_partition_t *self, storage_addr_t start, len_t len);
 /**
  * Synchronize any pending writes to the storage partition.

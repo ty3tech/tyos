@@ -112,6 +112,19 @@ typedef struct {
     storage_ptr_t end;
 } storage_bounds_t;
 
+// The interface is the raw device. It does what the hardware does and nothing more:
+// - read: any address, any length.
+// - write: program `len` bytes as they are. no erase. address and len are multiples of the
+//   min write unit. on flash this only clears bits. `src_addr` can point anywhere, the
+//   driver copies it if the device can't read it during the operation.
+// - erase: address and len are multiples of the min erase unit.
+// - write and erase return only when the data is on the device, and return `len` or a
+//   negative code_t. they must be safe to call while the other cores are running, or fail.
+// - the addresses passed in are absolute and carry the partition (storage.c resolves and
+//   bounds-checks them first). the driver still checks them against the device.
+// - min_write_unit, min_erase_unit and max_erase_unit can be NULL: storage.c then uses one
+//   page, one sector and one block for flash, and one byte for everything else.
+// Erase-before-write for callers that want it is in storage_partition_write_at.
 typedef struct __storage_interface {
     storage_device_t *device;
     impl_t impl;

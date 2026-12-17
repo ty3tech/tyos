@@ -105,7 +105,7 @@ cfg:
         fs:
             FSTAB:
                 type: bool
-                default: true
+                default: false
                 desc: whether or not to use the filesystem table (fstab) for mounting filesystems
             AUTOMOUNT:
                 type: bool

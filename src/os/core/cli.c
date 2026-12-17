@@ -1570,16 +1570,24 @@ code_t cli_cmd_get_int64(cli_cmd_t *cmd, const char *long_name, const char *shor
 }
 
 code_t cli_cmd_get_bool(cli_cmd_t *cmd, const char *long_name, const char *short_name, bool *out_value, bool def_value) {
-    code_t result = cli_cmd_get_arg(cmd, long_name, short_name, (void **)&out_value);
-    if (!SUCCESS) {
+    // the arg table holds a pointer to the parsed value
+    void *value = NULL;
+    code_t result = cli_cmd_get_arg(cmd, long_name, short_name, &value);
+    if (SUCCESS && value != NULL) {
+        *out_value = *(bool *)value;
+    } else {
         *out_value = def_value;
     }
     return result;
 }
 
 code_t cli_cmd_get_float(cli_cmd_t *cmd, const char *long_name, const char *short_name, float *out_value, float def_value) {
-    code_t result = cli_cmd_get_arg(cmd, long_name, short_name, (void **)&out_value);
-    if (!SUCCESS) {
+    // the arg table holds a pointer to the parsed value
+    void *value = NULL;
+    code_t result = cli_cmd_get_arg(cmd, long_name, short_name, &value);
+    if (SUCCESS && value != NULL) {
+        *out_value = *(float *)value;
+    } else {
         *out_value = def_value;
     }
     return result;
@@ -1646,20 +1654,35 @@ code_t cli_cmd_parse(cli_cmd_t *cmd, cli_msg_t *msg) {
                 // cmd->flag_count++;
             // standard arg name or value
             } else {
-                try_fail(__find_arg_info(cmd, msg->args[i], NULL, &arg_info));
+                // a bare word. it is the name of an arg that is written without dashes, or
+                // (most of the time) the value of the next positional arg.
+                for (int j = 0; j < cmd->info->arg_count; j++) {
+                    if (!has_flags(cmd->info->args[j].flags, CLI_ARG_FLAG_POSITIONAL) &&
+                        strncmp(cmd->info->args[j].long_name, msg->args[i], CLI_ARG_MAX_LEN) == 0) {
+                        arg_info = &cmd->info->args[j];
+                        arg_name = msg->args[i];
+                        break;
+                    }
+                }
             }
 
             if (arg_info == NULL) {
-                // either a bad arg, or a positional value
+                // positional values are matched to the positional args in the order that
+                // both are written
+                arg_pos_index++;
+                if (arg_pos_index >= arg_pos_count) {
+                    return error(CODE_PARSE_FAIL, "cli_reader: found arg '%s' but %s takes %lli positional args", msg->args[i], cmd->info->name, arg_pos_count);
+                }
+                index_t pos = 0;
                 for (int j = 0; j < cmd->info->arg_count; j++) {
                     if (has_flags(cmd->info->args[j].flags, CLI_ARG_FLAG_POSITIONAL)) {
-                        arg_pos_index++;
-                        if (arg_pos_index >= arg_pos_count) {
-                            return error(CODE_PARSE_FAIL, "cli_reader: found positional arg '%s' but no matching arg info", msg->args[i]);
+                        if (pos == arg_pos_index) {
+                            arg_info = &cmd->info->args[j];
+                            arg_name = (char *)arg_info->long_name;
+                            arg_value = msg->args[i];
+                            break;
                         }
-                        arg_info = &cmd->info->args[j];
-                        arg_value = msg->args[i];
-                        break;
+                        pos++;
                     }
                 }
                 
@@ -1746,6 +1769,19 @@ code_t cli_cmd_parse(cli_cmd_t *cmd, cli_msg_t *msg) {
 
                 try_fail(arraylist_add(list, arg_value));
             } else {
+                if (arg_value == msg->args[i]) {
+                    // a string value still points into the msg, which frees its args in
+                    // cli_msg_dispose. cli_cmd_dispose frees every value in the table, so
+                    // the table gets its own copy.
+                    len_t value_len = strnlen(arg_value, CLI_ARG_MAX_LEN);
+                    char *value_copy = mem->alloc(value_len + 1);
+                    if (value_copy == NULL) {
+                        return error(CODE_ALLOC_FAIL, "cli_reader: failed to allocate arg value for '%s'", arg_info->long_name);
+                    }
+                    memcpy(value_copy, arg_value, value_len);
+                    value_copy[value_len] = '\0';
+                    arg_value = value_copy;
+                }
                 try_fail(hashtable_insert(&cmd->args, arg_name, arg_value));
             }
 

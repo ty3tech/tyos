@@ -17,7 +17,7 @@ t3:
             spi:
                 ATOMIC_OPS: false
                 CS_SETTLE_TIME_TICKS: 0
-            INIT_UART_PINS: true
+            INIT_UART_PINS: false
     reqs:
         # capabilities that this module requires. these are used to determine if a module can be
         # included in a build based on the target platform's capabilities. 

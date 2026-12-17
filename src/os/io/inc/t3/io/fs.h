@@ -64,8 +64,9 @@ typedef struct __fs_impl {
     code_t (*mount)(fs_impl_t *self);
     code_t (*open)(fs_impl_t *self, const char *path, fs_flags_t open_mode, fs_desc_t *out_file);
     code_t (*close)(fs_impl_t *self, fs_hnd_t file);
-    code_t (*read)(fs_impl_t *self, fs_hnd_t file, void *buf, len_t file_offset, len_t size);
-    code_t (*write)(fs_impl_t *self, fs_hnd_t file, const void *buf, len_t file_offset, len_t size);
+    // read and write return the number of bytes, or a negative code_t
+    vlen_t (*read)(fs_impl_t *self, fs_hnd_t file, void *buf, len_t file_offset, len_t size);
+    vlen_t (*write)(fs_impl_t *self, fs_hnd_t file, const void *buf, len_t file_offset, len_t size);
     code_t (*remove)(fs_impl_t *self, fs_hnd_t file);
     code_t (*stat)(fs_impl_t *self, fs_hnd_t file, fs_desc_t *out_file);
     code_t (*move)(fs_impl_t *self, fs_hnd_t hnd, const char *new_path);
@@ -117,10 +118,27 @@ code_t fs_unmount(fs_t *fs);
 bool fs_is_dir(fs_desc_t *file);
 fs_desc_t *fs_get_root_dir(fs_t *fs);
 code_t fs_stat(fs_t *fs, fs_hnd_t hnd, fs_desc_t *out_file);
+/**
+ * Open a file or a directory of a mounted file system. `(*out_file)->hnd` is the handle
+ * for the calls below. With FS_FLAG_CREATE a file that does not exist is created.
+ */
 code_t fs_open(fs_t *fs, const char *path, fs_flags_t open_mode, fs_desc_t **out_file);
+/**
+ * Close a handle. Data written to a file is only safely on the device after the close.
+ */
 code_t fs_close(fs_t *fs, fs_hnd_t file);
-code_t fs_read(fs_t *fs, fs_hnd_t file, void *buf, len_t file_offset, len_t size);
-code_t fs_write(fs_t *fs, fs_hnd_t file, const void *buf, len_t file_offset, len_t size);
+/**
+ * Read up to `size` bytes at `file_offset`.
+ * @return the number of bytes read (less than `size` at the end of the file, 0 at or past
+ *         the end), or a negative code_t
+ */
+vlen_t fs_read(fs_t *fs, fs_hnd_t file, void *buf, len_t file_offset, len_t size);
+/**
+ * Write `size` bytes at `file_offset`. The file grows as needed. A file opened with
+ * FS_FLAG_APPEND always writes at its end and ignores `file_offset`.
+ * @return the number of bytes written, or a negative code_t
+ */
+vlen_t fs_write(fs_t *fs, fs_hnd_t file, const void *buf, len_t file_offset, len_t size);
 code_t fs_remove(fs_t *fs, fs_hnd_t file);
 code_t fs_move(fs_t *fs, fs_hnd_t hnd, const char *new_path);
 code_t fs_mkdir(fs_t *fs, const char *path, bool recursive);
