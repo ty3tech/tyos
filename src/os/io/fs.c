@@ -1143,7 +1143,7 @@ code_t fs_init_littlefs(fs_t *self, fs_config_t *fs_cfg) {
     lfs_t *lfs = fs_cfg->impl;
 
     if (lfs == NULL) {
-        lfs = mem->alloc0(sizeof(lfs_t));
+        lfs = MALLOC0(sizeof(lfs_t));
         validate_alloc(lfs);
     }
     

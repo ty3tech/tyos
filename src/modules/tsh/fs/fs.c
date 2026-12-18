@@ -1,15 +1,14 @@
 #include "t3/modules/tsh/fs.h"
 
 
-
-#include "littlefs/lfs.h"
-
-
 fs_t file_systems[BOARD_STORAGE_DEVICE_COUNT];
 
 
+#if OS_CAPS(IO_LITTLEFS)
 
-code_t fs_cmd_parse_lfs_config(index_t storage_device_index, index_t partition_index, fs_config_t *fs_cfg, fs_t **out_fs) {
+#include "littlefs/lfs.h"
+
+static code_t __fs_cmd_parse_lfs_config(index_t storage_device_index, index_t partition_index, fs_config_t *fs_cfg, fs_t **out_fs) {
     if (storage_device_index < 0 || storage_device_index >= sys.board->storage_device_count) {
         return error(CODE_INVALID_PARAM, "fs_format_cmd_invoke: invalid storage device index %d", storage_device_index);
     }
@@ -51,6 +50,38 @@ code_t fs_cmd_parse_lfs_config(index_t storage_device_index, index_t partition_i
     }
 
     info("initialized lfs filesystem");
+
+    return CODE_SUCCESS;
+}
+
+#endif
+
+code_t fs_cmd_create_fs_config(cli_cmd_t *cmd, fs_impl_type_t fs_type, index_t storage_device_index, 
+    index_t partition_index, fs_config_t *fs_cfg, char out_name[STORAGE_PARTITION_NAME_MAX_LEN], fs_t **out_fs) {
+    // TODO: remove this once other file system types are supported
+    if (fs_type != FS_IMPL_LITTLEFS) {
+        return cli_cmd_fail(cmd, CODE_UNIMPLEMENTED, "only the lfs file system is supported so far");
+    }
+
+    if (fs_cmd_partition_name(cmd, storage_device_index, partition_index, out_name, STORAGE_PARTITION_NAME_MAX_LEN) == NULL) {
+        // fs_cmd_partition_name sends the cli_failure itself, so we just return here
+        return CODE_INVALID_PARAM;
+    }
+
+#if OS_CAPS(IO_LITTLEFS)
+    if (fs_type == FS_IMPL_LITTLEFS) {
+        if_not_try(__fs_cmd_parse_lfs_config(storage_device_index, partition_index, fs_cfg, out_fs)) {
+            return cli_cmd_fail(cmd, _os_code, "failed to set up lfs on %s", out_name);
+        }
+    }
+#endif
+    else {
+        return cli_cmd_fail(cmd, CODE_UNIMPLEMENTED, "invalid of unsupported file system type: %d", fs_type);
+    }
+
+    if (out_fs == NULL || *out_fs == NULL) {
+        return cli_cmd_fail(cmd, CODE_INVALID_PARAM, "failed to find viable file system to format on %s", out_name);
+    }
 
     return CODE_SUCCESS;
 }

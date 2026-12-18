@@ -9,6 +9,13 @@
 #if OS_CAPS(IO_STORAGE)
 
 
+#define STORAGE_DEVICE_NAME_MAX_LEN 16
+// storage partition name is actually the same as device, but since it's full name
+// includes the device prefix, we need to allocate enough space for both the device and partition names 
+// plus a separator between them, e.g., "/".
+#define STORAGE_PARTITION_NAME_MAX_LEN (STORAGE_DEVICE_NAME_MAX_LEN * 2 + 1)
+
+
 typedef enum {
     STORAGE_FILE_TYPE_BINARY,
     STORAGE_FILE_TYPE_TEXT,

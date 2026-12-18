@@ -5,22 +5,12 @@
 
 static code_t __fs_mount_cmd_invoke(impl_t impl) {
     fs_cmd_mount_t *cmd = (fs_cmd_mount_t *)impl;
-
-    if (cmd->fs_type != FS_IMPL_LITTLEFS) {
-        return cli_cmd_fail(cmd->cmd, CODE_UNIMPLEMENTED, "only the lfs file system is supported so far");
-    }
-
-    char name[48];
-    if (fs_cmd_partition_name(cmd->cmd, cmd->storage_device_index, cmd->partition_index, name, sizeof(name)) == NULL) {
-        return CODE_INVALID_PARAM;
-    }
-
     fs_config_t fs_cfg = {0};
     fs_t *fs = NULL;
-    if_not_try(fs_cmd_parse_lfs_config(cmd->storage_device_index, cmd->partition_index, &fs_cfg, &fs)) {
-        return cli_cmd_fail(cmd->cmd, _os_code, "failed to set up lfs on %s", name);
-    }
-    
+    char name[STORAGE_PARTITION_NAME_MAX_LEN];
+    // fs_cmd_create_fs_config sends the cli_failure itself, so we just return here on failure
+    try_fail(fs_cmd_create_fs_config(cmd->cmd, cmd->fs_type, cmd->storage_device_index, cmd->partition_index, &fs_cfg, name, &fs));
+
     code_t result = fs_mount(fs);
     if (result == CODE_CORRUPT) {
         return cli_cmd_fail(cmd->cmd, result, "%s holds no lfs file system. Create one with: format -p %i", name, cmd->partition_index);

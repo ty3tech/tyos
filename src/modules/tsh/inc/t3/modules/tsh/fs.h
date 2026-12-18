@@ -120,7 +120,7 @@ void fs_cmd_mount_changed(cli_cmd_t *cmd);
  * the user on the cli and returns NULL.
  */
 const char *fs_cmd_partition_name(cli_cmd_t *cmd, index_t storage_device_index, index_t partition_index, char *buf, len_t buf_len);
-code_t fs_cmd_parse_lfs_config(index_t storage_device_index, index_t partition_index, fs_config_t *fs_cfg, fs_t **out_fs);
-
+code_t fs_cmd_create_fs_config(cli_cmd_t *cmd, fs_impl_type_t fs_type, index_t storage_device_index, 
+    index_t partition_index, fs_config_t *fs_cfg, char out_name[STORAGE_PARTITION_NAME_MAX_LEN], fs_t **out_fs);
 
 __decl_initializer__(tsh_fs);
