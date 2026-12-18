@@ -947,6 +947,17 @@ item of an expanded pool the same pointer, one past the end of the new block.
 Fixed 2026-12-14: the table printing was rewritten, `lsblk` fills its rows correctly, and
 the UART TX write waits for room, where it used to overwrite unsent bytes.
 
+- [ ] `sortlist_t` keeps a count of its own next to the one of its base list.
+      `sortlist_remove` and `sortlist_remove_at` did not update it, so the next
+      `sortlist_add` failed its check ("count mismatch") although it had added the item.
+      `sortlist_remove` also removed the first item that *compares* equal, which in a
+      list sorted by priority is any item of that priority. Both fixed on 2026-12-18
+      (found when the first process ever was removed from a core). Anything that
+      removes through the base container leaves the count behind in the same way. The
+      one such call, `container_remove_all(&STATE->tasks.base.base, ...)` in the
+      scheduler, now sets the count again after it (not run: nothing uses tasks in the
+      tsh build). The real fix is to drop the second count, or to give the sortlist its
+      own remove-all.
 - [ ] `bin_read` (the slice version) in wrap mode sets `pos = rem` after wrapping; it
       should be `size - rem`. `ring_buffer_write` calls `bin_write` once before its own
       size checks and again after, so the data is written twice.
@@ -1133,15 +1144,28 @@ The survey of processes and the scheduler is done (2026-12-18) and is in the pla
       module has to run more than once.
 - [ ] tsh still has one global session (`sh_local`), reached by `tsh_session_of` as a
       fallback and by `fs_cmd_parse_lfs_config` directly.
-- [ ] Keep a module registry after startup (today `__modreg` is freed once the modules
-      are loaded), with lookup by name.
-- [ ] One state machine for a running module: fold `module_state_t` into
-      `proc_status_t`, or define which one owns what.
-- [ ] End of a process: a way for `update` to say "done" with an exit code, an event or
-      a waiter that receives it, and a failed update that stops the process under the
-      scheduler too (today the result of `proc_update` is dropped there).
-- [ ] Then: start a compiled-in module by name from tsh, as a process with an exit code.
-      No loading from storage needed, it proves the lifecycle.
+- [x] The module registry stays after startup, with lookup by name (`module_find`) and
+      entries that are only started on request (`manual_start`). Done 2026-12-18.
+- [x] End of a process: `module_exit` / `proc_request_exit` with an exit code, the
+      `on_exit` event, and a failed update that ends the process under the scheduler.
+      Done 2026-12-18.
+- [x] Start a compiled-in module by name from tsh, as a process with an exit code:
+      `run`, `kill`, `lsmod`, tried with the demo modules `hello`, `crash` and `idle` in
+      `src/modules/tsh/progs/demo.c`. Done 2026-12-18.
+- [ ] One state machine for a running module: `module_state_t` and `proc_status_t` are
+      still two. `lsmod` shows the one of the module.
+- [ ] A failed update now ends a module. `display_test` and `spi_loopback` were built
+      and flashed with that change and were not ended in 20 s, but `display_test` logged
+      nothing in that time, so that is not proven for it. If a test module turns out to
+      return a failure from `update` in normal operation, give it an error handler or
+      fix the return.
+- [ ] `run` does not wait: no foreground process, no arguments, and the module writes
+      to the log, not to the cli. Comes with the streams step below.
+- [ ] `module_launch` has to be called on the core the module runs on. A module that
+      asks for another core can't be launched from tsh yet.
+- [ ] A module has one static instance and one proc. A second run of the same module at
+      the same time needs instances made at run time.
+- [ ] Remove the demo modules once real programs exist.
 - [ ] Smaller finds of the survey: `proc_stop_wait` can't work on the core the process
       runs on; `__module_proc_init` calls `module_update`; `yield()` and `proc_sleep`
       do not give the cpu to another process; `port_switch_context` clears the PendSV

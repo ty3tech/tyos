@@ -130,6 +130,34 @@ convention, not by rule. Services are talked to through messages. The header can
   stays responsive. This is also where Ctrl-C gets to stop a running command.
 - Background processes (`&`) come with that.
 
+## What is built
+
+Kept up to date as the steps of TODO §16 land. Everything else in this document is plan.
+
+**Module registry that stays, and the life of a module at run time (2026-12-18).**
+Checked on the Pico 2 with tsh, see [the tsh README](../src/modules/tsh/README.md).
+
+- The registry (`module_register`) is kept after startup. An entry has a `name` and a
+  `manual_start` flag: without the flag the module is loaded and started at boot as
+  before, with it the module is only registered.
+- `module_find(name)`, `module_registered_count()`, `module_get_reg(i)` look modules up.
+- `module_launch(module)` loads and initializes a registered module and hands its
+  process to the scheduler, which starts it on the next frame. A module that has ended
+  can be launched again. It gets a new process id each time.
+- A module ends in one of three ways, and all three take the same path:
+  it calls `module_exit(self, code)` on itself when it is done; its `update` returns a
+  failure, and the scheduler ends it with that code (a process `error_handler` can say
+  carry on); something else calls `module_exit` on it.
+- The path: `proc_request_exit` marks the process, the scheduler of its core runs the
+  `stop` handler on its next pass, exits the process, emits `proc->on_exit` (the code is
+  in `proc->retval`), runs `dispose`, and takes the process off its list at the end of
+  the frame. Nothing ends in the middle of its own update.
+- tsh: `lsmod`, `run NAME`, `kill NAME`. `run` returns at once and the session is told
+  when the module ends.
+
+Not there yet: arguments, streams, waiting for a module in the foreground, a second
+instance of the same module, cleanup of what a module allocated, loading from storage.
+
 ## Survey: processes and the scheduler today
 
 Read on 2026-12-18: `sys/proc.c`, `scheduler.c`, `context.c`, `thread.c`, `kernel.c`,
@@ -180,17 +208,15 @@ anyone waiting for its exit code.
    2026-12-18:** every handler gets `module_t *self`, and a module keeps its state in
    the struct behind `self->impl`. A module object is still one static instance. Making
    a second one at run time is the next part.
-2. **The module registry is freed after startup** (`load_registered_modules` disposes
-   `__modreg`). After boot there is nothing to look a module up in by name.
+2. **The module registry was freed after startup.** Changed: it stays, see "What is
+   built".
 3. **Two state machines** for one thing: `module_state_t` and `proc_status_t` overlap
    (idle, running, paused, stopped) and are updated separately.
-4. **A failing update is ignored under the scheduler**: `try(proc_update(proc))`, result
-   dropped. The handling that stops a process after a failed update is in
-   `proc_monitor`, which only runs without the scheduler.
-5. **There is no "I am done".** A process ends by calling `proc_exit(self, code)` on
-   itself. That works from inside `update` (status goes to stopped, `dispose` runs, the
-   scheduler drops it from the list at the end of the frame), but nobody is told and
-   nobody reads `retval`.
+4. **A failing update was ignored under the scheduler.** Changed: it ends the process
+   with that code, unless the process has an error handler that returns `CODE_SUCCESS`.
+5. **There was no "I am done".** Changed: `proc_request_exit` / `module_exit`, and the
+   `on_exit` event of the process. Before, a stop request was never acted on under the
+   scheduler: a process in `STOP_REQUESTED` was skipped forever.
 6. **`proc_stop_wait` waits in a loop** for the process to stop. Called on the core the
    process runs on, the process never gets to run and the wait times out.
 7. **`mem` is one global pointer** for both cores. Switching it per process to get a

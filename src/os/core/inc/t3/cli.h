@@ -544,6 +544,12 @@ void cli_cmd_dispose(cli_cmd_t *cmd);
 // Write to the output of a cli, without and with a newline.
 code_t cli_print(cli_t *cli, const char *format, ...);
 code_t cli_println(cli_t *cli, const char *format, ...);
+/**
+ * Write a line that nobody asked for at this moment (a background job ended, a device
+ * connected). It goes on a line of its own, then the prompt and what was typed so far
+ * are written again, so the user can carry on typing.
+ */
+code_t cli_notify(cli_t *cli, const char *format, ...);
 // The same for the cli a command was typed on.
 code_t cli_cmd_print(cli_cmd_t *cmd, const char *format, ...);
 code_t cli_cmd_println(cli_cmd_t *cmd, const char *format, ...);

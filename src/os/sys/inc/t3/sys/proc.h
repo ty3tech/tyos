@@ -23,7 +23,11 @@ typedef struct {
     proc_handler_t init;
     proc_handler_t start;
     proc_handler_t update;
+    // called once when the proc is asked to end, before it exits
+    proc_handler_t stop;
     proc_handler_t dispose;
+    // called when update fails. returning CODE_SUCCESS keeps the proc running, anything
+    // else is the code it exits with. without a handler a failed update ends the proc.
     proc_error_handler_t error_handler;
     proc_run_mode_t run_mode;
     void *state;
@@ -40,6 +44,7 @@ typedef struct {
     .init = NULL, \
     .start = NULL, \
     .update = NULL, \
+    .stop = NULL, \
     .dispose = NULL, \
     .error_handler = NULL, \
     .run_mode = PROC_RUN_MODE_ASYNCHRONOUS, \
@@ -58,6 +63,13 @@ code_t proc_run_async(proc_t *self);
 code_t proc_start(proc_t *self);
 code_t proc_update(proc_t *self);
 code_t proc_stop(proc_t *self);
+/**
+ * Ask a proc to end with an exit code. Safe to call from the proc's own update and from
+ * outside. The proc does not end inside this call: the scheduler of its core runs its
+ * stop handler and exits it on the next pass. Then `on_exit` is emitted and `retval` is
+ * the code. A proc that is done with its work calls this on itself.
+ */
+code_t proc_request_exit(proc_t *self, code_t exit_code);
 // requests the process to stop gracefully, and after waiting for the specified timeout, it will return an error code if the process hasn't stopped
 code_t proc_stop_wait(proc_t *self, ticks_t timeout);
 // requests the process to stop gracefully, and after waiting for the specified timeout, it will forcefully terminate the process if it hasn't stopped

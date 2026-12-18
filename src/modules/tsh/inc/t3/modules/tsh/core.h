@@ -37,6 +37,8 @@ typedef struct {
     char cwd[TSH_PATH_MAX + 1];
     // what cli.prompt points to, see tsh_session_update_prompt
     char prompt[TSH_PROMPT_MAX];
+    // exit code of the last module started from this session that has ended
+    code_t last_exit_code;
 } tsh_session_t;
 
 

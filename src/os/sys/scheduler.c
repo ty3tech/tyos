@@ -315,11 +315,29 @@ static bool __task_completed_predicate(void *value, void *args) {
 static void __scheduler_end_frame(sys_scheduler_t *self) {
     self->status = SYS_SCHEDULER_STATUS_IDLE;
     __clear_active_proc(self);
-    // clean up any disposed procs
-    container_remove_all(&self->core->procs.base.base, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_ITEM_TYPE_ACTIVE, __proc_disposed_predicate, NULL);
+    // take the procs that have ended off the list. they are collected first and removed
+    // through the sortlist: removing through the base container (container_remove_all)
+    // left the sortlist's own count behind, and the next add failed its check.
+    proc_t *ended[CPU_CORE_MAX_PROCS > 0 ? CPU_CORE_MAX_PROCS : 8];
+    int ended_count = 0;
+    iterator_t ended_itr;
+    container_get_iterator(&self->core->procs.base.base, &ended_itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_ITEM_TYPE_ACTIVE, ITERATOR_DIR_FORWARD);
+    while (iterator_next(&ended_itr) && ended_count < (int)(sizeof(ended) / sizeof(ended[0]))) {
+        proc_t *proc = ended_itr.current;
+        // stopped without a dispose handler stays STOPPED, it has ended all the same
+        if (proc != NULL && (proc->status == PROC_STATUS_STOPPED || proc->status == PROC_STATUS_DISPOSED)) {
+            ended[ended_count++] = proc;
+        }
+    }
+    for (int i = 0; i < ended_count; i++) {
+        try(cpu_core_remove_proc(self->core, ended[i]));
+    }
 
 #if OS_CAPS(SYS_TASK)
     container_remove_all(&STATE->tasks.base.base, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_ITEM_TYPE_ACTIVE, __task_completed_predicate, NULL);
+    // this removes through the base container, which does not know the count the sortlist
+    // keeps for itself. bring it back in step, or the next sortlist_add fails its check.
+    STATE->tasks.count = STATE->tasks.base.count;
 #endif
 
     if (self->after_update != NULL) {
@@ -624,7 +642,20 @@ code_t sys_scheduler_update(sys_scheduler_t *self) {
             } else if (proc->cpu_core != NULL && proc->cpu_core != self->core) {
                 warn("proc %x is assigned to core%i but is in core%i's procs list, skipping update", proc->id, proc->cpu_core->id, self->core->id);
                 continue;
-            } else if (proc->status == PROC_STATUS_STOPPED || proc->status == PROC_STATUS_STOPPING || proc->status == PROC_STATUS_STOP_REQUESTED) {
+            } else if (proc->status == PROC_STATUS_STOP_REQUESTED) {
+                // the proc was asked to end (proc_request_exit, proc_stop): let it clean up,
+                // then exit it with the code that was asked for. it is removed from the
+                // procs list at the end of the frame.
+                code_t exit_code = (proc->retval == CODE_IN_PROGRESS) ? CODE_SUCCESS : proc->retval;
+                __clear_active_proc(self);
+                proc->status = PROC_STATUS_STOPPING;
+                if (proc->proc_stop != NULL) {
+                    try(proc->proc_stop(proc));
+                }
+                proc->status = PROC_STATUS_STOPPING;
+                try(proc_exit(proc, exit_code));
+                continue;
+            } else if (proc->status == PROC_STATUS_STOPPED || proc->status == PROC_STATUS_STOPPING) {
                 // proc is stopping or stopped, so we should not try to run it
                 // it will be removed from the procs list on the next frame
                 continue;
@@ -690,7 +721,19 @@ code_t sys_scheduler_update(sys_scheduler_t *self) {
                 self->status = SYS_SCHEDULER_STATUS_RUNNING_PROC;
 
                 ticks_t now = hal_get_ticks();
-                try(proc_update(proc));
+                code_t update_result = try(proc_update(proc));
+                if (IS_FAILURE(update_result) && proc->status == PROC_STATUS_RUNNING) {
+                    // a failed update ends the proc with that code, unless its error
+                    // handler says to carry on
+                    code_t exit_code = update_result;
+                    if (proc->proc_error != NULL) {
+                        exit_code = proc->proc_error(proc, update_result);
+                    }
+                    if (exit_code != CODE_SUCCESS) {
+                        error(exit_code, "proc %x (%s) failed in update and is ended", proc->id, proc->name);
+                        try(proc_request_exit(proc, exit_code));
+                    }
+                }
 
                 if (PROC_CURRENT == proc) {
                     PROC_CURRENT->cpu_time += hal_get_ticks() - now;

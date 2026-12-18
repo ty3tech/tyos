@@ -36,5 +36,6 @@ tsh_module_t tsh = {
 __attribute__((constructor)) static void __register_module() {
     module_register((module_reg_t){
         .module = &tsh.base,
+        .name = "tsh",
     });
 }

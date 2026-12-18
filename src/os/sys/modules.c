@@ -107,12 +107,163 @@ static code_t __module_proc_update(proc_t *proc) {
     return module_update(module);
 }
 
+// the proc was asked to end: the module gets to stop what it is doing
+static code_t __module_proc_stop(proc_t *proc) {
+    module_t *module = (module_t *)proc->impl;
+    if (module == NULL) {
+        return error(CODE_NULL_REF, "__module_proc_stop: proc impl is NULL");
+    }
+    if (module->stop != NULL) {
+        debug("stopping module %s", debug_name_get(module));
+        try(module->stop(module));
+    }
+    module->state = MOD_STATE_HALTED;
+    return CODE_SUCCESS;
+}
+
+// the proc has ended: the module releases what it holds and can be launched again
 static code_t __module_proc_dispose(proc_t *proc) {
     module_t *module = (module_t *)proc->impl;
     if (module == NULL) {
         return error(CODE_NULL_REF, "__module_proc_dispose: proc impl is NULL");
     }
-    return module_dispose(module);
+    if (module->dispose != NULL) {
+        try(module_dispose(module));
+    }
+    module->state = MOD_STATE_UNLOADED;
+    return CODE_SUCCESS;
+}
+
+static module_reg_t *__find_reg(module_t *module) {
+    if (__modreg == NULL) {
+        return NULL;
+    }
+    for (int i = 0; i < __modreg->count; i++) {
+        module_reg_t *reg = (module_reg_t *)arraylist_get(__modreg, i);
+        if (reg != NULL && reg->module == module) {
+            return reg;
+        }
+    }
+    return NULL;
+}
+
+len_t module_registered_count() {
+    return __modreg == NULL ? 0 : __modreg->count;
+}
+
+const module_reg_t *module_get_reg(index_t index) {
+    if (__modreg == NULL || index < 0 || index >= __modreg->count) {
+        return NULL;
+    }
+    return (module_reg_t *)arraylist_get(__modreg, index);
+}
+
+const char *module_get_name(const module_reg_t *reg) {
+    if (reg == NULL || reg->module == NULL) {
+        return NULL;
+    }
+    return reg->name != NULL ? reg->name : debug_name_get(reg->module);
+}
+
+module_t *module_find(const char *name) {
+    if (name == NULL || __modreg == NULL) {
+        return NULL;
+    }
+    for (int i = 0; i < __modreg->count; i++) {
+        module_reg_t *reg = (module_reg_t *)arraylist_get(__modreg, i);
+        const char *reg_name = module_get_name(reg);
+        if (reg_name != NULL && strcmp(reg_name, name) == 0) {
+            return reg->module;
+        }
+    }
+    return NULL;
+}
+
+bool module_is_loaded(module_t *self) {
+    return self != NULL && self->state != MOD_STATE_UNLOADED && self->state != MOD_STATE_ERROR;
+}
+
+// gives the proc of an initialized module to the scheduler of its core
+static code_t __module_attach(module_t *module) {
+    return cpu_core_add_proc(module->proc->cpu_core, module->proc);
+}
+
+static void __module_attach_callback(timed_func_t *timer) {
+    module_t *module = (module_t *)timer->state;
+    if (module == NULL || module->proc == NULL) {
+        error(CODE_NULL_REF, "__module_attach_callback: no module or proc");
+        return;
+    }
+    if_not_try(__module_attach(module)) {
+        error(_os_code, "failed to hand module %s to the scheduler", debug_name_get(module));
+        module->state = MOD_STATE_ERROR;
+    }
+}
+
+// load and init, without handing the proc to the scheduler
+static code_t __module_load_init(module_t *module, sys_t *sys, module_reg_t *reg) {
+    code_t result = CODE_UNHANDLED;
+    module->sys = sys;
+
+    if (module->load == NULL) {
+        return error(CODE_UNIMPLEMENTED, "module %s has no load function", debug_name_get(module));
+    }
+
+    debug("loading module %s", debug_name_get(module));
+    result = module->load(module);
+    if (FAILURE) {
+        return error(result, "failed to load module %s", debug_name_get(module));
+    }
+
+    return module_init(module, sys, reg);
+}
+
+code_t module_launch(module_t *self) {
+    validate(self != NULL);
+
+    module_reg_t *reg = __find_reg(self);
+    if (reg == NULL) {
+        return error(CODE_NOT_FOUND, "module_launch: module %s is not registered", debug_name_get(self));
+    }
+    if (module_is_loaded(self)) {
+        return error(CODE_INVALID_STATE, "module_launch: module %s is already loaded", debug_name_get(self));
+    }
+    if (self->proc != NULL && self->proc->status > PROC_STATUS_INIT && self->proc->status < PROC_STATUS_DISPOSED) {
+        // it has ended but its proc is not through its exit yet
+        return error(CODE_INVALID_STATE, "module_launch: the last run of module %s has not finished ending", debug_name_get(self));
+    }
+
+    code_t result = __module_load_init(self, &sys, reg);
+    if (FAILURE) {
+        self->state = MOD_STATE_ERROR;
+        return result;
+    }
+
+#if OS_CAPS(IO_CPU)
+    if (self->proc->cpu_core != CPU_CORE_CURRENT) {
+        self->state = MOD_STATE_ERROR;
+        return error(CODE_INVALID_STATE, "module_launch: module %s runs on core%i, launch it from there", debug_name_get(self), self->proc->cpu_core->id);
+    }
+#endif
+
+    // this is usually called from inside the update of another proc, while the scheduler
+    // walks its list of procs. the list is changed at the start of the next frame.
+    id32_t timer_id = os_timed_func(ID32_INVALID, TIMED_TRIGGER_REL_FRAME, TIMED_ARGS_FRAME(1),
+        TIMED_REPEAT_NONE, TIMED_ARGS_NONE, PRIORITY_DEFAULT, __module_attach_callback, self);
+    if (timer_id == ID32_INVALID) {
+        self->state = MOD_STATE_ERROR;
+        return error(CODE_OPERATION_FAIL, "module_launch: failed to schedule the start of module %s", debug_name_get(self));
+    }
+
+    return CODE_SUCCESS;
+}
+
+code_t module_exit(module_t *self, code_t exit_code) {
+    validate(self != NULL);
+    if (!module_is_loaded(self) || self->proc == NULL) {
+        return error(CODE_INVALID_STATE, "module_exit: module %s is not running", debug_name_get(self));
+    }
+    return proc_request_exit(self->proc, exit_code);
 }
 
 static void __load_module(void *value, index_t i, void *args) {
@@ -120,49 +271,44 @@ static void __load_module(void *value, index_t i, void *args) {
     module_reg_t *reg = (module_reg_t *)value;
     module_t *module = reg->module;
     module->sys = sys;
+    sys->modules[i] = NULL;
 
-    code_t result = CODE_UNHANDLED;
+    if (reg->manual_start) {
+        // only registered. it runs when something calls module_launch.
+        debug("module %s is registered for manual start", module_get_name(reg));
+        return;
+    }
 
-    if (module->load == NULL) {
-        error(CODE_UNIMPLEMENTED, "module %s has no load function", debug_name_get(module));
-    } else {
-        debug("loading module %s", debug_name_get(module));
+    if (reg->init_delay.has_value) {
+        // TODO: delayed loading
+    }
 
-        result = module->load(module);
+    code_t result = __module_load_init(module, sys, reg);
+    if (!FAILURE) {
+        result = __module_attach(module);
     }
 
     if (FAILURE) {
         warn("failed to load module %s with code: %i", debug_name_get(module), result);
-        sys->modules[i] = NULL;
-    } else {
-        if (reg->init_delay.has_value) {
-            // TODO: delayed loading
-        }
-
-        // TODO: arraylist
-        sys->modules[i] = module;
-        
-        if_try(module_init(module, sys, reg)) {
-#if OS_CAPS(SYS_SYSCOM)
-            stream_t *comm_send, *comm_receive;
-            code_t code = module_get_comm_streams(module, &comm_send, &comm_receive);
-
-            if (code != CODE_SUCCESS) {
-                // this should fail eventually when all modules have comm
-                warn("failed to get comm streams from module with code: %i", code);
-            } else {
-                syscomm_add_module(&sys->comm, module, comm_send, comm_receive);
-            }
-#endif
-
-            __loaded_mod_count++;
-        } else {
-            error(result, "failed to initialize module %s with code: %i", debug_name_get(module), result);
-            sys->modules[i] = NULL;
-        }
+        module->state = MOD_STATE_ERROR;
+        return;
     }
 
-    __modreg->base.mem->try_free(reg);
+    sys->modules[i] = module;
+
+#if OS_CAPS(SYS_SYSCOM)
+    stream_t *comm_send, *comm_receive;
+    code_t code = module_get_comm_streams(module, &comm_send, &comm_receive);
+
+    if (code != CODE_SUCCESS) {
+        // this should fail eventually when all modules have comm
+        warn("failed to get comm streams from module with code: %i", code);
+    } else {
+        syscomm_add_module(&sys->comm, module, comm_send, comm_receive);
+    }
+#endif
+
+    __loaded_mod_count++;
 }
 
 code_t load_registered_modules(sys_t *sys) {
@@ -174,19 +320,18 @@ code_t load_registered_modules(sys_t *sys) {
         return error(CODE_INVALID_STATE, "no modules registered");
     }
 
-    if (__modreg->count != REGISTERED_MODULES_COUNT) {
-        error(CODE_INVALID_STATE, "%u modules registered, expected %u", __modreg->count, REGISTERED_MODULES_COUNT);
+    // a module of the build may register more than one program, so more is fine
+    if (__modreg->count < REGISTERED_MODULES_COUNT) {
+        error(CODE_INVALID_STATE, "%u modules registered, expected at least %u", __modreg->count, REGISTERED_MODULES_COUNT);
     }
     
-    sys->modules = mem->alloc(sizeof(module_t*) * __modreg->count);
+    // sys->modules has a slot per registry entry, NULL for one that was not started at boot
+    sys->modules = mem->alloc0(sizeof(module_t*) * __modreg->count);
     arraylist_foreach(__modreg, __load_module, sys);
 
-    debug("successfully loaded %u modules", __loaded_mod_count);
+    debug("successfully loaded %u of %u registered modules", __loaded_mod_count, __modreg->count);
 
-    arraylist_dispose(__modreg);
-    __modreg->base.mem->try_free(__modreg);
-    __modreg = NULL;
-
+    // the registry stays: modules are looked up by name and launched at run time
     return CODE_SUCCESS;
 }
 
@@ -221,6 +366,7 @@ code_t module_init(module_t *self, sys_t *sys, module_reg_t *reg) {
         self->proc = reg->proc;
 
         if (self->proc == NULL) {
+            // kept for the next launch, a module has one proc for its whole life
             self->proc = MALLOC0_FROM(__modreg->base.mem, sizeof(proc_t));
             validate_alloc(self->proc);
         }
@@ -233,6 +379,7 @@ code_t module_init(module_t *self, sys_t *sys, module_reg_t *reg) {
     cfg.init = __module_proc_init;
     cfg.start = __module_proc_start;
     cfg.update = __module_proc_update;
+    cfg.stop = __module_proc_stop;
     cfg.dispose = __module_proc_dispose;
     cfg.state = NULL;
     cfg.target_cpu_core_num = reg->requested_core;
@@ -244,11 +391,10 @@ code_t module_init(module_t *self, sys_t *sys, module_reg_t *reg) {
     
     result = proc_init(self->proc, &cfg);
     if (FAILURE) {
-        TRY_FREE_FROM(__modreg->base.mem, self->proc);
         return error(result, "failed to initialize module %s proc with code: %i", debug_name_get(self), result);
     }
 
-    cpu_core_add_proc(self->proc->cpu_core, self->proc);
+    // the proc is handed to the scheduler by the caller, after init has succeeded
 
     if (self->init != NULL) {
         debug("initializing module %x", self->id);
@@ -262,6 +408,7 @@ code_t module_init(module_t *self, sys_t *sys, module_reg_t *reg) {
         }
     } else {
         warn("module %x has no init function", self->id);
+        self->state = MOD_STATE_INITIALIZED;
     }
 
     return result;
@@ -454,7 +601,8 @@ code_t module_sys_action(sys_t *sys, module_action_t action) {
     static code_t result = CODE_UNHANDLED;
     len_t success_count = 0;
 
-    for (i = 0; i < __loaded_mod_count; i++) {
+    // sys.modules has a slot per registry entry, see load_registered_modules
+    for (i = 0; i < module_registered_count(); i++) {
         if (sys->modules[i] != NULL) {
             switch (action) {
                 case MOD_ACTION_INIT:
@@ -493,7 +641,8 @@ void update_loaded_modules() {
     static int i = 0;
     static code_t result = CODE_UNHANDLED;
     
-    for (i = 0; i < __loaded_mod_count; i++) {
+    // sys.modules has a slot per registry entry, see load_registered_modules
+    for (i = 0; i < module_registered_count(); i++) {
         if (sys.modules[i] != NULL) {
             module_t *mod = sys.modules[i];
 #if MEASURE_MODULE_UPDATE_TIME

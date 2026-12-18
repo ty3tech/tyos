@@ -234,7 +234,9 @@ code_t cpu_core_remove_proc(cpu_core_t *core, proc_t *proc) {
                 event_emit(&core->on_idle, core, proc);
 #endif
             }
+            return CODE_SUCCESS;
         }
+        return error(CODE_NOT_FOUND, "proc %x is not in the list of cpu core %i", proc->id, core->id);
     } else {
         return error(CODE_INVALID_STATE, "proc %x is not on cpu core %i", proc->id, core->id);
     }

@@ -64,11 +64,20 @@ typedef struct {
 typed_array_def(module_init_param, module_init_param)
 
 
+/*
+ * One entry of the module registry: a module that is part of this firmware, and how it
+ * is started. The registry stays for as long as the system runs, see module_find.
+ */
 typedef struct __module_reg {
     module_init_param_t init_params;
     struct __module *module;
     proc_t *proc;
     nullable_uint8_t requested_core;
+    // the name the module is started by (`run NAME` in tsh). NULL: its debug name.
+    const char *name;
+    // false: loaded and started at boot, like every module before there was a choice.
+    // true: only registered, it runs when something calls module_launch.
+    bool manual_start;
 #if OS_CAPS(CORE_TIME)
     nullable_ticks_t init_delay;
     nullable_ticks_t start_delay;
@@ -99,6 +108,37 @@ typedef struct __module {
 
 
 code_t module_register(module_reg_t reg);
+
+/*
+ * The registry and the life of a module at run time. See docs/runtime-modules.md.
+ *
+ * A module is the program, the process it gets when it is launched is the running
+ * instance. module_launch loads and initializes a registered module and hands its process
+ * to the scheduler, which starts it on the next frame. A module ends by calling
+ * module_exit on itself with an exit code, by a failed update, or because something else
+ * calls module_exit on it. Its stop and dispose handlers run, `proc->on_exit` is emitted
+ * with the code in `proc->retval`, and it can be launched again.
+ */
+// number of registered modules, and the entry at an index (NULL if out of range)
+len_t module_registered_count();
+const module_reg_t *module_get_reg(index_t index);
+// the name a module is found by
+const char *module_get_name(const module_reg_t *reg);
+// the registered module with that name, or NULL
+struct __module *module_find(const char *name);
+// true from a successful launch until the module has ended
+bool module_is_loaded(struct __module *self);
+/**
+ * Start a registered module that is not running. Must be called in task context on the
+ * core the module runs on (core 0 unless it asked for another).
+ * @return CODE_INVALID_STATE if it is already loaded, or the failure of its load or init
+ */
+code_t module_launch(struct __module *self);
+/**
+ * Ask a running module to end with an exit code. It ends on the next pass of the
+ * scheduler, not inside this call.
+ */
+code_t module_exit(struct __module *self, code_t exit_code);
 
 code_t load_registered_modules(struct __sys *sys);
 code_t start_registered_modules();

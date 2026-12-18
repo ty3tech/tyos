@@ -41,7 +41,9 @@ static code_t __proc_reset(proc_t *self) {
     self->id = ID32_INVALID;
     self->cpu_core = NULL;
     self->proc_init = NULL;
+    self->proc_start = NULL;
     self->proc_update = NULL;
+    self->proc_stop = NULL;
     self->proc_dispose = NULL;
     self->proc_error = NULL;
     self->retval = CODE_IN_PROGRESS;
@@ -131,7 +133,11 @@ code_t proc_init(proc_t *self, proc_config_t *config) {
     self->proc_init = config->init;
     self->proc_start = config->start;
     self->proc_update = config->update;
+    self->proc_stop = config->stop;
     self->proc_dispose = config->dispose;
+#if OS_CAPS(CORE_EVENTS)
+    event_init(&self->on_exit);
+#endif
     self->proc_error = config->error_handler;
     self->run_mode = config->run_mode;
     self->state = config->state;
@@ -491,6 +497,13 @@ code_t proc_exit(proc_t *self, code_t exit_code) {
         self->status = PROC_STATUS_STOPPED;
     }
 
+#if OS_CAPS(CORE_EVENTS)
+    // tell whoever waits for the exit code, while the proc is still intact
+    event_emit(&self->on_exit, self, NULL);
+    event_dispose(&self->on_exit);
+    event_init(&self->on_exit);
+#endif
+
     try(__proc_try_dispose(self));
 
     return hal_code;
@@ -502,6 +515,21 @@ code_t proc_stop(proc_t *self) {
         return error(CODE_INVALID_STATE, "proc %x is not running", self->id);
     }
 
+    self->status = PROC_STATUS_STOP_REQUESTED;
+    return CODE_SUCCESS;
+}
+
+code_t proc_request_exit(proc_t *self, code_t exit_code) {
+    validatec(self != NULL, CODE_NULL_REF);
+    if (!proc_is_running(self)) {
+        return error(CODE_INVALID_STATE, "proc %x is not running", self->id);
+    }
+    if (self->status >= PROC_STATUS_STOP_REQUESTED) {
+        // already on its way out, the first code stays
+        return CODE_NO_CHANGE;
+    }
+
+    self->retval = exit_code;
     self->status = PROC_STATUS_STOP_REQUESTED;
     return CODE_SUCCESS;
 }

@@ -182,9 +182,15 @@ typedef struct __proc {
     proc_handler_t proc_stop;
     proc_handler_t proc_dispose;
     proc_error_handler_t proc_error;
+    // the exit code. CODE_IN_PROGRESS until the proc has ended.
     code_t retval;
     proc_status_t status;
     ticks_t last_status_change;
+#if OS_CAPS(CORE_EVENTS)
+    // emitted once when the proc has ended, before it is disposed.
+    // [sender] proc_t*, the exit code is in its retval. Subscriptions end with the proc.
+    event_t on_exit;
+#endif
     void *state;
     void *impl;
 } proc_t;

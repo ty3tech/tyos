@@ -249,21 +249,15 @@ void *sortlist_peek_tail(sortlist_t *self) {
 }
 
 code_t sortlist_remove(sortlist_t *self, void *value) {
-    if (self->compare == NULL) {
-        return linklist_remove_first(&self->base, value);
-    }
-
+    // remove the item that holds this very value. this used to remove the first item that
+    // compares as equal, which for a list sorted by priority is any item of the same
+    // priority, not the one that was asked for.
     linked_item_t *item = self->base.head;
-    datatype_comparison_t comparison = {
-        .a = value,
-        .b = NULL,
-        .datatype = self->base.base.item_type.datatype
-    };
-
     while (item != NULL) {
-        comparison.b = item->base.value;
-        if (self->compare(&comparison) == 0) {
-            return linklist_remove_item(&self->base, item);
+        if (item->base.value == value) {
+            try_fail(linklist_remove_item(&self->base, item));
+            // the sortlist keeps a count of its own next to the one of the base list
+            return __change_list_count(self, -1);
         }
         item = item->next;
     }
@@ -319,7 +313,8 @@ code_t sortlist_remove_at(sortlist_t *self, index_t index) {
         return error(CODE_NOT_FOUND, "sortlist_remove_at: item is null");
     }
 
-    return linklist_remove_item(&self->base, item);
+    try_fail(linklist_remove_item(&self->base, item));
+    return __change_list_count(self, -1);
 }
 
 container_size_t sortlist_clear(sortlist_t *self) {

@@ -46,6 +46,13 @@ if (open_result == CODE_NOT_FOUND) {
 Without a `cli_cmd_t` at hand (code that only has the `cli_t`), use `cli_println` and
 `cli_print`.
 
+### Output that no command asked for
+
+Something that happens on its own (a module that was started earlier has ended) is
+written with `cli_notify(cli, format, ...)`. It puts the text on a line of its own and
+then writes the prompt and what the user had typed so far again, so the line being typed
+is not lost.
+
 ## What the reader does around a command
 
 `__cli_reader_process_queue` runs each line that was typed:

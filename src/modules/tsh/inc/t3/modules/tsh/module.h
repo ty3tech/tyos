@@ -8,6 +8,7 @@
 #include "t3/sys/messages.h"
 #include "t3/modules/tsh/core.h"
 #include "t3/modules/tsh/fs.h"
+#include "t3/modules/tsh/sys.h"
 
 
 #define TSH_CLI_UART_INST 1

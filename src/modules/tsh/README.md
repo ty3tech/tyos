@@ -22,6 +22,35 @@ The shell of tyos: a terminal on a stream (UART1 on the rp2 today, see
 | `echo TEXT [> FILE \| >> FILE]`, `cat FILE` | Write and print a file |
 | `rm FILE` | Remove a file |
 | `blktest --force` | Destructive self test of raw storage |
+| `lsmod` | List the modules of the firmware and whether they run |
+| `run NAME`, `kill NAME` | Start a module, end a running one |
+
+## Modules as programs
+
+First step of [docs/runtime-modules.md](../../../docs/runtime-modules.md): a module of
+the firmware can be started and ended while the system runs.
+
+```text
+> lsmod
+NAME             STATE     PROC  LAST EXIT
+tsh              running   1     -
+hello            stopped   -     -
+> run hello
+>
+[hello exited: CODE_SUCCESS]
+```
+
+- `run` returns at once. The module runs as a process next to the shell, and the session
+  is told when it ends (`cli_notify`, which gives back the prompt and what was typed).
+  The exit code is kept in the session (`last_exit_code`).
+- `kill` asks a module to end. Its stop and dispose handlers run first. A shell can't
+  kill itself.
+- A module is in the list when it was registered with `module_register`. One that sets
+  `manual_start` does not run at boot.
+- [progs/demo.c](progs/demo.c) has three modules to try this with: `hello` ends itself
+  after three seconds, `crash` fails in its update, `idle` runs until it is killed.
+  They write to the log port, a module has no output stream of its own yet. They also
+  show how a module keeps its state in its instance (`self->impl`).
 
 ## Sessions
 

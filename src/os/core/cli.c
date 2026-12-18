@@ -2283,6 +2283,33 @@ code_t cli_println(cli_t *cli, const char *format, ...) {
     return result;
 }
 
+code_t cli_notify(cli_t *cli, const char *format, ...) {
+    if (cli == NULL || cli->writer == NULL) {
+        return CODE_NULL_REF;
+    }
+
+    // leave the line with the prompt and whatever is typed on it
+    cli_newline(cli->writer, false);
+
+    va_list valist;
+    va_start(valist, format);
+    code_t result = __cli_printv(cli, true, format, valist);
+    va_end(valist);
+
+    // and give the user their line back
+    cli_reader_t *reader = cli->reader;
+    if (cli->prompt != NULL) {
+        cli_put(cli, (void *)cli->prompt, strlen(cli->prompt));
+    }
+    if (reader != NULL) {
+        reader->prompt_shown = true;
+        if (cli->echo && reader->line != NULL && reader->line_len > 0) {
+            cli_put(cli, reader->line, reader->line_len);
+        }
+    }
+    return result;
+}
+
 code_t cli_cmd_print(cli_cmd_t *cmd, const char *format, ...) {
     validate_not_null(cmd);
     va_list valist;
