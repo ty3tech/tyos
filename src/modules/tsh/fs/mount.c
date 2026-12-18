@@ -28,6 +28,7 @@ static code_t __fs_mount_cmd_invoke(impl_t impl) {
         return cli_cmd_fail(cmd->cmd, result, "failed to mount %s (%s)", name, code_to_string(result));
     }
 
+    fs_cmd_mount_changed(cmd->cmd);
     cli_cmd_println(cmd->cmd, "mounted lfs on %s", name);
     return CODE_SUCCESS;
 }

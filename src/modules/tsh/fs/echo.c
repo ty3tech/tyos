@@ -36,11 +36,12 @@ static code_t __fs_echo_cmd_invoke(impl_t impl) {
     }
 
     fs_t *fs = NULL;
-    try_fail(fs_cmd_get_mounted(self->cmd, &fs));
+    char path[TSH_PATH_MAX + 1];
+    try_fail(fs_cmd_resolve(self->cmd, self->path, &fs, path));
 
     bool append = strcmp(self->redirect, ">>") == 0;
     fs_desc_t *file = NULL;
-    code_t open_result = fs_open(fs, self->path, FS_FLAG_WRITE | FS_FLAG_CREATE | (append ? FS_FLAG_APPEND : FS_FLAG_TRUNCATE), &file);
+    code_t open_result = fs_open(fs, path, FS_FLAG_WRITE | FS_FLAG_CREATE | (append ? FS_FLAG_APPEND : FS_FLAG_TRUNCATE), &file);
     if (IS_FAILURE(open_result)) {
         return cli_cmd_fail(self->cmd, open_result, "%s: failed to open for writing (%s)", self->path, code_to_string(open_result));
     }

@@ -832,6 +832,19 @@ ST7789 with no errors. **The picture has not been checked by eye.**
 - [ ] `hal_sys_tick_register` logs "failed to start alarm" in the branch where the alarm
       started.
 - [ ] All compiler warnings are off. See §10a for the missing returns that got through.
+- [ ] **Logging control needs a pass.** Many pieces exist to make logging configurable
+      (component logs, per-writer config, thresholds, tags), but they are not tied
+      together and there is no one place to set what is logged. Example: the component
+      log of `timed_funcs.c` was never initialized until 2026-12-17, so it logged
+      everything. Two more have the same gap: `__atomic_ops_log` in
+      [atomic.c](src/os/core/atomic.c) is zeroed and never initialized, and
+      `__timed_funcs_log` in [time.c](src/os/core/time.c) is a pointer that stays NULL
+      because nothing calls `time_funcs_set_log`.
+- [ ] **Components (idea, stubbed out for now).** Grow "component" into a wrapper or
+      interface type, like `stream_t`, that encapsulates the functionality of an object
+      so it can be used generically, and that can be defined in a data language (yaml
+      or json). A module's definitions and initialization are then separate from its
+      functionality. Ties in with the `t3_mod.yaml` vision in §6.
 
 ---
 
@@ -948,15 +961,25 @@ driver were rewritten and checked on the Pico 2 with core 1 running its schedule
 littlefs made with `format --fs lfs -p 1` mounts again after a reset and a reflash.
 A file written with `echo "hello world" > /test.txt` reads back with `cat /test.txt` after
 a reset, and `>>` and a second `>` behave as expected.
-Not checked: a flash operation started on core 1, behaviour under load on core 1,
-directories, and files larger than a few lines.
+Directories (`mkdir`, `ls`, `cd`, `rm`, `rmdir`) were checked the same way, a file in a
+nested directory reads back after a reset.
+Not checked: a flash operation started on core 1, behaviour under load on core 1, and
+files larger than a few lines.
 
 ### 15a. Next
 
-- [ ] tsh file commands: there is `echo` (with `>` and `>>`) and `cat`. Missing: `ls`
-      (a stub in `ls.c`, not registered, reads the wrong impl struct), `rm`, `mkdir`,
-      `umount`. `fs_remove` and `fs_move` take the handle of an open file, where `rm`
-      and `mv` need to work on a path.
+- [ ] tsh file commands, see [src/modules/tsh/README.md](src/modules/tsh/README.md).
+      Missing: `mv` and `cp` (`fs_move` takes the handle of an open file, `mv` needs a
+      path version like `fs_remove_path`), `rm -r`, `touch`, more than one path per
+      command (a positional arg takes one word), wildcards. `ls` does not sort.
+- [ ] tsh sessions: there is one (`sh_local`), commands reach it with
+      `tsh_session_of(cmd)`. Planned: one session per stream, a user and login per
+      session, environment variables, mount points. The README has the rules that keep
+      this possible. `fs_t.cwd` is unused since the working directory moved into the
+      session: remove it.
+- [ ] The fs api reports "exists", "not empty", "not a directory" and "is a directory"
+      with borrowed codes (`CODE_DUPLICATE`, `CODE_INVALID_OPERATION`,
+      `CODE_INVALID_TYPE`, `CODE_INVALID_TARGET`). Give them codes of their own.
 - [ ] tsh keeps one `fs_t` per storage device (`file_systems[]`) and
       `fs_cmd_parse_lfs_config` initialises it again on every `mount` and `format`,
       which allocates a new `lfs_t` and a new handle table each time and forgets a
@@ -975,11 +998,6 @@ directories, and files larger than a few lines.
 - [ ] The cli writes LF and relies on the stream to send CR LF (`translate_crlf` of the
       UART, set by tsh). For a cli on any other stream this output translation should
       be an option of the cli writer or of the stream api.
-- [ ] `cli_reader` with `auto_update` polls from a timed function every frame. The
-      component log of [timed_funcs.c](src/os/sys/timed_funcs.c) (`__log`) is never
-      initialized, so every run of a timed function is logged as verbose/debug and a
-      per-frame function floods the log. tsh avoids it by calling `cli_reader_update()`
-      from `tsh_update()`. Give that log a threshold before using `auto_update`.
 - [ ] The stream printf (`npf_begin_stream`) used the size and write position of a
       stream as the end of the text. For a UART that is its 256-byte tx ring buffer, so
       lines to the cli and to the log were cut short whenever the ring's write position

@@ -66,6 +66,53 @@ code_t fs_cmd_get_mounted(cli_cmd_t *cmd, fs_t **out_fs) {
     return cli_cmd_fail(cmd, CODE_INVALID_STATE, "no file system is mounted. Mount one first, e.g.: mount -p 1");
 }
 
+static bool __any_mounted() {
+    for (int i = 0; i < BOARD_STORAGE_DEVICE_COUNT; i++) {
+        if (file_systems[i].is_mounted) {
+            return true;
+        }
+    }
+    return false;
+}
+
+code_t fs_cmd_resolve(cli_cmd_t *cmd, const char *path, fs_t **out_fs, char *out_path) {
+    try_fail(fs_cmd_get_mounted(cmd, out_fs));
+
+    code_t result = tsh_resolve_path(tsh_session_of(cmd), path, out_path);
+    if (FAILURE) {
+        return cli_cmd_fail(cmd, result, "%s: File name too long", path);
+    }
+    return CODE_SUCCESS;
+}
+
+code_t fs_cmd_fail_path(cli_cmd_t *cmd, code_t code, const char *what, const char *path) {
+    const char *reason = NULL;
+    switch (code) {
+        case CODE_NOT_FOUND: reason = "No such file or directory"; break;
+        case CODE_DUPLICATE: reason = "File exists"; break;
+        case CODE_INVALID_OPERATION: reason = "Directory not empty"; break;
+        case CODE_INVALID_TYPE: reason = "Not a directory"; break;
+        case CODE_INVALID_TARGET: reason = "Is a directory"; break;
+        case CODE_INVALID_PATH: reason = "File name too long"; break;
+        case CODE_OVERFLOW: reason = "No space left on device"; break;
+        default: break;
+    }
+
+    if (reason == NULL) {
+        // nothing a user can act on, the log has the details
+        return cli_cmd_fail(cmd, code, "%s%s'%s': failed (%s). See the log for details.", what != NULL ? what : "", what != NULL ? " " : "", path, code_to_string(code));
+    } else if (what != NULL) {
+        return cli_cmd_fail(cmd, code, "%s '%s': %s", what, path, reason);
+    }
+    return cli_cmd_fail(cmd, code, "%s: %s", path, reason);
+}
+
+void fs_cmd_mount_changed(cli_cmd_t *cmd) {
+    tsh_session_t *session = tsh_session_of(cmd);
+    tsh_session_set_cwd(session, "/");
+    tsh_session_update_prompt(session, __any_mounted());
+}
+
 const char *fs_cmd_partition_name(cli_cmd_t *cmd, index_t storage_device_index, index_t partition_index, char *buf, len_t buf_len) {
     if (storage_device_index < 0 || storage_device_index >= sys.board->storage_device_count ||
         partition_index < 0 || partition_index >= sys.board->storage_devices[storage_device_index].partition_count) {
@@ -84,6 +131,13 @@ static void __register_tsh_fs_cmds() {
     cli_cmd_register(&fs_blktest_cmd_info);
     cli_cmd_register(&fs_echo_cmd_info);
     cli_cmd_register(&fs_cat_cmd_info);
+    cli_cmd_register(&fs_ls_cmd_info);
+    cli_cmd_register(&fs_umount_cmd_info);
+    cli_cmd_register(&fs_pwd_cmd_info);
+    cli_cmd_register(&fs_cd_cmd_info);
+    cli_cmd_register(&fs_mkdir_cmd_info);
+    cli_cmd_register(&fs_rm_cmd_info);
+    cli_cmd_register(&fs_rmdir_cmd_info);
 }
 
 STARTUP_TASK(__register_tsh_fs_cmds, PRIORITY_MIN, NULL);

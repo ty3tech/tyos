@@ -431,7 +431,36 @@ fs_close(fs, file->hnd);
 - `fs_read` and `fs_write` take the offset in the file on every call. A file opened with
   `FS_FLAG_APPEND` ignores it and writes at its end.
 - The handle is only valid until `fs_close`. The `fs_desc_t` goes back to a pool then.
-- `fs_stat`, `fs_remove`, `fs_move`, `fs_mkdir` and directories are not checked yet.
+- `fs_stat` and `fs_move` are not checked yet.
+
+Directories and paths, checked on the Pico 2 through the tsh commands (`mkdir`, `ls`,
+`cd`, `rm`, `rmdir`), including after a reset:
+
+```c
+fs_mkdir(fs, "/a/b", true);                 // true: also creates /a, fine if it exists
+
+fs_dir_entry_t entry;                       // name, size, attrs
+fs_stat_path(fs, "/a/b", &entry);           // CODE_NOT_FOUND if there is no such path
+bool is_dir = has_flags(entry.attrs, FS_ATTR_DIRECTORY);
+
+fs_desc_t *dir;
+fs_open(fs, "/a", FS_FLAG_READ, &dir);
+while (fs_read_dir(fs, dir->hnd, &entry) == CODE_SUCCESS) { ... }   // CODE_NO_DATA at the end
+fs_close(fs, dir->hnd);
+
+fs_remove_path(fs, "/a/b");                 // a file or an empty directory
+```
+
+- **Every path is absolute.** The file system has no current directory. tsh keeps one per
+  session and resolves paths before it calls in here, see
+  [the tsh README](../../modules/tsh/README.md).
+- littlefs lists `.` and `..` as entries of every directory. Entries are not sorted.
+- `fs_remove(fs, hnd)` closes the handle and then removes the path. Before 2026-12-17 it
+  removed the path of a file that was still open in littlefs and leaked its handle.
+- How littlefs errors come back: exists `CODE_DUPLICATE`, directory not empty
+  `CODE_INVALID_OPERATION`, a file where a directory is needed `CODE_INVALID_TYPE`, a
+  directory where a file is needed `CODE_INVALID_TARGET`, no space `CODE_OVERFLOW`,
+  name too long `CODE_INVALID_PATH`. There are no codes of their own for these yet.
 
 At boot, with `CFG_IO_FS_AUTOMOUNT` set, `__initialize_fs` tries to mount littlefs on
 every partition.

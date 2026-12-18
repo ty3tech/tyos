@@ -17,10 +17,11 @@ static code_t __fs_cat_cmd_invoke(impl_t impl) {
     fs_cmd_cat_t *self = (fs_cmd_cat_t *)impl;
 
     fs_t *fs = NULL;
-    try_fail(fs_cmd_get_mounted(self->cmd, &fs));
+    char path[TSH_PATH_MAX + 1];
+    try_fail(fs_cmd_resolve(self->cmd, self->path, &fs, path));
 
     fs_desc_t *file = NULL;
-    code_t open_result = fs_open(fs, self->path, FS_FLAG_READ, &file);
+    code_t open_result = fs_open(fs, path, FS_FLAG_READ, &file);
     if (open_result == CODE_NOT_FOUND) {
         return cli_cmd_fail(self->cmd, open_result, "%s: No such file or directory", self->path);
     } else if (IS_FAILURE(open_result)) {

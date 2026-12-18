@@ -23,6 +23,7 @@ static code_t __fs_format_cmd_invoke(impl_t impl) {
     // a partition that mounts already holds a file system
     if (fs_mount(fs) == CODE_SUCCESS) {
         try_fail(fs_unmount(fs));
+        fs_cmd_mount_changed(cmd->cmd);
         if (!cmd->force) {
             return cli_cmd_fail(cmd->cmd, CODE_ACCESS_DENIED, "%s already holds an lfs file system. Use --force to erase it.", name);
         }

@@ -45,6 +45,8 @@ void fs_impl_init(fs_impl_t *self, fs_t *fs) {
     self->tell = NULL;
     self->flush = NULL;
     self->remove = NULL;
+    self->read_dir = NULL;
+    self->stat_path = NULL;
     self->stat = NULL;
     self->move = NULL;
     self->mkdir = NULL;
@@ -313,28 +315,75 @@ code_t fs_remove(fs_t *fs, fs_hnd_t file) {
         return error(CODE_NOT_FOUND, "fs_remove: file hnd %x not found", file);
     }
 
-    code_t result = fs->impl.remove(&fs->impl, file);
-    if (result == CODE_SUCCESS) {
-        if_try(hashtable_delete(&fs->tbl, file)) {
-            mem->free((void *)desc->path);
-            desc->path = NULL;
-            mem->free((void *)desc->name);
-            desc->name = NULL;
-            desc->hnd = NULL;
-            desc->size = 0;
-            desc->offset = 0;
-            desc->fs = NULL;
-            desc->impl = NULL;
-            desc->attrs = FS_ATTR_NONE;
-            desc->flags = 0;
-            pool_return(&__fs_desc_pool, desc);
-        } else {
-            return error(CODE_NOT_FOUND, "__lfs_impl_remove: failed to find file in table");
-        }
-    } else {
-        return error(result, "__lfs_impl_remove: failed to remove file hnd: %x", file);
+    // the path is needed after the close, which frees it with the descriptor
+    char *path = (char *)strlclone(desc->path, FS_NAME_MAX);
+    if (path == NULL) {
+        return error(CODE_ALLOC_FAIL, "fs_remove: failed to copy the path");
+    }
+
+    // a file is closed before it is removed: the file system must not be left with an
+    // open handle on something that is gone
+    code_t result = try(fs_close(fs, file));
+    if (!FAILURE) {
+        result = fs_remove_path(fs, path);
+    }
+    mem->free(path);
+    return result;
+}
+
+code_t fs_remove_path(fs_t *fs, const char *path) {
+    validate(fs != NULL);
+    validate(path != NULL);
+    validate(fs->impl.remove != NULL);
+
+    if (!fs->is_mounted) {
+        return error(CODE_INVALID_STATE, "fs_remove_path: file system is not mounted");
+    }
+
+    code_t result = fs->impl.remove(&fs->impl, path);
+    if (FAILURE) {
+        return error(result, "fs_remove_path: failed to remove %s", path);
     }
     return CODE_SUCCESS;
+}
+
+code_t fs_stat_path(fs_t *fs, const char *path, fs_dir_entry_t *out_entry) {
+    validate(fs != NULL);
+    validate(path != NULL);
+    validate(out_entry != NULL);
+    validate(fs->impl.stat_path != NULL);
+
+    if (!fs->is_mounted) {
+        return error(CODE_INVALID_STATE, "fs_stat_path: file system is not mounted");
+    }
+
+    // asking whether a path exists is normal use, so not found is not logged as an error
+    code_t result = fs->impl.stat_path(&fs->impl, path, out_entry);
+    if (FAILURE && result != CODE_NOT_FOUND) {
+        return error(result, "fs_stat_path: failed to stat %s", path);
+    }
+    return result;
+}
+
+code_t fs_read_dir(fs_t *fs, fs_hnd_t dir, fs_dir_entry_t *out_entry) {
+    validate(fs != NULL);
+    validate(dir != NULL);
+    validate(out_entry != NULL);
+    validate(fs->impl.read_dir != NULL);
+
+    fs_desc_t *desc = hashtable_get(&fs->tbl, dir);
+    if (desc == NULL) {
+        return error(CODE_NOT_FOUND, "fs_read_dir: hnd %x not found", dir);
+    }
+    if (!fs_is_dir(desc)) {
+        return error(CODE_INVALID_TYPE, "fs_read_dir: %s is not a directory", desc->path);
+    }
+
+    code_t result = fs->impl.read_dir(&fs->impl, dir, out_entry);
+    if (FAILURE) {
+        return error(result, "fs_read_dir: failed to read %s", desc->path);
+    }
+    return result;
 }
 
 code_t fs_move(fs_t *fs, fs_hnd_t hnd, const char *new_path) {
@@ -358,6 +407,10 @@ code_t fs_move(fs_t *fs, fs_hnd_t hnd, const char *new_path) {
 code_t fs_mkdir(fs_t *fs, const char *path, bool recursive) {
     validate(fs != NULL);
     validate(path != NULL);
+
+    if (!fs->is_mounted) {
+        return error(CODE_INVALID_STATE, "fs_mkdir: file system is not mounted");
+    }
 
     code_t result = fs->impl.mkdir(&fs->impl, path, recursive);
     if (result == CODE_SUCCESS) {
@@ -429,6 +482,18 @@ static code_t __translate_lfs_code(int lfs_code) {
             return CODE_ALLOC_FAIL;
         case LFS_ERR_NAMETOOLONG:
             return CODE_INVALID_PATH;
+        case LFS_ERR_EXIST:
+            return CODE_DUPLICATE;
+        case LFS_ERR_NOTEMPTY:
+            // a directory that still has entries can't be removed
+            return CODE_INVALID_OPERATION;
+        case LFS_ERR_NOTDIR:
+            // a part of the path that has to be a directory is a file
+            return CODE_INVALID_TYPE;
+        case LFS_ERR_ISDIR:
+            return CODE_INVALID_TARGET;
+        case LFS_ERR_NOSPC:
+            return CODE_OVERFLOW;
         default:
             // every lfs error is negative. a positive value is a count, not an error.
             return lfs_code < 0 ? CODE_ERROR : CODE_SUCCESS;
@@ -800,6 +865,13 @@ vlen_t __lfs_impl_write(fs_impl_t *self, fs_hnd_t file, const void *buf, len_t f
     return written;
 }
 
+static void __lfs_info_to_entry(const struct lfs_info *info, fs_dir_entry_t *out_entry) {
+    strncpy(out_entry->name, info->name, FS_NAME_MAX);
+    out_entry->name[FS_NAME_MAX] = '\0';
+    out_entry->attrs = (info->type == LFS_TYPE_DIR) ? FS_ATTR_DIRECTORY : FS_ATTR_NONE;
+    out_entry->size = (info->type == LFS_TYPE_DIR) ? 0 : info->size;
+}
+
 code_t __lfs_impl_mkdir(fs_impl_t *self, const char *path, bool recursive) {
     validate(self != NULL);
     validate(path != NULL);
@@ -809,12 +881,79 @@ code_t __lfs_impl_mkdir(fs_impl_t *self, const char *path, bool recursive) {
         return error(CODE_NULL_REF, "__lfs_impl_mkdir: lfs is NULL");
     }
 
-    code_t result = __translate_lfs_code(lfs_mkdir(lfs, path));
-    
-    if (FAILURE) {
-        return error(result, "__lfs_impl_mkdir: failed to create directory");
+    if (!recursive) {
+        // not logged here: that a path exists is for the caller to judge
+        return __translate_lfs_code(lfs_mkdir(lfs, path));
     }
 
+    // create every directory on the way, shortest first: "/a", "/a/b", "/a/b/c"
+    len_t len = strnlen(path, LFS_NAME_MAX * 4);
+    char *partial = mem->alloc(len + 1);
+    if (partial == NULL) {
+        return error(CODE_ALLOC_FAIL, "__lfs_impl_mkdir: failed to allocate the path");
+    }
+
+    code_t result = CODE_SUCCESS;
+    for (len_t i = 1; i <= len; i++) {
+        if (path[i] != '/' && path[i] != '\0') {
+            continue;
+        }
+        if (path[i - 1] == '/') {
+            // "//" or a slash at the end
+            continue;
+        }
+        memcpy(partial, path, i);
+        partial[i] = '\0';
+
+        int lfs_code = lfs_mkdir(lfs, partial);
+        if (lfs_code < 0 && lfs_code != LFS_ERR_EXIST) {
+            result = __translate_lfs_code(lfs_code);
+            break;
+        }
+    }
+    mem->free(partial);
+
+    return result;
+}
+
+static code_t __lfs_impl_read_dir(fs_impl_t *self, fs_hnd_t hnd, fs_dir_entry_t *out_entry) {
+    lfs_t *lfs = (lfs_t *)self->impl;
+    if (lfs == NULL) {
+        return error(CODE_NULL_REF, "__lfs_impl_read_dir: lfs is NULL");
+    }
+
+    fs_desc_t *desc = hashtable_get(&self->fs->tbl, hnd);
+    if (desc == NULL || desc->impl == NULL || !fs_is_dir(desc)) {
+        return error(CODE_NOT_FOUND, "__lfs_impl_read_dir: hnd %x is not an open directory", hnd);
+    }
+
+    // 1: got an entry, 0: end of the directory, negative: error
+    struct lfs_info info;
+    int lfs_code = lfs_dir_read(lfs, (lfs_dir_t *)desc->impl, &info);
+    if (lfs_code < 0) {
+        return error(__translate_lfs_code(lfs_code), "__lfs_impl_read_dir: lfs_dir_read failed with %d", lfs_code);
+    }
+    if (lfs_code == 0) {
+        return CODE_NO_DATA;
+    }
+
+    __lfs_info_to_entry(&info, out_entry);
+    return CODE_SUCCESS;
+}
+
+static code_t __lfs_impl_stat_path(fs_impl_t *self, const char *path, fs_dir_entry_t *out_entry) {
+    lfs_t *lfs = (lfs_t *)self->impl;
+    if (lfs == NULL) {
+        return error(CODE_NULL_REF, "__lfs_impl_stat_path: lfs is NULL");
+    }
+
+    struct lfs_info info;
+    int lfs_code = lfs_stat(lfs, path, &info);
+    if (lfs_code < 0) {
+        return __translate_lfs_code(lfs_code);
+    }
+
+    __lfs_info_to_entry(&info, out_entry);
     return CODE_SUCCESS;
 }
 
@@ -841,26 +980,17 @@ code_t __lfs_impl_move(fs_impl_t *self, fs_hnd_t hnd, const char *new_path) {
     return CODE_SUCCESS;
 }
 
-code_t __lfs_impl_remove(fs_impl_t *self, fs_hnd_t hnd) {
+code_t __lfs_impl_remove(fs_impl_t *self, const char *path) {
     validate(self != NULL);
-    validate(hnd != NULL);
-
-    fs_desc_t *file_desc = hashtable_get(&self->fs->tbl, hnd);
-    validate(file_desc != NULL);
-    validate(file_desc->fs == self->fs);
+    validate(path != NULL);
 
     lfs_t *lfs = (lfs_t *)self->impl;
     if (lfs == NULL) {
-        return error(CODE_NULL_REF, "__lfs_impl_rmdir: lfs is NULL");
+        return error(CODE_NULL_REF, "__lfs_impl_remove: lfs is NULL");
     }
 
-    code_t result = __translate_lfs_code(lfs_remove(lfs, file_desc->path));
-    
-    if (FAILURE) {
-        return error(result, "__lfs_impl_rmdir: failed to remove directory");
-    }
-
-    return CODE_SUCCESS;
+    // not logged here: not found and not empty are for the caller to judge
+    return __translate_lfs_code(lfs_remove(lfs, path));
 }
 
 static code_t __lfs_impl_mount(fs_impl_t *self) {
@@ -933,6 +1063,8 @@ static void __lfs_impl_dispose(fs_impl_t *self) {
     self->mkdir = NULL;
     self->move = NULL;
     self->remove = NULL;
+    self->read_dir = NULL;
+    self->stat_path = NULL;
     self->stat = NULL;
     self->seek = NULL;
     self->tell = NULL;
@@ -1048,6 +1180,8 @@ code_t fs_init_littlefs(fs_t *self, fs_config_t *fs_cfg) {
     self->impl.mkdir = __lfs_impl_mkdir;
     self->impl.move = __lfs_impl_move;
     self->impl.remove = __lfs_impl_remove;
+    self->impl.read_dir = __lfs_impl_read_dir;
+    self->impl.stat_path = __lfs_impl_stat_path;
     self->impl.dispose = __lfs_impl_dispose;
     self->impl.mount = __lfs_impl_mount;
     self->impl.unmount = __lfs_impl_unmount;

@@ -56,6 +56,18 @@ typedef struct __fs_desc {
     impl_t impl;
 } fs_desc_t;
 
+// longest name of one file or directory, without the terminator
+#define FS_NAME_MAX 255
+
+// one entry of a directory, or what fs_stat_path knows about a path
+typedef struct {
+    char name[FS_NAME_MAX + 1];
+    // size in bytes, 0 for a directory
+    len_t size;
+    // FS_ATTR_DIRECTORY for a directory
+    fs_attrs_t attrs;
+} fs_dir_entry_t;
+
 typedef struct __fs_impl {
     fs_t *fs;
     impl_t impl;
@@ -67,7 +79,11 @@ typedef struct __fs_impl {
     // read and write return the number of bytes, or a negative code_t
     vlen_t (*read)(fs_impl_t *self, fs_hnd_t file, void *buf, len_t file_offset, len_t size);
     vlen_t (*write)(fs_impl_t *self, fs_hnd_t file, const void *buf, len_t file_offset, len_t size);
-    code_t (*remove)(fs_impl_t *self, fs_hnd_t file);
+    // removes a file or an empty directory that is not open
+    code_t (*remove)(fs_impl_t *self, const char *path);
+    // next entry of an open directory. CODE_NO_DATA at the end.
+    code_t (*read_dir)(fs_impl_t *self, fs_hnd_t dir, fs_dir_entry_t *out_entry);
+    code_t (*stat_path)(fs_impl_t *self, const char *path, fs_dir_entry_t *out_entry);
     code_t (*stat)(fs_impl_t *self, fs_hnd_t file, fs_desc_t *out_file);
     code_t (*move)(fs_impl_t *self, fs_hnd_t hnd, const char *new_path);
     code_t (*mkdir)(fs_impl_t *self, const char *path, bool recursive);
@@ -139,8 +155,39 @@ vlen_t fs_read(fs_t *fs, fs_hnd_t file, void *buf, len_t file_offset, len_t size
  * @return the number of bytes written, or a negative code_t
  */
 vlen_t fs_write(fs_t *fs, fs_hnd_t file, const void *buf, len_t file_offset, len_t size);
+/**
+ * Close an open file or directory and remove it. The handle is gone afterwards, also
+ * when the remove fails.
+ */
 code_t fs_remove(fs_t *fs, fs_hnd_t file);
+/**
+ * Remove a file or an empty directory that is not open.
+ * @return CODE_NOT_FOUND if there is no such path, CODE_INVALID_OPERATION if it is a
+ *         directory that is not empty
+ */
+code_t fs_remove_path(fs_t *fs, const char *path);
+/**
+ * Name, size and type of what is at `path`, without opening it. Logs nothing when the
+ * path does not exist.
+ * @return CODE_NOT_FOUND if there is no such path
+ */
+code_t fs_stat_path(fs_t *fs, const char *path, fs_dir_entry_t *out_entry);
+/**
+ * Read the next entry of a directory opened with fs_open. The entries "." and ".." are
+ * part of the list if the file system has them (littlefs does).
+ * @return CODE_SUCCESS with an entry, CODE_NO_DATA (not a failure) at the end
+ */
+code_t fs_read_dir(fs_t *fs, fs_hnd_t dir, fs_dir_entry_t *out_entry);
 code_t fs_move(fs_t *fs, fs_hnd_t hnd, const char *new_path);
+/**
+ * Create a directory. With `recursive` the missing directories above it are created too,
+ * and a directory that already exists is not an error.
+ * @return CODE_DUPLICATE if the path exists (without `recursive`), CODE_NOT_FOUND if a
+ *         directory above it is missing (without `recursive`)
+ *
+ * All paths of this api are absolute ("/a/b"). A current directory is a matter of the
+ * caller, see tsh_resolve_path for the one of a tsh session.
+ */
 code_t fs_mkdir(fs_t *fs, const char *path, bool recursive);
 void fs_dispose(fs_t *fs);
 

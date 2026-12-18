@@ -76,7 +76,7 @@ code_t tsh_init() {
     
     cli_init(&sh_local.cli, &__cli_reader, &__cli_writer);
     sh_local.cli.echo = TSH_CLI_ECHO;
-    sh_local.cli.prompt = TSH_CLI_PROMPT;
+    tsh_session_init(&sh_local);
 
     // event_subscribe(&file_sys_tsh.cli_reader.on_receive, __cli_reader_receive_handler, &file_sys_tsh.cli_reader);
     // event_subscribe(&file_sys_tsh.cli_reader.on_cmd, __cli_reader_cmd_handler, &file_sys_tsh.cli_reader);
