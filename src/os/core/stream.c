@@ -217,7 +217,9 @@ WEAK code_t stream_init(stream_t *self, stream_config_t *cfg) {
     } else {
         stream_config_init(&self->cfg);
     }
-    self->owner = cfg->owner;
+    // not cfg->owner: cfg may be NULL
+    self->owner = self->cfg.owner;
+    self->close = NULL;
     self->input = NULL;
     self->output = NULL;
     self->begin_op = __stream_begin_op;
@@ -577,6 +579,18 @@ code_t stream_set_pos(stream_t *stream, stream_channel_t channel, len_t pos) {
     } else {
         return CODE_UNSUPPORTED;
     }
+}
+
+code_t stream_close(stream_t *stream) {
+    validate_not_null(stream);
+    if (stream->close == NULL) {
+        return CODE_UNSUPPORTED;
+    }
+    return stream->close(stream);
+}
+
+bool stream_is_ended(stream_t *stream) {
+    return stream != NULL && stream->state == STREAM_STATE_ENDED;
 }
 
 WEAK code_t stream_dispose(stream_t *stream) {

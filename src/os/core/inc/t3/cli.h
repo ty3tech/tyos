@@ -419,6 +419,12 @@ typedef struct __cli_reader {
     // the last byte was a CR that ended a line, a LF right after it belongs to it
     bool last_was_cr;
     bool prompt_shown;
+    // While this is set, the terminal belongs to something else than the command line (a
+    // program in the foreground): what is typed is written to this stream as it comes,
+    // no line editing, no commands, no prompt. See cli_reader_redirect_input.
+    stream_t *input_sink;
+    // Ctrl-C while the input is redirected. [sender] cli_reader_t*
+    event_t on_interrupt;
     cli_line_ending_t line_ending;
     bool auto_newline;
     bool auto_terminate;
@@ -516,6 +522,16 @@ void cli_writer_dispose(cli_writer_t *self);
 code_t cli_writer_create_log(cli_writer_t *self, icli_log_writer_t *log_writer, log_config_t *log_config);
 code_t cli_reader_init(cli_reader_t *self, stream_t *input_stream, cli_reader_config_t *config);
 code_t cli_reader_update(cli_reader_t *self);
+/**
+ * Hand the terminal to something else: from now on what is typed goes to @sink (echoed if
+ * the cli echoes) and no commands are read. Ctrl-C is not passed on, it emits
+ * `on_interrupt`. Bytes that do not fit in @sink are dropped.
+ */
+code_t cli_reader_redirect_input(cli_reader_t *self, stream_t *sink);
+/**
+ * Take the terminal back: commands are read again and the prompt is written.
+ */
+code_t cli_reader_release_input(cli_reader_t *self);
 code_t cli_reader_parse_msg(cli_reader_t *self, char *cmd, cli_msg_t *out_cmd);
 void cli_reader_dispose(cli_reader_t *self);
 

@@ -26,6 +26,9 @@ typedef enum {
     STREAM_STATE_WRITING,
     STREAM_STATE_ERROR,
     STREAM_STATE_DISPOSED,
+    // the writing side was closed and everything that was written has been read. no more
+    // data will ever come. see stream_is_ended. only streams that can be closed get here.
+    STREAM_STATE_ENDED,
 } stream_state_t;
 
 typedef enum {
@@ -176,6 +179,9 @@ typedef struct __stream {
     code_t(*flush)(struct __stream *stream);
     code_t(*erase)(struct __stream *stream, len_t pos, len_t size);
     code_t(*dispose)(struct __stream *stream);
+    // optional: the writer is done. readers get what is left and then the end of the
+    // stream. NULL for streams that have no end (a uart).
+    code_t(*close)(struct __stream *stream);
     impl_t impl;
     // TODO: add atomic support for stream operations to prevent race conditions when multiple threads are reading/writing to the same stream?
 #if OS_CAPS(CORE_ATOMIC)

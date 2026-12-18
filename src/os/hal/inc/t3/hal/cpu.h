@@ -155,10 +155,12 @@ typedef struct {
     bool is_locked;
 } async_lock_t;
 
-// supports prioritizable_i interface
+// supports prioritizable_i interface: `priority` has to be the first member, the list of
+// procs of a core is sorted with prioritizable_compare, which reads it from there. (`name`
+// was first for a while, and the list was sorted by a byte of that pointer.)
 typedef struct __proc {
-    char *name;
     priority_t priority;
+    char *name;
     proc_id_t id;
     cpu_core_t *cpu_core;
     proc_run_mode_t run_mode;
@@ -186,6 +188,14 @@ typedef struct __proc {
     code_t retval;
     proc_status_t status;
     ticks_t last_status_change;
+    // The standard streams: where the proc reads its input and writes its output and its
+    // error messages. Any of them can be NULL. A proc gets the ones of the proc that
+    // creates it unless it is given others (proc_config_t), so what a shell starts writes
+    // to the terminal of that shell. They belong to whoever set them, the proc only uses
+    // them. Logging (info(), error(), ...) does not go here.
+    struct __stream *in;
+    struct __stream *out;
+    struct __stream *err;
 #if OS_CAPS(CORE_EVENTS)
     // emitted once when the proc has ended, before it is disposed.
     // [sender] proc_t*, the exit code is in its retval. Subscriptions end with the proc.

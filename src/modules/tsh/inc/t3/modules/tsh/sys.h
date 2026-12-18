@@ -9,6 +9,8 @@
 typedef struct {
     cli_cmd_t *cmd;
     char *name;
+    // `run NAME &`
+    bool background;
 } sys_cmd_run_t;
 
 typedef struct {

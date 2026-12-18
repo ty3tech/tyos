@@ -30,6 +30,10 @@ typedef struct {
     // else is the code it exits with. without a handler a failed update ends the proc.
     proc_error_handler_t error_handler;
     proc_run_mode_t run_mode;
+    // standard streams. NULL: the one of the proc that calls proc_init, if there is one.
+    struct __stream *in;
+    struct __stream *out;
+    struct __stream *err;
     void *state;
     impl_t impl;
 } proc_config_t;
@@ -48,6 +52,9 @@ typedef struct {
     .dispose = NULL, \
     .error_handler = NULL, \
     .run_mode = PROC_RUN_MODE_ASYNCHRONOUS, \
+    .in = NULL, \
+    .out = NULL, \
+    .err = NULL, \
     .state = NULL, \
     .impl = NULL
 #define PROC_CONFIG(...) CONFIG(proc_config_t, PROC_CONFIG_DEFAULTS OPT_VARGS(__VA_ARGS__))
@@ -82,6 +89,21 @@ void proc_monitor(proc_t *self);
 code_t proc_monitor_async(proc_t *self);
 void proc_sleep(proc_t *self, ticks_t ticks);
 bool proc_is_active(proc_t *self);
+/*
+ * Output of a proc for whoever uses it, as opposed to the log. Written to its `out` (or
+ * `err`) stream. Without a stream nothing is written and CODE_UNHANDLED is returned,
+ * which is not a failure: a proc started at boot has no terminal.
+ */
+code_t proc_print(proc_t *self, const char *format, ...);
+code_t proc_println(proc_t *self, const char *format, ...);
+code_t proc_eprintln(proc_t *self, const char *format, ...);
+/**
+ * Read what is waiting on the `in` stream of a proc, without waiting for more.
+ * @return bytes read, 0 if there is nothing right now or no `in` stream. Use
+ *         proc_in_ended to tell "nothing yet" from "the input is over".
+ */
+vlen_t proc_read(proc_t *self, void *buf, len_t size);
+bool proc_in_ended(proc_t *self);
 code_t proc_yield();
 code_t proc_resume();
 

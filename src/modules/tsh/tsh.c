@@ -81,6 +81,13 @@ code_t tsh_init(module_t *self, module_reg_t *reg) {
     // event_subscribe(&file_sys_tsh.cli_reader.on_cmd, __cli_reader_cmd_handler, &file_sys_tsh.cli_reader);
     event_subscribe(&mod->cli_reader.on_unknown_msg, __cli_reader_unknown_handler, &mod->cli_reader);
     mod->cli_ready = true;
+
+    // what the shell starts gets the terminal as its output (a proc gets the streams of
+    // the proc that creates it). the shell has no `in`: the cli reader reads the terminal.
+    if (self->proc != NULL) {
+        self->proc->out = comm_stream;
+        self->proc->err = comm_stream;
+    }
     
     return CODE_SUCCESS;
 }

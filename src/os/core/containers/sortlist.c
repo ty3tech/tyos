@@ -189,7 +189,19 @@ code_t sortlist_add(sortlist_t *self, void *value) {
         .b = NULL,
         .datatype = self->base.base.item_type.datatype
     };
+
+    // a duplicate is the same value twice. two items that compare as equal (two procs of
+    // the same priority) are not duplicates: this used to reject the second one.
+    if (!self->allow_duplicates) {
+        for (linked_item_t *existing = self->base.head; existing != NULL; existing = existing->next) {
+            if (existing->base.value == value) {
+                return error(CODE_VALUE_EXISTS, "item already exists in sortlist and allow_duplicates is false");
+            }
+        }
+    }
     
+    // before the first item that sorts after it, so items that compare as equal keep the
+    // order they were added in
     while (item != NULL) {
         comparison.b = item->base.value;
         if (self->compare(&comparison) < 0) {
@@ -198,11 +210,6 @@ code_t sortlist_add(sortlist_t *self, void *value) {
                 return CODE_ALLOC_FAIL;
             }
             break;
-        } else if (self->compare(&comparison) == 0) {
-            if (!self->allow_duplicates) {
-                return error(CODE_VALUE_EXISTS, "item already exists in sortlist and allow_duplicates is false");
-            }
-            // item already exists, do not add it
         }
 
         if (item->next == NULL || item == self->base.tail) {

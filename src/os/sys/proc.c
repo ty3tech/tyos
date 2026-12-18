@@ -1,4 +1,5 @@
 #include "t3/sys/proc.h"
+#include "t3/core/stream.h"
 #include "t3/sys/scheduler.h"
 #include "t3/core/log.h"
 #include "t3/io/board.h"
@@ -49,6 +50,9 @@ static code_t __proc_reset(proc_t *self) {
     self->retval = CODE_IN_PROGRESS;
     self->status = PROC_STATUS_INIT;
     self->run_mode = PROC_RUN_MODE_ASYNCHRONOUS;
+    self->in = NULL;
+    self->out = NULL;
+    self->err = NULL;
     self->state = NULL;
     self->impl = NULL;
 
@@ -138,6 +142,15 @@ code_t proc_init(proc_t *self, proc_config_t *config) {
 #if OS_CAPS(CORE_EVENTS)
     event_init(&self->on_exit);
 #endif
+
+    // the standard streams come from the config, or from the proc that creates this one
+    proc_t *parent = PROC_CURRENT;
+    if (parent == self) {
+        parent = NULL;
+    }
+    self->in = config->in != NULL ? config->in : (parent != NULL ? parent->in : NULL);
+    self->out = config->out != NULL ? config->out : (parent != NULL ? parent->out : NULL);
+    self->err = config->err != NULL ? config->err : (parent != NULL ? parent->err : NULL);
     self->proc_error = config->error_handler;
     self->run_mode = config->run_mode;
     self->state = config->state;
@@ -475,6 +488,70 @@ code_t proc_resume() {
 
 // called to immediately stop the proc without waiting for the next update or proc_dispose. can be safely called by the proc
 // if it has already disposed itself, otherwise use proc_stop
+static code_t __proc_printv(stream_t *stream, bool newline, const char *format, va_list valist) {
+    if (stream == NULL) {
+        return CODE_UNHANDLED;
+    }
+    try_fail(stream_write_strv(stream, false, format, valist));
+    if (newline) {
+        // a terminal needs CR LF, the stream of a terminal adds the CR
+        try_fail(stream_write_str(stream, "\n", false));
+    }
+    return CODE_SUCCESS;
+}
+
+code_t proc_print(proc_t *self, const char *format, ...) {
+    validatec(self != NULL, CODE_NULL_REF);
+    va_list valist;
+    va_start(valist, format);
+    code_t result = __proc_printv(self->out, false, format, valist);
+    va_end(valist);
+    return result;
+}
+
+code_t proc_println(proc_t *self, const char *format, ...) {
+    validatec(self != NULL, CODE_NULL_REF);
+    va_list valist;
+    va_start(valist, format);
+    code_t result = __proc_printv(self->out, true, format, valist);
+    va_end(valist);
+    return result;
+}
+
+code_t proc_eprintln(proc_t *self, const char *format, ...) {
+    validatec(self != NULL, CODE_NULL_REF);
+    va_list valist;
+    va_start(valist, format);
+    code_t result = __proc_printv(self->err, true, format, valist);
+    va_end(valist);
+    return result;
+}
+
+vlen_t proc_read(proc_t *self, void *buf, len_t size) {
+    validatec(self != NULL, CODE_NULL_REF);
+    if (self->in == NULL || buf == NULL || size == 0) {
+        return 0;
+    }
+    if (!stream_can_read(self->in)) {
+        return 0;
+    }
+
+    // byte by byte: every stream has read_byte, and it never waits for more than is there
+    byte_t *dest = buf;
+    len_t n = 0;
+    while (n < size && self->in->can_read(self->in)) {
+        if (self->in->read_byte(self->in, dest + n) != CODE_SUCCESS) {
+            break;
+        }
+        n++;
+    }
+    return n;
+}
+
+bool proc_in_ended(proc_t *self) {
+    return self != NULL && self->in != NULL && stream_is_ended(self->in);
+}
+
 code_t proc_exit(proc_t *self, code_t exit_code) {
     if (self->status > PROC_STATUS_STOPPING) {
         return error(CODE_INVALID_STATE, "proc %x is already stopped", self->id);

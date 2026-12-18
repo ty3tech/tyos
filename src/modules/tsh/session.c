@@ -5,6 +5,9 @@
 
 void tsh_session_init(tsh_session_t *self) {
     strcpy(self->cwd, "/");
+    self->last_exit_code = CODE_SUCCESS;
+    self->fg_module = NULL;
+    pipe_stream_init(&self->fg_in, self->fg_in_buf, TSH_FG_INPUT_SIZE);
     self->session_start = get_ticks();
     self->last_received = 0;
     tsh_session_update_prompt(self, false);

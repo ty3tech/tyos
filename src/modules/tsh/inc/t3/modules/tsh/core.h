@@ -12,11 +12,15 @@
 #include "t3/io/fs.h"
 #include "t3/core/log.h"
 #include "t3/sys/kernel.h"
+#include "t3/sys/modules.h"
+#include "t3/core/pipe.h"
 
 
 // longest path a session works with, without the terminator
 #define TSH_PATH_MAX 255
 #define TSH_PROMPT_MAX 48
+// bytes that can be typed ahead of a program in the foreground
+#define TSH_FG_INPUT_SIZE 64
 
 /*
  * A session is one conversation with tsh: one cli (a terminal on some stream) and the
@@ -39,6 +43,11 @@ typedef struct {
     char prompt[TSH_PROMPT_MAX];
     // exit code of the last module started from this session that has ended
     code_t last_exit_code;
+    // The module in the foreground, or NULL. While there is one it has the terminal: what
+    // is typed goes into fg_in, which is its `in` stream, and Ctrl-C asks it to end.
+    struct __module *fg_module;
+    pipe_stream_t fg_in;
+    byte_t fg_in_buf[TSH_FG_INPUT_SIZE];
 } tsh_session_t;
 
 

@@ -155,8 +155,28 @@ Checked on the Pico 2 with tsh, see [the tsh README](../src/modules/tsh/README.m
 - tsh: `lsmod`, `run NAME`, `kill NAME`. `run` returns at once and the session is told
   when the module ends.
 
-Not there yet: arguments, streams, waiting for a module in the foreground, a second
-instance of the same module, cleanup of what a module allocated, loading from storage.
+**Standard streams, foreground and background (2026-12-18).** Checked on the Pico 2
+with the demo modules of tsh.
+
+- A process has `in`, `out` and `err` (`proc_t`), each a `stream_t *` or NULL. It gets
+  the ones of the process that creates it, unless its config or its creator sets others.
+  The streams belong to whoever set them.
+- `proc_println`, `proc_print`, `proc_eprintln` write to them, `proc_read` reads what is
+  waiting on `in` without waiting for more, `proc_in_ended` tells "nothing yet" from
+  "over". The log is separate and stays global.
+- A pipe (`pipe_stream_t`, [pipe.h](../src/os/core/inc/t3/core/pipe.h)): a stream that
+  one side writes and the other reads, with a fixed buffer. Nothing waits: a read
+  returns what is there, a write that does not fit as a whole writes nothing and returns
+  `CODE_INSUFFICIENT_SPACE` (not a failure, try again next update).
+- Streams can end: `stream_close` says nothing more will be written, and once the rest
+  has been read `stream_is_ended` is true. Only the pipe implements it so far.
+- tsh: `run NAME` puts the module in the foreground. Its `out` is the terminal, its `in`
+  is a pipe that the cli reader fills with what is typed, Ctrl-C asks it to end, and the
+  prompt comes back when it has ended. `run NAME &` runs it in the background with no
+  input.
+
+Not there yet: arguments, `|` between modules, a second instance of the same module,
+cleanup of what a module allocated, loading from storage.
 
 ## Survey: processes and the scheduler today
 
@@ -257,9 +277,11 @@ None of these looks like a deal-breaker. Roughly in the order they block things:
 4. **Cleanup on exit.** A program that leaks on every run is not acceptable. A heap
    region per loaded process would make cleanup one free (`mem` is pluggable). Open
    files, claimed pins and subscriptions need tracking per process.
-5. **End of stream.** A reader on a pipe has to learn that the writer is gone. Check
-   whether `stream_t` has a closed or end state.
+5. **End of stream.** A reader on a pipe has to learn that the writer is gone. Done for
+   the pipe: `stream_close`, `stream_is_ended`.
 6. **Back-pressure.** A write to a full pipe has to say "try again", not block or drop.
+   Done for the pipe as all-or-nothing writes. A partly written count needs `write` to
+   return a length, see TODO §16.
 7. **A stable interface.** Decide what goes into the function table, and hide the
    config-dependent structs behind it.
 8. **Startup hooks.** `STARTUP_TASK` relies on linker sections collected at build time.

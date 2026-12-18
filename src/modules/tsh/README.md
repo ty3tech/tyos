@@ -23,7 +23,7 @@ The shell of tyos: a terminal on a stream (UART1 on the rp2 today, see
 | `rm FILE` | Remove a file |
 | `blktest --force` | Destructive self test of raw storage |
 | `lsmod` | List the modules of the firmware and whether they run |
-| `run NAME`, `kill NAME` | Start a module, end a running one |
+| `run NAME [&]`, `kill NAME` | Start a module (in the background with `&`), end a running one |
 
 ## Modules as programs
 
@@ -40,17 +40,27 @@ hello            stopped   -     -
 [hello exited: CODE_SUCCESS]
 ```
 
-- `run` returns at once. The module runs as a process next to the shell, and the session
-  is told when it ends (`cli_notify`, which gives back the prompt and what was typed).
-  The exit code is kept in the session (`last_exit_code`).
+- `run NAME` puts the module in the foreground. It has the terminal until it ends: what
+  it writes to its `out` stream appears there, what is typed is its `in` stream, and
+  Ctrl-C asks it to end. Then the prompt comes back. Nothing is said when it ended with
+  `CODE_SUCCESS`, otherwise `NAME: exited with CODE_...`.
+- `run NAME &` puts it in the background: the prompt is back at once, the module has no
+  input, its output still goes to the terminal, and its end is reported when it happens
+  (`cli_notify`, which gives back the prompt and what was typed).
+- The exit code of the last one is kept in the session (`last_exit_code`).
+- How it is wired: the session has a pipe (`fg_in`). `run` makes it the `in` of the
+  process and tells the cli reader to write what is typed into it
+  (`cli_reader_redirect_input`). When the process ends, the reader takes the terminal
+  back (`cli_reader_release_input`).
 - `kill` asks a module to end. Its stop and dispose handlers run first. A shell can't
   kill itself.
 - A module is in the list when it was registered with `module_register`. One that sets
   `manual_start` does not run at boot.
-- [progs/demo.c](progs/demo.c) has three modules to try this with: `hello` ends itself
-  after three seconds, `crash` fails in its update, `idle` runs until it is killed.
-  They write to the log port, a module has no output stream of its own yet. They also
-  show how a module keeps its state in its instance (`self->impl`).
+- [progs/demo.c](progs/demo.c) has four modules to try this with: `hello` writes three
+  lines and ends itself, `crash` fails in its update, `idle` runs until it is killed or
+  gets Ctrl-C, `shout` writes back what it reads in capitals until a line with `q`. They
+  show how a module keeps its state in its instance (`self->impl`), writes with
+  `proc_println(self->proc, ...)` and reads with `proc_read`.
 
 ## Sessions
 

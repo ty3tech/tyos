@@ -1490,11 +1490,51 @@ static void __cli_reader_line(cli_reader_t *self) {
         }
     }
 
-    __cli_reader_prompt(self);
+    // a command may have handed the terminal to a program (cli_reader_redirect_input).
+    // the prompt comes back when the terminal does.
+    if (self->input_sink == NULL) {
+        __cli_reader_prompt(self);
+    }
+}
+
+// one received byte while the terminal belongs to a program in the foreground
+static void __cli_reader_input_redirected(cli_reader_t *self, byte_t c) {
+    if (c == __CHAR_CTRL_C) {
+        __cli_reader_echo(self, "^C", 2);
+        __cli_reader_echo_newline(self);
+        event_emit(&self->on_interrupt, self, NULL);
+        return;
+    }
+
+    // enter is sent on as a line feed, whatever the terminal sends for it
+    if (c == '\r') {
+        c = '\n';
+        self->last_was_cr = true;
+    } else if (c == '\n' && self->last_was_cr) {
+        self->last_was_cr = false;
+        return;
+    } else {
+        self->last_was_cr = false;
+    }
+
+    // a full sink drops the byte: nothing here may wait
+    if (stream_write(self->input_sink, &c, 1) != CODE_SUCCESS) {
+        return;
+    }
+    if (c == '\n') {
+        __cli_reader_echo_newline(self);
+    } else if (c >= 0x20 && c != __CHAR_DEL) {
+        __cli_reader_echo(self, (char *)&c, 1);
+    }
 }
 
 // handles one received byte
 static void __cli_reader_input(cli_reader_t *self, byte_t c) {
+    if (self->input_sink != NULL) {
+        __cli_reader_input_redirected(self, c);
+        return;
+    }
+
     // escape sequences (arrow keys, function keys, ...) are skipped: there is no cursor
     // movement or history yet, and their bytes must not end up in the line
     if (self->esc_state == __ESC_START) {
@@ -2119,6 +2159,26 @@ code_t cli_reader_parse_msg(cli_reader_t *self, char *cmd, cli_msg_t *out_cmd) {
     return CODE_SUCCESS;
 }
 
+code_t cli_reader_redirect_input(cli_reader_t *self, stream_t *sink) {
+    validate_not_null(self, sink);
+    self->line_len = 0;
+    self->esc_state = __ESC_NONE;
+    self->input_sink = sink;
+    return CODE_SUCCESS;
+}
+
+code_t cli_reader_release_input(cli_reader_t *self) {
+    validate_not_null(self);
+    if (self->input_sink == NULL) {
+        return CODE_NO_CHANGE;
+    }
+    self->input_sink = NULL;
+    self->line_len = 0;
+    self->esc_state = __ESC_NONE;
+    __cli_reader_prompt(self);
+    return CODE_SUCCESS;
+}
+
 code_t cli_reader_update(cli_reader_t *self) {
     validate(self != NULL);
     validate(self->stream != NULL);
@@ -2167,6 +2227,8 @@ code_t cli_reader_init(cli_reader_t *self, stream_t *input_stream, cli_reader_co
     self->esc_state = __ESC_NONE;
     self->last_was_cr = false;
     self->prompt_shown = false;
+    self->input_sink = NULL;
+    event_init(&self->on_interrupt);
 
     // the stream is polled once a frame, in task context. its interrupt (if it has one)
     // only buffers what it receives, nothing of the cli runs in there.
@@ -2296,8 +2358,11 @@ code_t cli_notify(cli_t *cli, const char *format, ...) {
     code_t result = __cli_printv(cli, true, format, valist);
     va_end(valist);
 
-    // and give the user their line back
+    // and give the user their line back, unless the terminal is with a program
     cli_reader_t *reader = cli->reader;
+    if (reader != NULL && reader->input_sink != NULL) {
+        return result;
+    }
     if (cli->prompt != NULL) {
         cli_put(cli, (void *)cli->prompt, strlen(cli->prompt));
     }

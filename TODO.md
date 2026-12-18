@@ -947,6 +947,17 @@ item of an expanded pool the same pointer, one past the end of the new block.
 Fixed 2026-12-14: the table printing was rewritten, `lsblk` fills its rows correctly, and
 the UART TX write waits for room, where it used to overwrite unsent bytes.
 
+- [ ] The list of procs of a core was not sorted by priority (fixed 2026-12-18).
+      It uses `prioritizable_compare`, which reads the priority from the first member of
+      the item, and `proc_t` had `name` first: the list was ordered by the low bits of a
+      name pointer. `sortlist_add` also called an item a duplicate when it *compared*
+      equal to one in the list, so two procs with the same sort key could not both be
+      added. With real priorities that would have been every second proc; with the name
+      pointers it was a rare collision, which is how it was found (`run shout` failed,
+      the three before it did not). Now `priority` is first in `proc_t`, a duplicate is
+      the same value twice, and items that compare equal keep the order they were added
+      in. `__task_compare` in the scheduler returns 1 for equal tasks to get around the
+      old rule: that can go.
 - [ ] `sortlist_t` keeps a count of its own next to the one of its base list.
       `sortlist_remove` and `sortlist_remove_at` did not update it, so the next
       `sortlist_add` failed its check ("count mismatch") although it had added the item.
@@ -957,7 +968,10 @@ the UART TX write waits for room, where it used to overwrite unsent bytes.
       one such call, `container_remove_all(&STATE->tasks.base.base, ...)` in the
       scheduler, now sets the count again after it (not run: nothing uses tasks in the
       tsh build). The real fix is to drop the second count, or to give the sortlist its
-      own remove-all.
+      own remove-all. The wider question (2026-12-18): a list that is built on another
+      one is not told when something acts on its base directly. Decide whether a base
+      container should notify what is built on it, or whether the base should not be
+      reachable from outside at all. Left alone unless it gets in the way again.
 - [ ] `bin_read` (the slice version) in wrap mode sets `pos = rem` after wrapping; it
       should be `size - rem`. `ring_buffer_write` calls `bin_write` once before its own
       size checks and again after, so the data is written twice.
@@ -1159,8 +1173,39 @@ The survey of processes and the scheduler is done (2026-12-18) and is in the pla
       nothing in that time, so that is not proven for it. If a test module turns out to
       return a failure from `update` in normal operation, give it an error handler or
       fix the return.
-- [ ] `run` does not wait: no foreground process, no arguments, and the module writes
-      to the log, not to the cli. Comes with the streams step below.
+- [x] Standard streams of a process, a pipe stream, end of stream, `run` in the
+      foreground and with `&` in the background, Ctrl-C. Done 2026-12-18, see "What is
+      built" in the plan.
+- [ ] Next: arguments for a module (`run NAME ARGS...`, the rest of the line as an
+      argument list, declared like command arguments so that help works), then `|`
+      between two modules. `|` needs the tsh line split into parts (the start of the
+      interpreter) and two things running at once.
+- [ ] **Stream `write` should return a `vlen_t`** (bytes written, or a negative code),
+      like the read functions do since they were changed. Today `write` and the
+      `stream_write*` helpers return a `code_t`, so a stream can't say "wrote 5 of 12".
+      The pipe works around it with all-or-nothing writes. Touches every stream
+      implementation (uart, spi, i2c, storage, bin, tcp, the capture stream of
+      `cli_table_test`) and the callers that pass the result on as a code. Do it as a
+      change of its own.
+- [ ] `module_t.get_comm_streams` is from the `sys/comm` work and has nothing to do with
+      the standard streams of a process (`proc_t.in/out/err`). It is stale: rename or
+      redesign it with `sys/comm` after v1. Left alone for now to keep changes small.
+- [ ] `bin_stream` ([bin.c](src/os/core/bin.c)) is a block of data with a position, not a
+      queue: reading does not consume, there is no empty or full. It stays what text,
+      json and http use. `bin_stream_init_from_rbuf` only plugs the reader and writer of
+      a ring buffer into those same functions and bypasses the ring buffer's own
+      read and write, so it does not behave as a ring (`can_read` stays true once
+      something was written). Nothing calls it: remove it, or rebuild it on
+      `pipe_stream`. Consider renaming `bin_stream` to `mem_stream`.
+- [ ] The pipe is not safe between cores or from an interrupt. Processes on different
+      cores can't be connected yet.
+- [ ] In the foreground the terminal is passed on byte by byte, with echo, without line
+      editing (no backspace). What is typed while a program runs goes to the program,
+      not to the next command line.
+- [ ] `stream_init` with a NULL config read `cfg->owner` through the NULL pointer (fixed
+      2026-12-18). It also sets `self->write = stream_write`, and `stream_write` calls
+      `stream->write`: a stream that sets neither `write` nor `write_byte` recurses
+      until the stack is gone.
 - [ ] `module_launch` has to be called on the core the module runs on. A module that
       asks for another core can't be launched from tsh yet.
 - [ ] A module has one static instance and one proc. A second run of the same module at

@@ -195,7 +195,11 @@ static void __module_attach_callback(timed_func_t *timer) {
         return;
     }
     if_not_try(__module_attach(module)) {
-        error(_os_code, "failed to hand module %s to the scheduler", debug_name_get(module));
+        // it will never run. end it the way a running module ends, so that whoever waits
+        // for it (a shell with it in the foreground) is told.
+        code_t attach_code = _os_code;
+        error(attach_code, "failed to hand module %s to the scheduler", debug_name_get(module));
+        try(proc_exit(module->proc, attach_code));
         module->state = MOD_STATE_ERROR;
     }
 }

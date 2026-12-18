@@ -55,3 +55,14 @@ code_t stream_fill_from(stream_t *stream, char c, len_t pos);
 code_t stream_fill_chunk(stream_t *stream, char c, len_t size);
 code_t stream_fill_chunk_at(stream_t *stream, char c, len_t pos, len_t size);
 code_t stream_dispose(stream_t *stream);
+/**
+ * Tell a stream that nothing more will be written to it. Its readers still get what is
+ * in it, then it is ended (stream_is_ended).
+ * @return CODE_UNSUPPORTED for a stream that can't be closed
+ */
+code_t stream_close(stream_t *stream);
+/**
+ * True once a closed stream has been read to its end: a read that returns 0 then means
+ * "there will never be more", not "nothing right now".
+ */
+bool stream_is_ended(stream_t *stream);
