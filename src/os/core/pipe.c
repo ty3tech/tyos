@@ -36,7 +36,7 @@ static code_t __pipe_write(stream_t *stream, void *pdata, len_t size) {
     pipe_stream_t *self = (pipe_stream_t *)stream;
     byte_t *src = pdata;
 
-    if (self->write_closed) {
+    if (self->write_closed || self->read_closed) {
         return CODE_STREAM_NOT_WRITABLE;
     }
     if (size > self->size) {
@@ -44,6 +44,7 @@ static code_t __pipe_write(stream_t *stream, void *pdata, len_t size) {
     }
     if (size > self->size - self->count) {
         // all or nothing, so that what one writer sends in one call stays together
+        self->refused += size;
         return CODE_INSUFFICIENT_SPACE;
     }
 
@@ -67,7 +68,7 @@ static bool __pipe_can_read(stream_t *stream) {
 
 static bool __pipe_can_write(stream_t *stream) {
     pipe_stream_t *self = (pipe_stream_t *)stream;
-    return !self->write_closed && self->count < self->size;
+    return !self->write_closed && !self->read_closed && self->count < self->size;
 }
 
 static bool __pipe_can_not(stream_t *stream) {
@@ -134,7 +135,16 @@ void pipe_stream_reset(pipe_stream_t *self) {
     self->head = 0;
     self->count = 0;
     self->write_closed = false;
+    self->read_closed = false;
+    self->refused = 0;
     self->stream.state = STREAM_STATE_IDLE;
+}
+
+void pipe_stream_close_read(pipe_stream_t *self) {
+    self->read_closed = true;
+    self->head = 0;
+    self->count = 0;
+    __pipe_update_state(self);
 }
 
 void pipe_stream_dispose(pipe_stream_t *self) {

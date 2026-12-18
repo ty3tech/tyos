@@ -151,6 +151,10 @@ code_t proc_init(proc_t *self, proc_config_t *config) {
     self->in = config->in != NULL ? config->in : (parent != NULL ? parent->in : NULL);
     self->out = config->out != NULL ? config->out : (parent != NULL ? parent->out : NULL);
     self->err = config->err != NULL ? config->err : (parent != NULL ? parent->err : NULL);
+    // not freed here: this may be memory that has never been a proc. they are freed
+    // when a proc ends.
+    self->argc = 0;
+    self->argv = NULL;
     self->proc_error = config->error_handler;
     self->run_mode = config->run_mode;
     self->state = config->state;
@@ -488,6 +492,51 @@ code_t proc_resume() {
 
 // called to immediately stop the proc without waiting for the next update or proc_dispose. can be safely called by the proc
 // if it has already disposed itself, otherwise use proc_stop
+static void __proc_free_args(proc_t *self) {
+    if (self->argv != NULL) {
+        for (int i = 0; i < self->argc; i++) {
+            if (self->argv[i] != NULL) {
+                FREE(self->argv[i]);
+            }
+        }
+        FREE(self->argv);
+    }
+    self->argv = NULL;
+    self->argc = 0;
+}
+
+code_t proc_set_args(proc_t *self, int argc, char **argv) {
+    validatec(self != NULL, CODE_NULL_REF);
+    __proc_free_args(self);
+    if (argc <= 0 || argv == NULL) {
+        return CODE_SUCCESS;
+    }
+
+    self->argv = MALLOC0(sizeof(char *) * argc);
+    if (self->argv == NULL) {
+        return error(CODE_ALLOC_FAIL, "proc_set_args: failed to allocate %d arguments", argc);
+    }
+    self->argc = argc;
+    for (int i = 0; i < argc; i++) {
+        const char *arg = argv[i] != NULL ? argv[i] : "";
+        len_t len = strlen(arg);
+        self->argv[i] = MALLOC(len + 1);
+        if (self->argv[i] == NULL) {
+            __proc_free_args(self);
+            return error(CODE_ALLOC_FAIL, "proc_set_args: failed to allocate argument %d", i);
+        }
+        memcpy(self->argv[i], arg, len + 1);
+    }
+    return CODE_SUCCESS;
+}
+
+const char *proc_arg(proc_t *self, int index, const char *def) {
+    if (self == NULL || index < 0 || index >= self->argc || self->argv == NULL) {
+        return def;
+    }
+    return self->argv[index];
+}
+
 static code_t __proc_printv(stream_t *stream, bool newline, const char *format, va_list valist) {
     if (stream == NULL) {
         return CODE_UNHANDLED;
@@ -582,6 +631,7 @@ code_t proc_exit(proc_t *self, code_t exit_code) {
 #endif
 
     try(__proc_try_dispose(self));
+    __proc_free_args(self);
 
     return hal_code;
 }
@@ -598,7 +648,8 @@ code_t proc_stop(proc_t *self) {
 
 code_t proc_request_exit(proc_t *self, code_t exit_code) {
     validatec(self != NULL, CODE_NULL_REF);
-    if (!proc_is_running(self)) {
+    // also a proc that is ready but has not been started yet: it is ended before it runs
+    if (self->status < PROC_STATUS_READY || self->status >= PROC_STATUS_STOPPED) {
         return error(CODE_INVALID_STATE, "proc %x is not running", self->id);
     }
     if (self->status >= PROC_STATUS_STOP_REQUESTED) {

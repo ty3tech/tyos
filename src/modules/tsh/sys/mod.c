@@ -1,19 +1,13 @@
 #include "t3/modules/tsh/sys.h"
 
 
-// lsmod        list the modules of this firmware and whether they run
-// run NAME     start a module in the foreground: it has the terminal until it ends
-// run NAME &   start a module in the background
-// kill NAME    end a running module
+// lsmod            list the modules of this firmware and whether they run
+// run NAME [&]     start a module, also when a command of the shell has the same name
+// kill NAME        end a running module
 //
-// A module is the program, see docs/runtime-modules.md. These commands work on the module
-// registry (t3/sys/modules.h).
-//
-// What a module writes to its `out` stream appears on the terminal of the session that
-// started it. In the foreground what is typed is its `in` stream and Ctrl-C asks it to
-// end. In the background it has no input, and its end is reported when it happens.
-
-static void __on_foreground_interrupt(event_args_t *eargs);
+// A module is the program, see docs/runtime-modules.md. A module is usually started by
+// typing its name, with arguments and pipes: that is in job.c. `run` is the same thing
+// for one module without arguments.
 
 static const char *__state_name(module_t *module) {
     switch (module->state) {
@@ -48,57 +42,12 @@ static code_t __sys_name_cmd_parse(cli_cmd_t *cmd, impl_t impl) {
         cli_cmd_get_str_opt(cmd, "background", NULL, &amp, NULL);
         if (amp != NULL) {
             if (strcmp(amp, "&") != 0) {
-                return cli_cmd_fail(cmd, CODE_INVALID_PARAM, "unexpected '%s' after the name. Arguments for a module are not supported yet.", amp);
+                return cli_cmd_fail(cmd, CODE_INVALID_PARAM, "unexpected '%s' after the name. To give a module arguments, type its name without run: %s %s", amp, self->name, amp);
             }
             self->background = true;
         }
     }
     return CODE_SUCCESS;
-}
-
-// a module that was started in the background has ended
-static void __on_background_exit(event_args_t *eargs) {
-    proc_t *proc = (proc_t *)eargs->sender;
-    tsh_session_t *session = (tsh_session_t *)eargs->state;
-    if (proc == NULL || session == NULL) {
-        return;
-    }
-    session->last_exit_code = proc->retval;
-    cli_notify(&session->cli, "[%s exited: %s]", proc->name, code_to_string(proc->retval));
-}
-
-// the module in the foreground has ended: the terminal goes back to the command line
-static void __on_foreground_exit(event_args_t *eargs) {
-    proc_t *proc = (proc_t *)eargs->sender;
-    tsh_session_t *session = (tsh_session_t *)eargs->state;
-    if (proc == NULL || session == NULL) {
-        return;
-    }
-    session->last_exit_code = proc->retval;
-    session->fg_module = NULL;
-
-    // nobody reads the input any more
-    stream_close(&session->fg_in.stream);
-    if (session->cli.reader != NULL) {
-        event_unsubscribe(&session->cli.reader->on_interrupt, __on_foreground_interrupt);
-    }
-
-    // like a shell: silence when all went well
-    if (proc->retval != CODE_SUCCESS) {
-        cli_println(&session->cli, "%s: exited with %s", proc->name, code_to_string(proc->retval));
-    }
-    if (session->cli.reader != NULL) {
-        cli_reader_release_input(session->cli.reader);
-    }
-}
-
-// Ctrl-C while a module is in the foreground
-static void __on_foreground_interrupt(event_args_t *eargs) {
-    tsh_session_t *session = (tsh_session_t *)eargs->state;
-    if (session != NULL && session->fg_module != NULL) {
-        // it is asked, not cut off: its stop and dispose handlers run
-        try(module_exit(session->fg_module, CODE_DISPOSED));
-    }
 }
 
 static code_t __sys_run_cmd_invoke(impl_t impl) {
@@ -108,34 +57,13 @@ static code_t __sys_run_cmd_invoke(impl_t impl) {
     module_t *module = NULL;
     try_fail(__find_module(self->cmd, self->name, &module));
 
-    if (module_is_loaded(module)) {
-        return cli_cmd_fail(self->cmd, CODE_INVALID_STATE, "%s: is already running", self->name);
-    }
-
-    code_t result = module_launch(module);
+    char *words[2] = { self->name, "&" };
+    code_t result = tsh_job_start(session, words, self->background ? 2 : 1, true);
     if (FAILURE) {
-        return cli_cmd_fail(self->cmd, result, "%s: failed to start (%s). See the log for details.", self->name, code_to_string(result));
+        // tsh_job_start has told the user
+        self->cmd->error_reported = true;
     }
-
-    // what it writes goes to the terminal of this session
-    proc_t *proc = module->proc;
-    proc->out = session->cli.writer != NULL ? session->cli.writer->stream : NULL;
-    proc->err = proc->out;
-
-    if (self->background || session->cli.reader == NULL) {
-        // no input: the terminal stays with the command line
-        proc->in = NULL;
-        try(event_subscribe(&proc->on_exit, __on_background_exit, session));
-        return CODE_SUCCESS;
-    }
-
-    // foreground: what is typed is the input of the module until it ends
-    pipe_stream_reset(&session->fg_in);
-    proc->in = &session->fg_in.stream;
-    session->fg_module = module;
-    try(event_subscribe(&proc->on_exit, __on_foreground_exit, session));
-    try(event_subscribe(&session->cli.reader->on_interrupt, __on_foreground_interrupt, session));
-    return cli_reader_redirect_input(session->cli.reader, &session->fg_in.stream);
+    return result;
 }
 
 static code_t __sys_kill_cmd_invoke(impl_t impl) {
@@ -196,7 +124,7 @@ const cli_cmd_info_t sys_run_cmd_info = {
     .name = "run",
     .description = "Start a module",
     .usage = "run NAME [&]",
-    .help = "Starts the module NAME of this firmware as a process. It has the terminal until it ends: what you type is its input, Ctrl-C asks it to end. With & it runs in the background: the prompt comes back at once and its end is reported when it happens. lsmod lists the modules.",
+    .help = "Starts the module NAME of this firmware as a process. It has the terminal until it ends: what you type is its input, Ctrl-C asks it to end. With & it runs in the background: the prompt comes back at once and its end is reported when it happens. lsmod lists the modules. A module is also started by typing its name, then it can have arguments and be joined to others with |.",
     .impl_size = sizeof(sys_cmd_run_t),
     .arg_count = 2,
     .args = {

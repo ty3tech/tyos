@@ -175,8 +175,32 @@ with the demo modules of tsh.
   prompt comes back when it has ended. `run NAME &` runs it in the background with no
   input.
 
-Not there yet: arguments, `|` between modules, a second instance of the same module,
-cleanup of what a module allocated, loading from storage.
+**Arguments, modules by name, and pipes (2026-12-18).** Checked on the Pico 2 with the
+demo modules of tsh: `hello 2`, a bad argument, `hello 2 | shout | count`,
+`echo "x" | count`, `cat c.txt | shout | count`, typed input through `shout | count`,
+Ctrl-C on a pipe, a reader that ends first (`hello 5 | crash`), a pipe in the
+background, and a command whose output is too big for the pipe (`help | count`).
+
+- A process has `argc` and `argv` (`proc_set_args`, `proc_arg`), copied for it and
+  freed when it ends. `argv[0]` is its name. A module can read them from `init` on.
+- `module_launch(module, opts)` takes the arguments and the three streams
+  (`module_launch_t`).
+- tsh starts a module when its name is typed: `hello 5`, `hello &`. Commands of the
+  shell are looked up first, then modules. This is where a search path for programs on
+  storage goes later.
+- Pipes: `hello | shout | count`. Each part gets a pipe as its `out` and the next part
+  gets it as its `in`. When a part ends its `out` pipe is closed, so the next part reads
+  the rest and then the end of its input. Its `in` pipe is closed for writing
+  (`pipe_stream_close_read`), so the part before it gets a failed write and ends.
+- The first part of a pipe may be a command of the shell (`ls | shout`). It runs to its
+  end at once with the pipe in the place of the terminal, so its whole output has to fit
+  in the pipe (512 bytes). What does not fit is counted and reported.
+- The cli has a `dispatch` hook that gets every line before the commands do, and
+  `cli_exec_msg` to run a line that is already split into words. tsh uses both.
+
+Not there yet: a second instance of the same module (`shout | shout`), arguments
+declared like command arguments, cleanup of what a module allocated, loading from
+storage.
 
 ## Survey: processes and the scheduler today
 

@@ -89,6 +89,15 @@ void proc_monitor(proc_t *self);
 code_t proc_monitor_async(proc_t *self);
 void proc_sleep(proc_t *self, ticks_t ticks);
 bool proc_is_active(proc_t *self);
+/**
+ * Give a proc its arguments. They are copied. Call it before the proc starts.
+ */
+code_t proc_set_args(proc_t *self, int argc, char **argv);
+/**
+ * Argument @index of a proc, or @def if it has fewer. Index 0 is its name.
+ */
+const char *proc_arg(proc_t *self, int index, const char *def);
+
 /*
  * Output of a proc for whoever uses it, as opposed to the log. Written to its `out` (or
  * `err`) stream. Without a stream nothing is written and CODE_UNHANDLED is returned,

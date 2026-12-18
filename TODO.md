@@ -1176,10 +1176,16 @@ The survey of processes and the scheduler is done (2026-12-18) and is in the pla
 - [x] Standard streams of a process, a pipe stream, end of stream, `run` in the
       foreground and with `&` in the background, Ctrl-C. Done 2026-12-18, see "What is
       built" in the plan.
-- [ ] Next: arguments for a module (`run NAME ARGS...`, the rest of the line as an
-      argument list, declared like command arguments so that help works), then `|`
-      between two modules. `|` needs the tsh line split into parts (the start of the
-      interpreter) and two things running at once.
+- [x] Arguments for a module, modules started by their name, and pipes between them.
+      Done and run on the board 2026-12-18, see "What is built" in the plan.
+- [ ] After that: arguments declared like command arguments, so that a module has
+      help and its arguments are checked. Today a module gets the raw words.
+- [ ] A command of the shell can only be the first part of a pipe, and its output has to
+      fit in the pipe, because commands run to their end in one go. Commands that write
+      a lot (`help`, a long `ls`) lose the rest, with a message. Goes away when commands
+      can be programs too.
+- [ ] `|`, `&`, `>` and `>>` only count as such with a space on each side: the line is
+      split at spaces and nothing else. Part of turning tsh into an interpreter.
 - [ ] **Stream `write` should return a `vlen_t`** (bytes written, or a negative code),
       like the read functions do since they were changed. Today `write` and the
       `stream_write*` helpers return a `code_t`, so a stream can't say "wrote 5 of 12".

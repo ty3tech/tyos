@@ -196,6 +196,10 @@ typedef struct __proc {
     struct __stream *in;
     struct __stream *out;
     struct __stream *err;
+    // The arguments the proc was started with, argv[0] is its name. Owned by the proc
+    // (proc_set_args copies them) and freed when it has ended. argc is 0 without any.
+    int argc;
+    char **argv;
 #if OS_CAPS(CORE_EVENTS)
     // emitted once when the proc has ended, before it is disposed.
     // [sender] proc_t*, the exit code is in its retval. Subscriptions end with the proc.

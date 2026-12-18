@@ -20,6 +20,8 @@
  *   pipe.
  * - The writer calls stream_close when it is done. Readers get what is left, after that
  *   stream_is_ended is true and reads return 0 for good.
+ * - When the reader is gone (pipe_stream_close_read), writes fail with
+ *   CODE_STREAM_NOT_WRITABLE. That is how a writer learns that nobody listens any more.
  * - Not safe between cores or from an interrupt: reader and writer must run on the same
  *   core in task context.
  */
@@ -32,13 +34,18 @@ typedef struct {
     len_t head;
     len_t count;
     bool write_closed;
+    bool read_closed;
     bool owns_buf;
+    // bytes of writes that were turned away because they did not fit, since the reset
+    len_t refused;
 } pipe_stream_t;
 
 /**
  * @buf: memory for the pipe, or NULL to allocate @size bytes
  */
 code_t pipe_stream_init(pipe_stream_t *self, void *buf, len_t size);
-// empty the pipe and open it again for writing
+// the reader is gone: what is in the pipe is dropped and writes fail from now on
+void pipe_stream_close_read(pipe_stream_t *self);
+// empty the pipe and open both ends again
 void pipe_stream_reset(pipe_stream_t *self);
 void pipe_stream_dispose(pipe_stream_t *self);

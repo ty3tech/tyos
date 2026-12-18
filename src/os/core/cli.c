@@ -1282,9 +1282,109 @@ static void __print_usage_hint(cli_t *cli, const cli_cmd_info_t *info) {
     cli_println(cli, "Try '%s --help' for more information.", info->name);
 }
 
-static void __cli_reader_process_queue(cli_reader_t *self) {
+// Runs one command line that has been split into its name and words: finds the command,
+// parses its arguments, invokes it, and tells the user on the cli when any of that fails.
+// The msg stays with the caller.
+// Returns the result of the command, or why it did not run.
+static code_t __cli_reader_exec_msg(cli_reader_t *self, cli_msg_t *msg) {
     cli_cmd_t *cmd = NULL;
     impl_t impl = NULL;
+    code_t result = CODE_SUCCESS;
+
+    event_emit(&self->on_msg, self, msg);
+
+    if (!self->auto_parse_cmds) {
+        return CODE_UNHANDLED;
+    }
+
+    cmd = pool_take(&__cli_cmd_pool);
+    if (cmd == NULL) {
+        return error(CODE_ALLOC_FAIL, "__cli_reader_exec_msg: failed to allocate cli_cmd");
+    }
+    
+    __cli_cmd_init(cmd, self->cli);
+
+    // what the user sees goes to the cli (cli_cmd_fail, cli_println), the
+    // details go to the log.
+    bool run = true;
+    const cli_cmd_info_t *known = hashtable_get(&__cli_cmd_reg, (char *)msg->name);
+
+    if (known != NULL && __msg_wants_help(msg)) {
+        // `<command> --help` or `<command> -h`: print the help, don't run it
+        cli_cmd_print_help(self->cli, known);
+        run = false;
+    } else if (IS_FAILURE(result = try(cli_cmd_parse(cmd, msg)))) {
+        run = false;
+        if (cmd->info == NULL) {
+            cli_println(self->cli, "%s: command not found. Type 'help' for a list of commands.", msg->name);
+            event_emit(&self->on_unknown_msg, self, msg);
+        } else {
+            if (!cmd->error_reported) {
+                cli_println(self->cli, "%s: invalid arguments", cmd->info->name);
+            }
+            __print_usage_hint(self->cli, cmd->info);
+            event_emit(&self->on_invalid_cmd, self, cmd);
+        }
+    } else {
+        // TODO: chance to cancel auto_invoke here in the return value of the event?                         
+        event_emit(&self->on_cmd, self, cmd);
+    }
+
+    if (run && self->auto_invoke_cmds) {
+        if (cmd->info->parse_cmd != NULL && cmd->info->invoke_cmd != NULL) {
+            impl = MALLOC0(cmd->info->impl_size > 0 ? cmd->info->impl_size : 4);
+
+            if (impl == NULL) {
+                result = error(CODE_ALLOC_FAIL, "cli_reader: failed to allocate impl for %s", cmd->info->name);
+                cli_println(self->cli, "%s: out of memory", cmd->info->name);
+            } else if (IS_FAILURE(result = try(cmd->info->parse_cmd(cmd, impl)))) {
+                // the command did not accept its arguments
+                if (!cmd->error_reported) {
+                    cli_println(self->cli, "%s: invalid arguments", cmd->info->name);
+                }
+                __print_usage_hint(self->cli, cmd->info);
+                event_emit(&self->on_invalid_cmd, self, cmd);
+            } else {
+                cmd->impl = impl;
+                result = try(cmd->info->invoke_cmd(impl));
+                if (IS_FAILURE(result) && !cmd->error_reported) {
+                    // the command failed without saying why on the cli
+                    cli_println(self->cli, "%s: failed (%s). See the log for details.", cmd->info->name, code_to_string(result));
+                }
+            }
+        } else {
+            result = error(CODE_INVALID_STATE, "__cli_reader_exec_msg: failed to invoke cmd: %s, parse_cmd or invoke_cmd not implemented", cmd->info->name);
+            cli_println(self->cli, "%s: command is not implemented", cmd->info->name);
+        }
+    }
+
+    if (impl != NULL) {
+        if (impl == cmd->impl) {
+            cmd->impl = NULL;
+        }
+        FREE(impl);
+    }
+    cli_cmd_dispose(cmd);
+    pool_return(&__cli_cmd_pool, cmd);
+
+    return result;
+}
+
+code_t cli_exec_msg(cli_t *cli, cli_msg_t *msg) {
+    validate_not_null(cli, msg);
+    validate(cli->reader != NULL);
+    validate(msg->name != NULL);
+    return __cli_reader_exec_msg(cli->reader, msg);
+}
+
+const cli_cmd_info_t *cli_cmd_find(const char *name) {
+    if (name == NULL) {
+        return NULL;
+    }
+    return hashtable_get(&__cli_cmd_reg, (char *)name);
+}
+
+static void __cli_reader_process_queue(cli_reader_t *self) {
     cli_msg_t *msg = NULL;
 
     // TODO: any response text should be routed through the CLI writer instead of using the basic logging calls
@@ -1307,100 +1407,18 @@ static void __cli_reader_process_queue(cli_reader_t *self) {
                 break;
             }
 
-            event_emit(&self->on_msg, self, msg);
-
-            if (self->auto_parse_cmds) {
-                cmd = pool_take(&__cli_cmd_pool);
-                if (cmd == NULL) {
-                    error(CODE_ALLOC_FAIL, "__cli_reader_process_queue: failed to allocate cli_cmd");
-                    break;
-                }
-                
-                __cli_cmd_init(cmd, self->cli);
-
-                // what the user sees goes to the cli (cli_cmd_fail, cli_println), the
-                // details go to the log.
-                bool run = true;
-                const cli_cmd_info_t *known = hashtable_get(&__cli_cmd_reg, (char *)msg->name);
-
-                if (known != NULL && __msg_wants_help(msg)) {
-                    // `<command> --help` or `<command> -h`: print the help, don't run it
-                    cli_cmd_print_help(self->cli, known);
-                    run = false;
-                } else if (IS_FAILURE(try(cli_cmd_parse(cmd, msg)))) {
-                    run = false;
-                    if (cmd->info == NULL) {
-                        cli_println(self->cli, "%s: command not found. Type 'help' for a list of commands.", msg->name);
-                        event_emit(&self->on_unknown_msg, self, msg);
-                    } else {
-                        if (!cmd->error_reported) {
-                            cli_println(self->cli, "%s: invalid arguments", cmd->info->name);
-                        }
-                        __print_usage_hint(self->cli, cmd->info);
-                        event_emit(&self->on_invalid_cmd, self, cmd);
-                    }
-                } else {
-                    // TODO: chance to cancel auto_invoke here in the return value of the event?                         
-                    event_emit(&self->on_cmd, self, cmd);
-                }
-
-                if (run && self->auto_invoke_cmds) {
-                    if (cmd->info->parse_cmd != NULL && cmd->info->invoke_cmd != NULL) {
-                        if (cmd->info->impl_size <= __MAX_CMD_IMPL_SIZE_STACK) {
-                            // TODO: use a stack buffer instead of heap for small impls?
-                            byte_t tmp[cmd->info->impl_size + 4];
-                            impl = (impl_t)tmp;
-                        } else {
-                            impl = MALLOC0(cmd->info->impl_size);
-                        }
-
-                        if (impl == NULL) {
-                            error(CODE_ALLOC_FAIL, "cli_reader: failed to allocate impl for %s", cmd->info->name);
-                            cli_println(self->cli, "%s: out of memory", cmd->info->name);
-                        } else if (IS_FAILURE(try(cmd->info->parse_cmd(cmd, impl)))) {
-                            // the command did not accept its arguments
-                            if (!cmd->error_reported) {
-                                cli_println(self->cli, "%s: invalid arguments", cmd->info->name);
-                            }
-                            __print_usage_hint(self->cli, cmd->info);
-                            event_emit(&self->on_invalid_cmd, self, cmd);
-                        } else {
-                            cmd->impl = impl;
-                            code_t invoke_result = try(cmd->info->invoke_cmd(impl));
-                            if (IS_FAILURE(invoke_result) && !cmd->error_reported) {
-                                // the command failed without saying why on the cli
-                                cli_println(self->cli, "%s: failed (%s). See the log for details.", cmd->info->name, code_to_string(invoke_result));
-                            }
-                        }
-                    } else {
-                        error(CODE_INVALID_STATE, "__cli_reader_process_queue: failed to invoke cmd: %s, parse_cmd or invoke_cmd not implemented", cmd->info->name);
-                        cli_println(self->cli, "%s: command is not implemented", cmd->info->name);
-                    }
-                }
+            // the owner of the cli gets the line first (a shell: pipes, programs that are
+            // not commands). CODE_UNHANDLED: not its business, it is a plain command.
+            code_t dispatched = CODE_UNHANDLED;
+            if (self->cli != NULL && self->cli->dispatch != NULL) {
+                dispatched = self->cli->dispatch(self->cli, msg);
+            }
+            if (dispatched == CODE_UNHANDLED) {
+                __cli_reader_exec_msg(self, msg);
             }
 
-            if (impl != NULL) {
-                if (cmd != NULL && impl == cmd->impl) {
-                    cmd->impl = NULL;
-                }
-                if (cmd != NULL && cmd->info != NULL) {
-                    // only skip free if we know that the impl is on the stack
-                    if (cmd->info->impl_size > __MAX_CMD_IMPL_SIZE_STACK) {
-                        FREE(impl);
-                    }
-                } else {
-                    // if unsure, try to free it
-                    TRY_FREE(impl);
-                }
-            }
-            if (msg != NULL) {
-                cli_msg_dispose(msg);
-                pool_return(&__cli_msg_pool, msg);
-            }
-            if (cmd != NULL) {
-                cli_cmd_dispose(cmd);
-                pool_return(&__cli_cmd_pool, cmd);
-            }
+            cli_msg_dispose(msg);
+            pool_return(&__cli_msg_pool, msg);
         }
     }
 }

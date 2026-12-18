@@ -75,6 +75,8 @@ code_t tsh_init(module_t *self, module_reg_t *reg) {
     
     cli_init(&mod->session->cli, &mod->cli_reader, &mod->cli_writer);
     sh_local.cli.echo = TSH_CLI_ECHO;
+    // lines with pipes, and modules called by their name, go through the session
+    sh_local.cli.dispatch = tsh_dispatch;
     tsh_session_init(&sh_local);
 
     // event_subscribe(&file_sys_tsh.cli_reader.on_receive, __cli_reader_receive_handler, &file_sys_tsh.cli_reader);

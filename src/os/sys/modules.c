@@ -205,7 +205,9 @@ static void __module_attach_callback(timed_func_t *timer) {
 }
 
 // load and init, without handing the proc to the scheduler
-static code_t __module_load_init(module_t *module, sys_t *sys, module_reg_t *reg) {
+static code_t __module_init(module_t *self, sys_t *sys, module_reg_t *reg, const module_launch_t *opts);
+
+static code_t __module_load_init(module_t *module, sys_t *sys, module_reg_t *reg, const module_launch_t *opts) {
     code_t result = CODE_UNHANDLED;
     module->sys = sys;
 
@@ -219,10 +221,10 @@ static code_t __module_load_init(module_t *module, sys_t *sys, module_reg_t *reg
         return error(result, "failed to load module %s", debug_name_get(module));
     }
 
-    return module_init(module, sys, reg);
+    return __module_init(module, sys, reg, opts);
 }
 
-code_t module_launch(module_t *self) {
+code_t module_launch(module_t *self, const module_launch_t *opts) {
     validate(self != NULL);
 
     module_reg_t *reg = __find_reg(self);
@@ -237,9 +239,16 @@ code_t module_launch(module_t *self) {
         return error(CODE_INVALID_STATE, "module_launch: the last run of module %s has not finished ending", debug_name_get(self));
     }
 
-    code_t result = __module_load_init(self, &sys, reg);
+    code_t result = __module_load_init(self, &sys, reg, opts);
     if (FAILURE) {
         self->state = MOD_STATE_ERROR;
+        if (self->proc != NULL) {
+            // the proc was set up but never handed to the scheduler: put it away, or the
+            // module would look like it is still ending and could not be launched again
+            proc_set_args(self->proc, 0, NULL);
+            self->proc->retval = result;
+            self->proc->status = PROC_STATUS_DISPOSED;
+        }
         return result;
     }
 
@@ -287,7 +296,7 @@ static void __load_module(void *value, index_t i, void *args) {
         // TODO: delayed loading
     }
 
-    code_t result = __module_load_init(module, sys, reg);
+    code_t result = __module_load_init(module, sys, reg, NULL);
     if (!FAILURE) {
         result = __module_attach(module);
     }
@@ -363,6 +372,10 @@ code_t start_registered_modules() {
 }
 
 code_t module_init(module_t *self, sys_t *sys, module_reg_t *reg) {
+    return __module_init(self, sys, reg, NULL);
+}
+
+static code_t __module_init(module_t *self, sys_t *sys, module_reg_t *reg, const module_launch_t *opts) {
     code_t result = CODE_UNHANDLED;
     self->sys = sys;
 
@@ -386,6 +399,11 @@ code_t module_init(module_t *self, sys_t *sys, module_reg_t *reg) {
     cfg.stop = __module_proc_stop;
     cfg.dispose = __module_proc_dispose;
     cfg.state = NULL;
+    if (opts != NULL) {
+        cfg.in = opts->in;
+        cfg.out = opts->out;
+        cfg.err = opts->err;
+    }
     cfg.target_cpu_core_num = reg->requested_core;
     cfg.impl = self;
 
@@ -399,6 +417,11 @@ code_t module_init(module_t *self, sys_t *sys, module_reg_t *reg) {
     }
 
     // the proc is handed to the scheduler by the caller, after init has succeeded
+
+    // before init, so that the module can read its arguments there
+    if (opts != NULL && opts->argc > 0) {
+        try_fail(proc_set_args(self->proc, opts->argc, opts->argv));
+    }
 
     if (self->init != NULL) {
         debug("initializing module %x", self->id);

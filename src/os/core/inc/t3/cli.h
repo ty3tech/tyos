@@ -473,6 +473,13 @@ typedef struct __cli {
     bool echo;
     // Printed when the cli is ready for the next line, e.g. "> ". NULL for none.
     const char *prompt;
+    // Optional: gets every command line before the commands do, split into its name and
+    // words. Return CODE_UNHANDLED to let it run as a plain command, anything else if the
+    // line was dealt with (also when that failed: say so on the cli). This is how a shell
+    // adds pipes and programs that are not registered commands.
+    code_t (*dispatch)(struct __cli *cli, cli_msg_t *msg);
+    // for whoever owns the cli
+    void *owner;
 } cli_t;
 
 
@@ -538,6 +545,15 @@ void cli_reader_dispose(cli_reader_t *self);
 void cli_msg_dispose(cli_msg_t *cmd);
 
 code_t cli_cmd_register(const cli_cmd_info_t *cmd_info);
+// the registered command with that name, or NULL
+const cli_cmd_info_t *cli_cmd_find(const char *name);
+/**
+ * Run a command line that is already split into its name and words, as if it had been
+ * typed: finds the command, parses its arguments, invokes it, and reports failures on the
+ * cli. The msg stays with the caller. Does not go through `dispatch`.
+ * @return the result of the command, or why it did not run
+ */
+code_t cli_exec_msg(cli_t *cli, cli_msg_t *msg);
 code_t cli_cmd_parse(cli_cmd_t *cmd, cli_msg_t *msg);
 code_t cli_cmd_get_arg(cli_cmd_t *cmd, const char *long_name, const char *short_name, void **out_value);
 code_t cli_cmd_get_str_opt(cli_cmd_t *cmd, const char *long_name, const char *short_name, char **out_value, char *def_value);

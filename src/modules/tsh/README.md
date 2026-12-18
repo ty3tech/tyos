@@ -23,7 +23,9 @@ The shell of tyos: a terminal on a stream (UART1 on the rp2 today, see
 | `rm FILE` | Remove a file |
 | `blktest --force` | Destructive self test of raw storage |
 | `lsmod` | List the modules of the firmware and whether they run |
-| `run NAME [&]`, `kill NAME` | Start a module (in the background with `&`), end a running one |
+| `NAME [ARGS...] [&]` | Start the module NAME, in the background with `&` |
+| `A \| B \| C` | Join modules with pipes. A may be a command of the shell |
+| `run NAME [&]`, `kill NAME` | Start a module (also when a command has that name), end a running one |
 
 ## Modules as programs
 
@@ -40,6 +42,15 @@ hello            stopped   -     -
 [hello exited: CODE_SUCCESS]
 ```
 
+- A module is started by typing its name, like a command: `hello 5`. Commands of the
+  shell are looked up first, then modules. The words after the name are its arguments
+  (`proc_arg(self->proc, 1, NULL)`).
+- `A | B` joins the output of A to the input of B, up to four parts. `|` needs a space
+  on each side. The first part may be a command of the shell: it runs to its end at
+  once, so its output has to fit in the pipe (`TSH_PIPE_SIZE`). The same module can't be
+  in a line twice yet.
+- A line is one job ([sys/job.c](sys/job.c)). In the foreground the job has the
+  terminal until all its parts have ended, and Ctrl-C asks all of them to end.
 - `run NAME` puts the module in the foreground. It has the terminal until it ends: what
   it writes to its `out` stream appears there, what is typed is its `in` stream, and
   Ctrl-C asks it to end. Then the prompt comes back. Nothing is said when it ended with
@@ -48,17 +59,19 @@ hello            stopped   -     -
   input, its output still goes to the terminal, and its end is reported when it happens
   (`cli_notify`, which gives back the prompt and what was typed).
 - The exit code of the last one is kept in the session (`last_exit_code`).
-- How it is wired: the session has a pipe (`fg_in`). `run` makes it the `in` of the
-  process and tells the cli reader to write what is typed into it
+- How it is wired: the job of the session has a pipe (`job.in`). It becomes the `in` of
+  the first part, and the cli reader is told to write what is typed into it
   (`cli_reader_redirect_input`). When the process ends, the reader takes the terminal
   back (`cli_reader_release_input`).
 - `kill` asks a module to end. Its stop and dispose handlers run first. A shell can't
   kill itself.
 - A module is in the list when it was registered with `module_register`. One that sets
   `manual_start` does not run at boot.
-- [progs/demo.c](progs/demo.c) has four modules to try this with: `hello` writes three
-  lines and ends itself, `crash` fails in its update, `idle` runs until it is killed or
-  gets Ctrl-C, `shout` writes back what it reads in capitals until a line with `q`. They
+- [progs/demo.c](progs/demo.c) has five modules to try this with: `hello [N]` writes N
+  lines (3 without N) and ends itself, `crash` fails in its update, `idle` runs until it
+  is killed or gets Ctrl-C, `shout` writes back what it reads in capitals until a line
+  with `q` or the end of its input, `count` reads to the end of its input and writes how
+  many lines and bytes it was. They
   show how a module keeps its state in its instance (`self->impl`), writes with
   `proc_println(self->proc, ...)` and reads with `proc_read`.
 

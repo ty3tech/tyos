@@ -128,12 +128,25 @@ const char *module_get_name(const module_reg_t *reg);
 struct __module *module_find(const char *name);
 // true from a successful launch until the module has ended
 bool module_is_loaded(struct __module *self);
+// What a module is launched with. Everything is optional.
+typedef struct {
+    // arguments, copied. argv[0] should be the name the module was called by. The module
+    // reads them with proc_arg(self->proc, i, def) from its init on.
+    int argc;
+    char **argv;
+    // standard streams of its process. NULL: the one of the calling process.
+    stream_t *in;
+    stream_t *out;
+    stream_t *err;
+} module_launch_t;
+
 /**
  * Start a registered module that is not running. Must be called in task context on the
  * core the module runs on (core 0 unless it asked for another).
+ * @opts: arguments and streams, or NULL
  * @return CODE_INVALID_STATE if it is already loaded, or the failure of its load or init
  */
-code_t module_launch(struct __module *self);
+code_t module_launch(struct __module *self, const module_launch_t *opts);
 /**
  * Ask a running module to end with an exit code. It ends on the next pass of the
  * scheduler, not inside this call.
