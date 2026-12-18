@@ -207,8 +207,13 @@ Vision: `t3_mod.yaml` is the single source of truth for a module, working like E
 yaml as the module's front end (components, IO requirements, config, resources), with C
 code-behind files implementing it. Caps are worked out automatically, never chosen by hand.
 
-- [ ] Archive or delete obsolete modules. Bring the rest onto the `tyos_mod_create`
-      template layout (see `tests/spi_loopback`).
+- [ ] Obsolete modules were removed on 2026-12-18 (`archive`, `digihell`, `menu`, `rando`,
+      `sensortive`, `examples/*`; they are in the git history). Kept: `tsh` and `tests/`.
+      Known to be worth keeping working, update these first: `tsh`, `tests/display_test`,
+      `tests/spi_loopback`, `tests/cli_table_test`. The other tests (`blink`,
+      `comm_rx_test`, `comm_tx_test`, `gui_test`, `rf_test`, `snx4_test`, `wifi`,
+      `unit_test`) are probably rotten: go through them, update or remove. Bring what
+      stays onto the `tyos_mod_create` template layout (see `tests/spi_loopback`).
 - [ ] Generate `caps.cmake` and `resx.cmake` from `t3_mod.yaml`, or drop them. They
       currently disagree: `display_test` lists 2 fonts in its yaml and 6 in CMake, and its
       caps lists differ. `IO_IRQ` is listed twice.
@@ -231,6 +236,12 @@ code-behind files implementing it. Caps are worked out automatically, never chos
       tests that need hardware or wiring are selected, whether results are also
       machine-readable for a script on the PC, and whether the same tests can be built
       for the PC.
+      Direction (2026-12-18): tests become "units", separate from what runs them, with
+      two runners: a text one (the idea behind `unit_test`) and a graphical one (what
+      `display_test` is). **Design it after processes v1 (§16), not before:** a test is
+      then a program with an exit code and a text stream, started by name from tsh or
+      from a runner, and the hosted port can run the ones that need no hardware on the
+      PC. Until then keep one module per test and only keep the four above working.
 - [ ] `tests/unit_test` no longer links: it calls `def_log()`, which is declared in
       `t3/core/log.h` but has no implementation (it is commented out in `log.c`).
       `def_log_stream()` is the same. A test that wants to write raw text next to the
@@ -1081,5 +1092,54 @@ files larger than a few lines.
       `part->fs`. The automount tries it on every partition, including the firmware
       (`ROM`) and `FSWAP` (no read permission, logs an error at every boot).
 - [ ] `fs_stat` assigns the result to its own parameter and returns nothing useful.
-      `fs_get_hnd` is a stub. Directory handles open and close but nothing reads them.
+      `fs_get_hnd` is a stub.
 - [ ] `__lfs_sync` does nothing, which is right while nothing below littlefs caches.
+
+---
+
+## 16. Runtime modules and processes
+
+The plan and the reasons are in [docs/runtime-modules.md](docs/runtime-modules.md):
+modules as executables on storage, started from tsh or from code, running as processes
+with exit codes and standard streams. Nothing is built yet. In the order to do it:
+
+The survey of processes and the scheduler is done (2026-12-18) and is in the plan,
+"Survey: processes and the scheduler today". v1 needs no context switch.
+
+- [ ] Module handlers get the instance as an argument (`update(self)`, not `update()`),
+      so that module state can leave global variables and a module can run more than
+      once (singleton as an option). Touches every module.
+- [ ] Keep a module registry after startup (today `__modreg` is freed once the modules
+      are loaded), with lookup by name.
+- [ ] One state machine for a running module: fold `module_state_t` into
+      `proc_status_t`, or define which one owns what.
+- [ ] End of a process: a way for `update` to say "done" with an exit code, an event or
+      a waiter that receives it, and a failed update that stops the process under the
+      scheduler too (today the result of `proc_update` is dropped there).
+- [ ] Then: start a compiled-in module by name from tsh, as a process with an exit code.
+      No loading from storage needed, it proves the lifecycle.
+- [ ] Smaller finds of the survey: `proc_stop_wait` can't work on the core the process
+      runs on; `__module_proc_init` calls `module_update`; `yield()` and `proc_sleep`
+      do not give the cpu to another process; `port_switch_context` clears the PendSV
+      pending bit where it should set it (§4).
+- [ ] Standard streams per process, pipes as ring-buffer streams, end of stream and
+      back-pressure in the stream api. Then `|`, `&&`, `$?`, foreground and background
+      in tsh, Ctrl-C stops the foreground process.
+- [ ] Cleanup on exit: a heap region per process, tracking of open files, claims and
+      subscriptions.
+- [ ] A way to get files onto the device (transfer over the terminal, or a host tool
+      that builds a littlefs image).
+- [ ] The function table: what is in it, versioning, opaque handles in place of
+      config-dependent structs.
+- [ ] The binary format and the host tool that builds it from an ELF. The loader: load
+      into RAM, relocate, run the startup hooks, start. PATH lookup in tsh.
+- [ ] Hosted port: tyos as a linux program for testing without hardware (main loop, log,
+      cli, time, memory, storage on a file). Depends on §2 and §3.
+- [ ] Later: run from storage, blocking programs, linking by name, memory protection,
+      signing, a bytecode VM.
+- [ ] Built on top, see "Built on top of this" in the plan: modules placed into a file
+      system image at build time, upload and install at run time; a supervisor that
+      starts and stops modules on triggers (device states); module arguments declared
+      like command arguments; tsh as an interpreter with scripts and a boot script;
+      links between devices (framing and channels over a stream, remote tsh, messages
+      on `sys/comm`, CAN as one transport).

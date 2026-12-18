@@ -22,6 +22,7 @@ more detailed documentation.
 | [Build system internals](build-system.md) | ✅ Describes the current build |
 | [Result codes (`code_t`)](result-codes.md) | Stub: where the codes are defined, adding one, their names, the error trace, and what the `try` macros log |
 | [cli_table](cli-table.md) | ✅ Describes the current code: cells, layout rules, styles, how a table is printed |
+| [Runtime modules and processes](runtime-modules.md) | Plan, nothing built: modules as executables on storage, processes with exit codes and standard streams, the binary format, a hosted linux port, the gaps |
 | Architecture: namespaces, layering rules, `common` vs `core` | Planned. See README "Framework layers" and TODO §2 |
 | Port guide: what a port provides, hooks, board yaml, adding a board | Planned. See README "Ports", TODO §3 and build-system §7 |
 | Module guide and `t3_mod.yaml` reference | Planned. See README "Modules" and TODO §6 |
