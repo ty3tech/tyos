@@ -37,6 +37,11 @@ into generic code either.
 - `tools/sh/build.sh` can report success when the compile failed. Check the output, or
   run `cmake --build build --target tyos; echo $?`.
 - CMake doesn't reconfigure when `tyos.env` changes. Delete `build/` after editing it.
+- Every `*.env` file in the repo root is loaded, in name order, and a later one overrides
+  `tyos.env`. Don't leave a second one there.
+- To build another module: change `INCLUDE_MODULES` in `tyos.env`, delete `build/`,
+  configure and build. Run a configure under `timeout`: a hang there has eaten all memory
+  before (TODO §1a).
 - Environment variables override `-D` cache values (`t3_find_var`).
 - `tools/sh/build_os.sh` rewrites two constants in `src/os/core/mem.c`. Don't commit that
   diff along with unrelated work.

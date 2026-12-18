@@ -21,10 +21,10 @@ typedef struct {
 extern spi_loopback_module_t spi_loopback_mod;
 
 
-code_t spi_loopback_init();
-code_t spi_loopback_get_streams(stream_t **send, stream_t **recv);
-code_t spi_loopback_start();
-code_t spi_loopback_enable(bool enabled);
-code_t spi_loopback_update();
-code_t spi_loopback_stop();
-code_t spi_loopback_dispose();
+code_t spi_loopback_init(module_t *self, module_reg_t *reg);
+code_t spi_loopback_get_streams(module_t *self, stream_t **send, stream_t **recv);
+code_t spi_loopback_start(module_t *self);
+code_t spi_loopback_enable(module_t *self, bool enabled);
+code_t spi_loopback_update(module_t *self);
+code_t spi_loopback_stop(module_t *self);
+code_t spi_loopback_dispose(module_t *self);

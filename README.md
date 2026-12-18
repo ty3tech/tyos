@@ -135,7 +135,9 @@ provides:
   This is the module's single source of truth.
 - **A `module_t`** with lifecycle callbacks (`load`, `init`, `start`, `update`, `stop`,
   `enable`, `dispose`) and optional typed hardware requirements (e.g. "one GPIO for the
-  LED"), so the module doesn't hard-code pins.
+  LED"), so the module doesn't hard-code pins. Every callback gets the module as its
+  first argument (`code_t update(module_t *self)`), and the module keeps its state in
+  the struct behind `self->impl`, not in global variables.
 - **The code that implements the behavior.**
 
 ```yaml

@@ -4,7 +4,7 @@
 static proc_t __module_proc = {0};
 
 
-static code_t __module_load() {
+static code_t __module_load(module_t *self) {
     // template_mod.base.sys will be initialized at this point and any additional loading can be done
     debug("loading template_module %x", template_mod.base.id);
     template_mod.base.impl = &template_mod;

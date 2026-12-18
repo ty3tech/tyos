@@ -22,6 +22,14 @@ permanent tracker. Move items into issues or a project board as they get picked 
 
 ### 1a. Small fixes (do first)
 
+- [ ] The shell tools and cmake find env files differently. `tools/sh/utils/env.sh`
+      searched the whole tree for `*.env`, and with more than one hit it never returned:
+      a `while` around the loop that collects them tested a directory with `-f`, so it
+      ran forever and grew until memory was gone (a configure hung at `post_config` for
+      20 minutes on 2026-12-18, set off by a second env file and then by a copy in
+      `__bak/`). Fixed: one pass, only the given directory, in name order, like
+      `load_env_files` in cmake. Still open: there are two loaders to keep in step, and
+      a later `*.env` file in the repo root silently overrides `tyos.env`.
 - [ ] **Stop reporting failed builds as successful.** `tools/sh/build.sh` and
       `build_os.sh` save cmake's output in `$(...)` and never check its exit code.
       `parse_build_output`, used by `build_os.sh`, only looks at memory usage, so a
@@ -1106,9 +1114,25 @@ with exit codes and standard streams. Nothing is built yet. In the order to do i
 The survey of processes and the scheduler is done (2026-12-18) and is in the plan,
 "Survey: processes and the scheduler today". v1 needs no context switch.
 
-- [ ] Module handlers get the instance as an argument (`update(self)`, not `update()`),
-      so that module state can leave global variables and a module can run more than
-      once (singleton as an option). Touches every module.
+- [x] Module handlers get the module as an argument (`update(module_t *self)`), done
+      2026-12-18 for `module_t`, `tsh`, `tests/display_test`, `tests/spi_loopback`,
+      `tests/cli_table_test` and the module template. tsh keeps its state in its
+      instance (`self->impl`).
+- [ ] State of the kept modules after the handler change (2026-12-18, each built from
+      a clean `build/` and flashed to the Pico 2): `tsh` works; `cli_table_test` passes
+      its 93 checks; `spi_loopback` builds, starts and sends, and every message fails
+      with "received 0 of N bytes", which is what missing jumper wires look like
+      (GPIO8/9 carry the tsh UART on the bench now): run it again with the wiring of
+      its README before trusting SPI; `display_test` builds and was seen drawing to the
+      display from its update loop with the debugger, but logged nothing on UART0 and
+      nobody looked at a display. `spi_loopback` also had a stale call,
+      `spi_master_init` with the device argument it no longer takes: fixed.
+- [ ] The other tests (§6) still have handlers without `self` and will not compile
+      until they are updated or removed. The three test modules above take `self` but
+      still keep their state in global variables: move it into the instance when a
+      module has to run more than once.
+- [ ] tsh still has one global session (`sh_local`), reached by `tsh_session_of` as a
+      fallback and by `fs_cmd_parse_lfs_config` directly.
 - [ ] Keep a module registry after startup (today `__modreg` is freed once the modules
       are loaded), with lookup by name.
 - [ ] One state machine for a running module: fold `module_state_t` into

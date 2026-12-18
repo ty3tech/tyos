@@ -146,7 +146,7 @@ static void __collect_rx() {
 }
 
 
-code_t spi_loopback_init() {
+code_t spi_loopback_init(module_t *self, module_reg_t *reg) {
     verbose("spi_loopback_init: initializing SPI loopback");
 
     serial_config_t config;
@@ -168,7 +168,7 @@ code_t spi_loopback_init() {
     try_fail(spi_slave_init(&__slave, spi_rx, &spi_rx->local_device, slave_cs, IO_PIN_ACTIVE_LOW, SPI_SLAVE_FLAG_NONE, "loopback_rx", &config));
 
     // 2. the master, and its view of the peripheral. this drives CS high (deselected).
-    try_fail(spi_master_init(&__master, spi_tx, &spi_tx->local_device, SPI_MASTER_FLAG_NONE, "loopback_tx"));
+    try_fail(spi_master_init(&__master, spi_tx, SPI_MASTER_FLAG_NONE, "loopback_tx"));
     try_fail(spi_device_init(&__target_device, spi_tx));
     try_fail(spi_slave_init(&__target, spi_tx, &__target_device, master_cs, IO_PIN_ACTIVE_LOW, SPI_SLAVE_FLAG_AUTO_SELECT, "loopback_target", &config));
     try_fail(spi_bus_activate_default(spi_tx));
@@ -192,7 +192,7 @@ code_t spi_loopback_init() {
     return CODE_SUCCESS;
 }
 
-code_t spi_loopback_get_streams(stream_t **send, stream_t **recv) {
+code_t spi_loopback_get_streams(module_t *self, stream_t **send, stream_t **recv) {
     // TODO: assign comm components to the provided stream refs
     *send = NULL;
     *recv = NULL;
@@ -200,14 +200,14 @@ code_t spi_loopback_get_streams(stream_t **send, stream_t **recv) {
     return CODE_UNIMPLEMENTED;
 }
 
-code_t spi_loopback_start() {
+code_t spi_loopback_start(module_t *self) {
     // TODO: called on first frame when the module should start functioning
     info("spi_loopback: starting. SPI0 (master) sends a random message to SPI1 (slave) twice a second");
     __send_test_data();
     return CODE_SUCCESS;
 }
 
-code_t spi_loopback_enable(bool enabled) {
+code_t spi_loopback_enable(module_t *self, bool enabled) {
     // TODO: called when the system is suspending or resuming the module
     // this is a good place to enable or disable any hardware components
     // or other resources that are not needed when the module is not running
@@ -216,7 +216,7 @@ code_t spi_loopback_enable(bool enabled) {
     return CODE_SUCCESS;
 }
 
-code_t spi_loopback_update() {
+code_t spi_loopback_update(module_t *self) {
     bool rate_elapsed = time_elapsed(last_send_time, get_ticks(), TIME_PREC_TICKS, TIME_PREC_S) > TX_RATE;
 
     if (awaiting_message) {
@@ -273,13 +273,13 @@ code_t spi_loopback_update() {
     return CODE_SUCCESS;
 }
 
-code_t spi_loopback_stop() {
+code_t spi_loopback_stop(module_t *self) {
     // TODO: called before the module is stopped, used to stop any running processes
     // but should leave the module in a state where it can be started again
     return CODE_SUCCESS;
 }
 
-code_t spi_loopback_dispose() {
+code_t spi_loopback_dispose(module_t *self) {
     // TODO: called before the module is unloaded, used to clean up any used resources
     return CODE_SUCCESS;
 }

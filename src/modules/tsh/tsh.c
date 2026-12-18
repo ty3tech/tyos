@@ -2,11 +2,7 @@
 #include "t3/io/uart.h"
 
 
-static cli_reader_t __cli_reader;
-static cli_writer_t __cli_writer;
 tsh_session_t sh_local;
-// set once the cli is set up, tsh_update() polls it from then on
-static bool __cli_ready = false;
 
 
 static code_t __init_uart_iface(stream_t **out_stream) {
@@ -50,7 +46,10 @@ static void __cli_reader_unknown_handler(event_args_t *eargs) {
     error(CODE_INVALID_ARGS, "received unknown cmd or msg: %s", msg->name);
 }
 
-code_t tsh_init() {
+code_t tsh_init(module_t *self, module_reg_t *reg) {
+    tsh_module_t *mod = (tsh_module_t *)self->impl;
+    mod->session = &sh_local;
+
     hashtable_config_t ht_cfg = HASHTABLE_CONFIG();
     ht_cfg.key_type = HASHTABLE_KEY_STR;
     ht_cfg.init_capacity = 8;
@@ -69,24 +68,24 @@ code_t tsh_init() {
     cli_cfg.auto_update = false;
     // terminals send CR for enter, scripts usually LF
     cli_cfg.line_ending = CLI_LINE_ENDING_ANY;
-    try_fail(cli_reader_init(&__cli_reader, comm_stream, &cli_cfg));
+    try_fail(cli_reader_init(&mod->cli_reader, comm_stream, &cli_cfg));
 
     cli_writer_config_t writer_cfg = CLI_WRITER_CONFIG();
-    try_fail(cli_writer_init(&__cli_writer, comm_stream, &writer_cfg));
+    try_fail(cli_writer_init(&mod->cli_writer, comm_stream, &writer_cfg));
     
-    cli_init(&sh_local.cli, &__cli_reader, &__cli_writer);
+    cli_init(&mod->session->cli, &mod->cli_reader, &mod->cli_writer);
     sh_local.cli.echo = TSH_CLI_ECHO;
     tsh_session_init(&sh_local);
 
     // event_subscribe(&file_sys_tsh.cli_reader.on_receive, __cli_reader_receive_handler, &file_sys_tsh.cli_reader);
     // event_subscribe(&file_sys_tsh.cli_reader.on_cmd, __cli_reader_cmd_handler, &file_sys_tsh.cli_reader);
-    event_subscribe(&__cli_reader.on_unknown_msg, __cli_reader_unknown_handler, &__cli_reader);
-    __cli_ready = true;
+    event_subscribe(&mod->cli_reader.on_unknown_msg, __cli_reader_unknown_handler, &mod->cli_reader);
+    mod->cli_ready = true;
     
     return CODE_SUCCESS;
 }
 
-code_t tsh_get_streams(stream_t **send, stream_t **recv) {
+code_t tsh_get_streams(module_t *self, stream_t **send, stream_t **recv) {
     // TODO: assign comm components to the provided stream refs
     *send = NULL;
     *recv = NULL;
@@ -94,12 +93,12 @@ code_t tsh_get_streams(stream_t **send, stream_t **recv) {
     return CODE_UNIMPLEMENTED;
 }
 
-code_t tsh_start() {
+code_t tsh_start(module_t *self) {
     // TODO: called on first frame when the module should start functioning
     return CODE_SUCCESS;
 }
 
-code_t tsh_enable(bool enabled) {
+code_t tsh_enable(module_t *self, bool enabled) {
     // TODO: called when the system is suspending or resuming the module
     // this is a good place to enable or disable any hardware components
     // or other resources that are not needed when the module is not running
@@ -108,22 +107,23 @@ code_t tsh_enable(bool enabled) {
     return CODE_SUCCESS;
 }
 
-code_t tsh_update() {
+code_t tsh_update(module_t *self) {
     // called every frame while the module is running. reads what was typed, echoes it
     // and runs the commands, all in task context.
-    if (__cli_ready) {
-        return cli_reader_update(&__cli_reader);
+    tsh_module_t *mod = (tsh_module_t *)self->impl;
+    if (mod->cli_ready) {
+        return cli_reader_update(&mod->cli_reader);
     }
     return CODE_SUCCESS;
 }
 
-code_t tsh_stop() {
+code_t tsh_stop(module_t *self) {
     // TODO: called before the module is stopped, used to stop any running processes 
     // but should leave the module in a state where it can be started again
     return CODE_SUCCESS;
 }
 
-code_t tsh_dispose() {
+code_t tsh_dispose(module_t *self) {
     // TODO: called before the module is unloaded, used to clean up any used resources
     return CODE_SUCCESS;
 }

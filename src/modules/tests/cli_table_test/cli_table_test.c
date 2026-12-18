@@ -316,7 +316,7 @@ static void __run_tests() {
 /*************
  ** Module  **
  *************/
-code_t cli_table_test_init() {
+code_t cli_table_test_init(module_t *self, module_reg_t *reg) {
     __capture_stream.write = __capture_write;
     __capture_stream.write_byte = __capture_write_byte;
     __capture_stream.can_write = __capture_can_write;
@@ -330,30 +330,30 @@ code_t cli_table_test_init() {
     return CODE_SUCCESS;
 }
 
-code_t cli_table_test_get_streams(stream_t **send, stream_t **recv) {
+code_t cli_table_test_get_streams(module_t *self, stream_t **send, stream_t **recv) {
     *send = NULL;
     *recv = NULL;
 
     return CODE_UNIMPLEMENTED;
 }
 
-code_t cli_table_test_start() {
+code_t cli_table_test_start(module_t *self) {
     __run_tests();
     return CODE_SUCCESS;
 }
 
-code_t cli_table_test_enable(bool enabled) {
+code_t cli_table_test_enable(module_t *self, bool enabled) {
     return CODE_SUCCESS;
 }
 
-code_t cli_table_test_update() {
+code_t cli_table_test_update(module_t *self) {
     return CODE_SUCCESS;
 }
 
-code_t cli_table_test_stop() {
+code_t cli_table_test_stop(module_t *self) {
     return CODE_SUCCESS;
 }
 
-code_t cli_table_test_dispose() {
+code_t cli_table_test_dispose(module_t *self) {
     return CODE_SUCCESS;
 }

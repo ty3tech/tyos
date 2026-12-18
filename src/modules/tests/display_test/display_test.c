@@ -208,7 +208,7 @@ static void __reset_tester(display_tester_t *tester) {
 
 
 
-code_t display_test_init() {
+code_t display_test_init(module_t *self, module_reg_t *reg) {
 #if CFG_MOD_ST7789_DIAG
     return st7789_diag_init();
 #endif
@@ -395,7 +395,7 @@ static void __on_test_completed(event_args_t *eargs) {
     try(__end_test(tester));
 }
 
-code_t display_test_start() {
+code_t display_test_start(module_t *self) {
 #if CFG_MOD_ST7789_DIAG
     return CODE_SUCCESS;
 #endif
@@ -431,7 +431,7 @@ code_t display_test_start() {
     }
 }
 
-code_t display_test_get_streams(stream_t **send, stream_t **recv) {
+code_t display_test_get_streams(module_t *self, stream_t **send, stream_t **recv) {
     // TODO: assign comm components to the provided stream refs
     send = NULL;
     recv = NULL;
@@ -441,7 +441,7 @@ code_t display_test_get_streams(stream_t **send, stream_t **recv) {
 
 static char __label_text_buf[32];
 
-code_t display_test_update() {
+code_t display_test_update(module_t *self) {
     if (!__is_enabled || __is_stopped) {
         return CODE_SUCCESS;
     }
@@ -550,13 +550,13 @@ code_t display_test_update() {
     return CODE_SUCCESS;
 }
 
-code_t display_test_enable(bool enabled) {
+code_t display_test_enable(module_t *self, bool enabled) {
     // TODO: display_test_enable
     __is_enabled = enabled;
     return CODE_SUCCESS;
 }
 
-code_t display_test_stop() {
+code_t display_test_stop(module_t *self) {
     // TODO: called before the module is unloaded, used to clean up any used resources
     __is_stopped = true;
 

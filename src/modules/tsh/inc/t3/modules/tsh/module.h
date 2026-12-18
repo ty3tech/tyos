@@ -20,18 +20,25 @@
 #define TSH_CLI_PROMPT "> "
 
 
+// The state of the module. Handlers get it through `self->impl`, not through a global.
 typedef struct {
     module_t base;
+    cli_reader_t cli_reader;
+    cli_writer_t cli_writer;
+    // set once the cli is set up, tsh_update() polls it from then on
+    bool cli_ready;
+    // the session of the local terminal
+    tsh_session_t *session;
 } tsh_module_t;
 
 
 extern tsh_module_t tsh;
 
 
-code_t tsh_init();
-code_t tsh_get_streams(stream_t **send, stream_t **recv);
-code_t tsh_start();
-code_t tsh_enable(bool enabled);
-code_t tsh_update();
-code_t tsh_stop();
-code_t tsh_dispose();
+code_t tsh_init(module_t *self, module_reg_t *reg);
+code_t tsh_get_streams(module_t *self, stream_t **send, stream_t **recv);
+code_t tsh_start(module_t *self);
+code_t tsh_enable(module_t *self, bool enabled);
+code_t tsh_update(module_t *self);
+code_t tsh_stop(module_t *self);
+code_t tsh_dispose(module_t *self);

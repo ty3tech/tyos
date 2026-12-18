@@ -4,7 +4,7 @@
 static proc_t __module_proc = {0};
 
 
-static code_t __module_load() {
+static code_t __module_load(module_t *self) {
     // spi_loopback_mod.base.sys will be initialized at this point and any additional loading can be done
     debug("loading spi_loopback_module %x", spi_loopback_mod.base.id);
     spi_loopback_mod.base.impl = &spi_loopback_mod;

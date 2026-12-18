@@ -175,9 +175,11 @@ anyone waiting for its exit code.
 
 ### Things that will get in the way
 
-1. **Module handlers take no argument** (`code_t (*update)()`). A module can only find
-   its state in global variables, so it is a singleton by construction. This is the first
-   thing to change for instances: the handlers need to receive the instance.
+1. **Module handlers took no argument** (`code_t (*update)()`). A module could only find
+   its state in global variables, so it was a singleton by construction. **Changed on
+   2026-12-18:** every handler gets `module_t *self`, and a module keeps its state in
+   the struct behind `self->impl`. A module object is still one static instance. Making
+   a second one at run time is the next part.
 2. **The module registry is freed after startup** (`load_registered_modules` disposes
    `__modreg`). After boot there is nothing to look a module up in by name.
 3. **Two state machines** for one thing: `module_state_t` and `proc_status_t` overlap

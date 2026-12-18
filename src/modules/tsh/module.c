@@ -2,7 +2,7 @@
 
 
 
-static code_t __module_load() {
+static code_t __module_load(module_t *self) {
     // tsh.base.sys will be initialized at this point and any additional loading can be done
     debug("loading tsh_module %x", tsh.base.id);
     tsh.base.impl = &tsh;

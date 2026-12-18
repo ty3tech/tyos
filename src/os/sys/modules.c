@@ -128,7 +128,7 @@ static void __load_module(void *value, index_t i, void *args) {
     } else {
         debug("loading module %s", debug_name_get(module));
 
-        result = module->load();
+        result = module->load(module);
     }
 
     if (FAILURE) {
@@ -252,7 +252,7 @@ code_t module_init(module_t *self, sys_t *sys, module_reg_t *reg) {
 
     if (self->init != NULL) {
         debug("initializing module %x", self->id);
-        result = self->init(reg);
+        result = self->init(self, reg);
 
         if (SUCCESS) {
             self->state = MOD_STATE_INITIALIZED;
@@ -277,7 +277,7 @@ code_t module_start(module_t *self) {
 
     if (self->start != NULL) {
         debug("starting module %x", self->id);
-        result = self->start();
+        result = self->start(self);
 
         if (SUCCESS) {
             self->state = MOD_STATE_IDLE;
@@ -309,7 +309,7 @@ code_t module_update(module_t *self) {
             // cpu_core_active_proc_set(self->proc->cpu_core, self->proc);
 #endif
             self->state = MOD_STATE_RUNNING;
-            code_t result = self->update();
+            code_t result = self->update(self);
             self->state = MOD_STATE_IDLE;
             return result;
         } else {
@@ -353,7 +353,7 @@ code_t module_stop(module_t *self) {
     if ((self->state == MOD_STATE_RUNNING) || (self->state == MOD_STATE_PAUSED)) {
         if (self->stop != NULL) {
             debug("stopping module %x", self->id);
-            result = self->stop();
+            result = self->stop(self);
 
             if (SUCCESS) {
                 self->state = MOD_STATE_HALTED;
@@ -375,7 +375,7 @@ code_t module_enable(module_t *self, bool enable) {
         if (self->state == MOD_STATE_DISABLED) {
             if (self->enable != NULL) {
                 debug("enabling module %x", self->id);
-                result = self->enable(true);
+                result = self->enable(self, true);
 
                 if (!FAILURE) {
                     self->state = MOD_STATE_IDLE;
@@ -392,7 +392,7 @@ code_t module_enable(module_t *self, bool enable) {
         if (self->state != MOD_STATE_DISABLED) {
             if (self->enable != NULL) {
                 debug("disabling module %x", self->id);
-                result = self->enable(false);
+                result = self->enable(self, false);
 
                 if (!FAILURE) {
                     self->state = MOD_STATE_DISABLED;
@@ -416,7 +416,7 @@ code_t module_dispose(module_t *self) {
     if (self->dispose != NULL) {
         debug("disposing module %x", self->id);
 
-        code_t result = self->dispose();
+        code_t result = self->dispose(self);
         
         if (!SUCCESS) {
             return error(result, "module %x failed to dispose with code: %i", self->id);
@@ -434,7 +434,7 @@ code_t module_get_comm_streams(module_t *self, stream_t **send, stream_t **recv)
     validate(self != NULL);
 
     if (self->get_comm_streams != NULL) {
-        code_t result = self->get_comm_streams(send, recv);
+        code_t result = self->get_comm_streams(self, send, recv);
 
         if (!SUCCESS) {
             warn("module %x failed to get comm streams with code: %i", self->id, result);

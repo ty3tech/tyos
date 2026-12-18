@@ -285,12 +285,12 @@ extern float elapsed_total;
 extern color_t fill_color;
 
 
-code_t display_test_init();
-code_t display_test_get_streams(stream_t **send, stream_t **recv);
-code_t display_test_start();
-code_t display_test_update();
-code_t display_test_stop();
-code_t display_test_enable(bool enabled);
+code_t display_test_init(module_t *self, module_reg_t *reg);
+code_t display_test_get_streams(module_t *self, stream_t **send, stream_t **recv);
+code_t display_test_start(module_t *self);
+code_t display_test_update(module_t *self);
+code_t display_test_stop(module_t *self);
+code_t display_test_enable(module_t *self, bool enabled);
 
 
 code_t flash_fill_test_init(display_tester_t *tester);

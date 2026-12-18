@@ -84,14 +84,17 @@ typedef struct __module {
     module_state_t state;
     module_requirement_t *requirements;
     proc_t *proc;
-    code_t(*load)();
-    code_t(*init)(module_reg_t *reg);
-    code_t(*start)();
-    code_t(*update)();
-    code_t(*stop)();
-    code_t(*enable)(bool enable);
-    code_t(*dispose)();
-    code_t(*get_comm_streams)(stream_t **send, stream_t **recv);
+    // Every handler gets the module it is called for, so that a module finds its state
+    // through `self` (usually `self->impl`) and not in global variables. That is what
+    // lets one module run as more than one instance later, see docs/runtime-modules.md.
+    code_t(*load)(struct __module *self);
+    code_t(*init)(struct __module *self, module_reg_t *reg);
+    code_t(*start)(struct __module *self);
+    code_t(*update)(struct __module *self);
+    code_t(*stop)(struct __module *self);
+    code_t(*enable)(struct __module *self, bool enable);
+    code_t(*dispose)(struct __module *self);
+    code_t(*get_comm_streams)(struct __module *self, stream_t **send, stream_t **recv);
 } module_t;
 
 

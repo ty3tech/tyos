@@ -2,7 +2,7 @@
 
 
 
-static code_t __module_load() {
+static code_t __module_load(module_t *self) {
     debug("loading display_test_module %x", display_test_mod.base.id);
     display_test_mod.base.impl = &display_test_mod;
     display_test_mod.base.init = &display_test_init;

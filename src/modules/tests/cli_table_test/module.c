@@ -1,7 +1,7 @@
 #include "t3/modules/cli_table_test/module.h"
 
 
-static code_t __module_load() {
+static code_t __module_load(module_t *self) {
     debug("loading cli_table_test_module %x", cli_table_test_mod.base.id);
     cli_table_test_mod.base.impl = &cli_table_test_mod;
     cli_table_test_mod.base.init = cli_table_test_init;
