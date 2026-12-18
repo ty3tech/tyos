@@ -198,9 +198,29 @@ background, and a command whose output is too big for the pipe (`help | count`).
 - The cli has a `dispatch` hook that gets every line before the commands do, and
   `cli_exec_msg` to run a line that is already split into words. tsh uses both.
 
+**Memory of a process: accounted, and its own memory freed on exit (2026-12-18).**
+Checked on the Pico 2 with tsh. Needs `TRACK_ALLOCS`, which is on now.
+
+- The tracking allocator (`alloc_os`) is the default again. Every allocation has a
+  header and an entry in a table, and now also an **owner**: the process that was
+  running when it was made (NULL for the system: before the scheduler runs, and in an
+  interrupt). The sys layer tells the allocator who is running through
+  `mem_set_owner_provider`, so core does not have to know what a process is.
+- `proc_alloc(proc, size)` is memory a process asks for itself. It is freed when the
+  process ends. A module that only uses this can't leak.
+- Everything else that was allocated while a process ran is only **counted** when it
+  ends, logged, shown by `lsmod`, and handed to the system. It is not freed: it may be
+  something the framework keeps on purpose (the `proc_t` of a module the shell started,
+  a mounted file system, a pool that grew).
+- tsh: `free` shows the heap in use, `lsmod` has a MEM column. The demo module `leak`
+  takes memory both ways: after `kill leak` its own 64-byte blocks are gone and its
+  100-byte blocks are reported as left behind.
+- What the numbers said on the first run: `hello | shout | count`, `ls` and `cat` run
+  twice left the heap at the same size, so nothing leaks on those paths.
+
 Not there yet: a second instance of the same module (`shout | shout`), arguments
-declared like command arguments, cleanup of what a module allocated, loading from
-storage.
+declared like command arguments, resources of a process (open files, claims,
+subscriptions) released on exit, loading from storage.
 
 ## Survey: processes and the scheduler today
 
@@ -313,6 +333,64 @@ None of these looks like a deal-breaker. Roughly in the order they block things:
 9. **No memory protection.** A faulty module takes the system down. The MPU of the M33
    could help later, and would change how calls into tyos are made.
 10. **Trust.** Whoever can write to the file system can run code. Signing is for later.
+
+## Memory: who owns it, and what keeps processes apart
+
+Thought through on 2026-12-18, nothing of it is built. Two questions that are easy to
+mix up.
+
+### Who owns an allocation (needed for cleanup on exit)
+
+Every allocation in tyos goes through the `mem` allocator table, so the framework can
+be in control. A loaded program has no other way to get memory at all: it only has the
+function table. Two ways to know what belongs to a process:
+
+| | Tag and track | A region per process |
+| --- | --- | --- |
+| How | One heap. Each allocation records the process that made it. On exit everything with that tag is freed. | The process gets one block at launch and an allocator that works inside it. On exit the block is freed. |
+| Needs | The tracking allocator that exists (`alloc_os`), plus an owner per allocation. | An allocator that can run on a given block. The C library's can't. TLSF is the usual choice on microcontrollers. |
+| Gives | Cleanup, a leak report per process, a quota by counting. | Cleanup in one step, a hard limit, no fragmentation of the system heap, and a contiguous block, which memory protection needs. |
+| Costs | A header per allocation and a walk at exit. No isolation. | The size has to be chosen at launch. |
+
+Plan: tag and track first, for compiled-in modules. A region per process for loaded
+programs, where the loader takes one block for code, data and heap anyway. **Tag and
+track is built, see "What is built".**
+
+The hard part is not the allocator, it is **memory the framework allocates while it
+works for a process** (a file descriptor, a subscription, a pool that grows). On unix
+the system call boundary settles it: the kernel allocates from its own heap. tyos has no
+boundary, it is one call stack. So:
+
+- What a process allocates for itself is charged to the process.
+- What the framework holds for a process is not memory of the process. It is a
+  **resource** with a way to release it (close the file, unsubscribe, release the
+  claim), kept in a list on the process and released on exit before the memory goes.
+- For loaded programs the function table is a natural boundary: a call through it
+  switches to the system allocator and back.
+- An allocation in an interrupt belongs to the system, whatever process was interrupted.
+- `mem` is one global pointer for both cores today. The current allocator has to be
+  found per core, through the current process.
+
+### What keeps one process out of another's memory
+
+Today: nothing, and nothing can without hardware. There is no MMU on these chips. What
+there is:
+
+- **The MPU** (RP2040 and RP2350 have one): a few regions with access rights, set again
+  on every context switch so that a process only reaches its own code, data and stack.
+  A stray access faults, and the kernel ends that process and carries on.
+- It needs, in this order: context switching with a stack per process; a contiguous
+  region per process; process code running unprivileged; and then **calls into the
+  kernel can't be plain function calls any more**, because kernel memory is out of
+  reach: they go through a trap (SVC). Peripherals are out of reach too, so drivers
+  stay on the kernel side.
+- Cheaper steps that catch mistakes without stopping an attacker: a stack limit
+  register per process (PSPLIM on the M33) to catch stack overflow, and guard words
+  around regions that are checked on free and on exit.
+- Ports differ. The ESP32 has its own mechanisms. No promise that every port can do it.
+
+So memory protection comes after context switching and with the trap interface, and the
+choice of a region per process for loaded programs is what keeps it possible.
 
 ## A hosted port (tyos as a linux program)
 

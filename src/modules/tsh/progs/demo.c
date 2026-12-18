@@ -8,6 +8,9 @@
 //   hello [N]   writes a line a second, N times (3 without N), then ends itself with
 //               CODE_SUCCESS
 //   count       reads its input to the end, then writes how many lines and bytes it was
+//   leak        every second takes 64 bytes with proc_alloc (its own, freed when it
+//               ends) and 100 bytes with MALLOC that it never frees, until it is killed.
+//               shows what is cleaned up after a module and what is only reported.
 //   crash   fails in its update after a second: the scheduler ends it with that code
 //   idle    runs until it is killed (or Ctrl-C in the foreground)
 //   shout   writes back what it reads from its input in capitals, until a line with
@@ -25,6 +28,7 @@
 #define DEMO_ID_IDLE 0x7473d003
 #define DEMO_ID_SHOUT 0x7473d004
 #define DEMO_ID_COUNT 0x7473d005
+#define DEMO_ID_LEAK 0x7473d006
 
 typedef enum {
     DEMO_HELLO,
@@ -32,6 +36,7 @@ typedef enum {
     DEMO_IDLE,
     DEMO_SHOUT,
     DEMO_COUNT,
+    DEMO_LEAK,
 } demo_kind_t;
 
 typedef struct {
@@ -157,6 +162,10 @@ static code_t __demo_update(module_t *self) {
         }
     } else if (demo->kind == DEMO_CRASH) {
         return error(CODE_OPERATION_FAIL, "crash: failing on purpose");
+    } else if (demo->kind == DEMO_LEAK) {
+        void *own = proc_alloc(self->proc, 64);
+        void *lost = MALLOC(100);
+        try_fail(proc_println(self->proc, "leak: took 64 bytes of its own (%p) and 100 it will not free (%p)", own, lost));
     }
     return CODE_SUCCESS;
 }
@@ -194,6 +203,7 @@ DEMO_MODULE(__crash, "crash", DEMO_ID_CRASH, DEMO_CRASH);
 DEMO_MODULE(__idle, "idle", DEMO_ID_IDLE, DEMO_IDLE);
 DEMO_MODULE(__shout, "shout", DEMO_ID_SHOUT, DEMO_SHOUT);
 DEMO_MODULE(__count, "count", DEMO_ID_COUNT, DEMO_COUNT);
+DEMO_MODULE(__leak, "leak", DEMO_ID_LEAK, DEMO_LEAK);
 
 static void __register_demo_modules(void *args) {
     module_register((module_reg_t){ .module = &__hello.base, .name = "hello", .manual_start = true });
@@ -201,6 +211,7 @@ static void __register_demo_modules(void *args) {
     module_register((module_reg_t){ .module = &__idle.base, .name = "idle", .manual_start = true });
     module_register((module_reg_t){ .module = &__shout.base, .name = "shout", .manual_start = true });
     module_register((module_reg_t){ .module = &__count.base, .name = "count", .manual_start = true });
+    module_register((module_reg_t){ .module = &__leak.base, .name = "leak", .manual_start = true });
 }
 
 STARTUP_TASK(__register_demo_modules, PRIORITY_MIN, NULL);

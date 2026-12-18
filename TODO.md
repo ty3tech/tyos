@@ -1178,6 +1178,28 @@ The survey of processes and the scheduler is done (2026-12-18) and is in the pla
       built" in the plan.
 - [x] Arguments for a module, modules started by their name, and pipes between them.
       Done and run on the board 2026-12-18, see "What is built" in the plan.
+- [x] Memory accounted to the running process, `proc_alloc` freed on exit, `free` and
+      the MEM column of `lsmod`. Done 2026-12-18.
+- [ ] `TRACK_ALLOCS` is 1 now (a `#define` in `src/common/inc/t3/mem.h`): make it a
+      config option. With it on, tsh and `cli_table_test` run clean; `spi_loopback`
+      builds; `display_test` builds and runs (268 allocations, 230 KB after start), not
+      looked at on a display. What it costs: 24 bytes of header and one entry in a hash
+      table for every allocation, and a table lookup on every free.
+- [ ] The table of allocations is one hash table for both cores, with no lock that is
+      known to work (see §12). Two cores allocating at the same time can corrupt it.
+      Not seen so far, core 1 does little. Needed before core 1 runs real work.
+- [ ] Resources of a process: open files, claims, event subscriptions and timed
+      functions are not released when a process ends. Keep a list of them on the proc,
+      each with a way to release it, and release them in `proc_exit` before the memory.
+- [ ] What is "left behind" by a process is only reported. Go through the framework
+      calls that allocate for good while a process runs (a pool that grows, a table
+      that grows) and decide for each: account it to the system, or tie it to a
+      resource of the process.
+- [ ] `__init_mem` returned early when `build_os.sh` had not written the two size
+      constants into `mem.c`, and left memory "initializing" for good, so `alloc_os`
+      was never usable in a plain cmake build. It carries on now. The constants are
+      still 0 in such a build: `mem_available`, and telling where a pointer lives, are
+      wrong then (§1, generated files).
 - [ ] After that: arguments declared like command arguments, so that a module has
       help and its arguments are checked. Today a module gets the raw words.
 - [ ] A command of the shell can only be the first part of a pipe, and its output has to

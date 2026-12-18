@@ -200,6 +200,11 @@ typedef struct __proc {
     // (proc_set_args copies them) and freed when it has ended. argc is 0 without any.
     int argc;
     char **argv;
+    // After the proc has ended: allocations that were made while it ran, were not its
+    // own (proc_alloc) and were still there. Either the framework keeps them for good
+    // reason or they leaked. See proc_exit.
+    uint32_t left_count;
+    uint32_t left_bytes;
 #if OS_CAPS(CORE_EVENTS)
     // emitted once when the proc has ended, before it is disposed.
     // [sender] proc_t*, the exit code is in its retval. Subscriptions end with the proc.

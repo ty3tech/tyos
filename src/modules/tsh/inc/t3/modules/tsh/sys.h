@@ -36,3 +36,4 @@ code_t tsh_dispatch(cli_t *cli, cli_msg_t *msg);
 extern const cli_cmd_info_t sys_run_cmd_info;
 extern const cli_cmd_info_t sys_kill_cmd_info;
 extern const cli_cmd_info_t sys_lsmod_cmd_info;
+extern const cli_cmd_info_t sys_free_cmd_info;

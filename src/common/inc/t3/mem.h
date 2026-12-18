@@ -5,7 +5,11 @@
 
 
 // TODO: need to move these to a config
-#define TRACK_ALLOCS 0
+// 1: every allocation of alloc_os gets a header and is kept in a table. That is what
+// knows who an allocation belongs to (mem_owner_stats, mem_free_owned) and what catches a
+// free of something that was never allocated. Costs the header and a table entry for
+// each allocation. 0: alloc_os is plain malloc and nothing is known about owners.
+#define TRACK_ALLOCS 1
 #define MEM_TRACK_CPU_CORE (HAL_CAPS(MULTICORE) && TRACK_ALLOCS && 0)
 #define TRACK_LARGEST_ALLOC 0
 #define MEMLOG_VERBOSE 0
@@ -49,7 +53,27 @@ typedef struct {
 #if MEM_TRACK_CPU_CORE
     inst_num_t cpu_core;
 #endif
+    // Who was running when this was allocated: what the owner provider said (the current
+    // process), NULL for the system. Used to account memory, not to free it.
+    void *owner;
+    // MEM_ALLOC_FLAG_*
+    uint32_t flags;
 } mem_alloc_t;
+
+// The owner asked for this memory for itself (mem_alloc_owned). It is freed with its
+// owner (mem_free_owned). Memory without this flag may be something the framework keeps
+// on behalf of the owner and must not be freed behind its back.
+#define MEM_ALLOC_FLAG_OWNED 0x01
+
+// what is allocated for one owner right now
+typedef struct {
+    // everything that was allocated while the owner was running
+    len_t count;
+    size_t bytes;
+    // the part of it that the owner asked for itself
+    len_t owned_count;
+    size_t owned_bytes;
+} mem_owner_stats_t;
 
 
 

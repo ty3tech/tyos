@@ -1,5 +1,6 @@
 #include "t3/sys/proc.h"
 #include "t3/core/stream.h"
+#include "t3/core/mem.h"
 #include "t3/sys/scheduler.h"
 #include "t3/core/log.h"
 #include "t3/io/board.h"
@@ -155,6 +156,8 @@ code_t proc_init(proc_t *self, proc_config_t *config) {
     // when a proc ends.
     self->argc = 0;
     self->argv = NULL;
+    self->left_count = 0;
+    self->left_bytes = 0;
     self->proc_error = config->error_handler;
     self->run_mode = config->run_mode;
     self->state = config->state;
@@ -492,6 +495,54 @@ code_t proc_resume() {
 
 // called to immediately stop the proc without waiting for the next update or proc_dispose. can be safely called by the proc
 // if it has already disposed itself, otherwise use proc_stop
+// who an allocation is accounted to: the proc that is running. an interrupt works for the
+// system, whatever it interrupted.
+static void *__mem_owner(void) {
+    cpu_core_t *core = CPU_CORE_CURRENT;
+    if (core == NULL || cpu_core_is_in_interrupt_context(core)) {
+        return NULL;
+    }
+    return core->active_proc;
+}
+
+void proc_install_mem_owner() {
+    mem_set_owner_provider(__mem_owner);
+}
+
+void *proc_alloc(proc_t *self, size_t size) {
+    if (self == NULL || size == 0) {
+        return NULL;
+    }
+    return mem_alloc_owned(self, size);
+}
+
+void proc_free(proc_t *self, void *ptr) {
+    if (ptr != NULL) {
+        FREE(ptr);
+    }
+}
+
+void proc_mem_stats(proc_t *self, mem_owner_stats_t *out_stats) {
+    mem_owner_stats(self, out_stats);
+}
+
+// the proc has ended: its own memory goes, and what else was allocated while it ran is
+// counted and handed to the system
+static void __proc_release_mem(proc_t *self) {
+    mem_owner_stats_t stats;
+    mem_owner_stats(self, &stats);
+
+    len_t freed = mem_free_owned(self);
+    self->left_count = stats.count - stats.owned_count;
+    self->left_bytes = stats.bytes - stats.owned_bytes;
+    mem_disown(self);
+
+    if (freed > 0 || self->left_count > 0) {
+        info("proc %x (%s) ended: freed %u allocations of its own (%u bytes). %u allocations (%u bytes) made while it ran are still there.",
+            self->id, self->name, (unsigned int)freed, (unsigned int)stats.owned_bytes, (unsigned int)self->left_count, (unsigned int)self->left_bytes);
+    }
+}
+
 static void __proc_free_args(proc_t *self) {
     if (self->argv != NULL) {
         for (int i = 0; i < self->argc; i++) {
@@ -632,6 +683,7 @@ code_t proc_exit(proc_t *self, code_t exit_code) {
 
     try(__proc_try_dispose(self));
     __proc_free_args(self);
+    __proc_release_mem(self);
 
     return hal_code;
 }

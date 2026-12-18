@@ -545,6 +545,9 @@ code_t sys_scheduler_init(sys_scheduler_t *self, cpu_core_t *core,
     validatecs(core != NULL, CODE_NULL_REF, "sys_scheduler_init: core is null");
     validatecsf(core->id < SYS_SCHEDULER_COUNT, CODE_INVALID_ID, "core id %d is out of range, max is %d", core->id, SYS_SCHEDULER_COUNT - 1);
 
+    // allocations are accounted to the proc that is running from here on
+    proc_install_mem_owner();
+
     self->id = core->id;
     self->status = SYS_SCHEDULER_STATUS_UNINITIALIZED;
     self->core = core;

@@ -15,8 +15,8 @@
 // .text
 // #define __STATIC_FLASH_ALLOCD 326788
 
-volatile static const size_t __STATIC_MEM_ALLOCD = 46444;
-volatile static const size_t __STATIC_FLASH_ALLOCD = 414124;
+volatile static const size_t __STATIC_MEM_ALLOCD = 0;
+volatile static const size_t __STATIC_FLASH_ALLOCD = 0;
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
 #define __BOARD_HEAP_START (BOARD_RAM_START + __STATIC_MEM_ALLOCD)
@@ -42,6 +42,9 @@ static len_t __alloc_stats_available(alloc_stats_t *stats);
 static void __alloc_stats_add(alloc_stats_t *stats, size_t allocd, size_t freed);
 static void __alloc_stats_update_frame(alloc_stats_t *stats);
 static void *__os_memset(void *dst, int value, size_t len);
+
+// says who is running, see mem_set_owner_provider
+static mem_owner_provider_t __owner_provider = NULL;
 
 static alloc_stats_t *__unlock_stats(const allocator_t *allocator) {
     return (alloc_stats_t *)allocator->stats;
@@ -225,6 +228,8 @@ static void __track_alloc(const allocator_t *allocator, mem_alloc_t *alloc, size
 #if MEM_TRACK_CPU_CORE
     alloc->cpu_core = hal_cpu_get_core_num();
 #endif
+    alloc->owner = __owner_provider != NULL ? __owner_provider() : NULL;
+    alloc->flags = 0;
 
     // tracked allocs are stored in a hashtable keyed by the addr of the mem_alloc struct,
     // not the user ptr
@@ -428,7 +433,7 @@ static bool __free_alloc(const allocator_t *allocator, usr_ptr_t usr_ptr, bool f
             mem_alloc_t *closest_alloc;
             size_t closest_dist = 0xFFFFFFFF;
             iterator_t itr;
-            hashtable_get_iterator(&__allocs, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD);
+            hashtable_get_iterator(&__allocs, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_DIR_FORWARD);
             while (iterator_next(&itr)) {
                 mem_alloc_t *existing = itr.current;
                 if (existing == NULL) {
@@ -856,7 +861,7 @@ static code_t __verify_mem_bounds_valid(mem_bounds_t *bounds, mem_alloc_t **out_
 #if TRACK_ALLOCS
     // if we get here, we are now looking in heap memory to ensure that the bounds fall within a valid alloc
     iterator_t it;
-    if_not_try(hashtable_get_iterator(&__allocs, &it, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD)) {
+    if_not_try(hashtable_get_iterator(&__allocs, &it, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_DIR_FORWARD)) {
         return false;
     }
     
@@ -1130,6 +1135,126 @@ static char *__os_strndup(const char *src, size_t size) {
 
 
 
+//======== OWNERS ========//
+void mem_set_owner_provider(mem_owner_provider_t provider) {
+    __owner_provider = provider;
+}
+
+void *mem_alloc_owned(void *owner, size_t size) {
+    void *ptr = alloc_os.alloc0(size);
+#if TRACK_ALLOCS
+    if (ptr != NULL) {
+        mem_alloc_t *alloc = ALLOC_PTR(ptr);
+        alloc->owner = owner;
+        alloc->flags |= MEM_ALLOC_FLAG_OWNED;
+    }
+#endif
+    return ptr;
+}
+
+void mem_owner_stats(void *owner, mem_owner_stats_t *out_stats) {
+    if (out_stats == NULL) {
+        return;
+    }
+    out_stats->count = 0;
+    out_stats->bytes = 0;
+    out_stats->owned_count = 0;
+    out_stats->owned_bytes = 0;
+#if TRACK_ALLOCS
+    if (!MEM_INITIALIZED) {
+        return;
+    }
+    iterator_t itr;
+    if (IS_FAILURE(hashtable_get_iterator(&__allocs, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_DIR_FORWARD))) {
+        return;
+    }
+    while (iterator_next(&itr)) {
+        mem_alloc_t *alloc = itr.current;
+        if (alloc == NULL || alloc->owner != owner) {
+            continue;
+        }
+        out_stats->count++;
+        out_stats->bytes += alloc->size;
+        if (alloc->flags & MEM_ALLOC_FLAG_OWNED) {
+            out_stats->owned_count++;
+            out_stats->owned_bytes += alloc->size;
+        }
+    }
+#endif
+}
+
+#if TRACK_ALLOCS
+// collects up to @max allocations of @owner. the table can't be changed while it is
+// walked, so they are gathered first and dealt with after.
+static len_t __collect_owned(void *owner, bool owned_only, mem_alloc_t **out, len_t max) {
+    len_t n = 0;
+    iterator_t itr;
+    if (IS_FAILURE(hashtable_get_iterator(&__allocs, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_DIR_FORWARD))) {
+        return 0;
+    }
+    while (n < max && iterator_next(&itr)) {
+        mem_alloc_t *alloc = itr.current;
+        if (alloc == NULL || alloc->owner != owner) {
+            continue;
+        }
+        if (owned_only && !(alloc->flags & MEM_ALLOC_FLAG_OWNED)) {
+            continue;
+        }
+        out[n++] = alloc;
+    }
+    return n;
+}
+#endif
+
+len_t mem_free_owned(void *owner) {
+    len_t freed = 0;
+#if TRACK_ALLOCS
+    if (owner == NULL || !MEM_INITIALIZED) {
+        return 0;
+    }
+    mem_alloc_t *batch[16];
+    len_t n;
+    while ((n = __collect_owned(owner, true, batch, 16)) > 0) {
+        for (len_t i = 0; i < n; i++) {
+            alloc_os.free(batch[i]->ptr);
+            freed++;
+        }
+    }
+#endif
+    return freed;
+}
+
+len_t mem_disown(void *owner) {
+    len_t count = 0;
+#if TRACK_ALLOCS
+    if (owner == NULL || !MEM_INITIALIZED) {
+        return 0;
+    }
+    mem_alloc_t *batch[16];
+    len_t n;
+    while ((n = __collect_owned(owner, false, batch, 16)) > 0) {
+        for (len_t i = 0; i < n; i++) {
+            batch[i]->owner = NULL;
+            batch[i]->flags &= ~MEM_ALLOC_FLAG_OWNED;
+            count++;
+        }
+    }
+#endif
+    return count;
+}
+
+void mem_usage(len_t *out_count, size_t *out_bytes) {
+    alloc_stats_t *stats = __unlock_stats(&alloc_os);
+    if (out_count != NULL) {
+        *out_count = stats->total.alloc_count - stats->total.free_count;
+    }
+    if (out_bytes != NULL) {
+        *out_bytes = stats->total.allocd - stats->total.freed;
+    }
+}
+
+
+
 //======== STATISTICS ========//
 void allocator_update_frame(const allocator_t *allocator, frame_t frame) {
 #if TRACK_ALLOCS
@@ -1314,7 +1439,9 @@ static void __init_mem(void *args) {
     if (__STATIC_MEM_ALLOCD == 0 || __STATIC_FLASH_ALLOCD == 0) {
 #warning "__STATIC_MEM_ALLOCD or __STATIC_FLASH_ALLOCD is 0, build may require re-compilation. mem location and type checking will not function properly."
         // fatal(CODE_INVALID_STATE, "!! static memory not calculated, build may require re-compilation");
-        return;
+        // carry on: the sizes are only needed to tell where a pointer lives and how much
+        // is free. returning here left the status at INITIALIZING for good, so memory
+        // never counted as initialized and alloc_os could not be used.
     }
 
 #if TRACK_ALLOCS
@@ -1343,12 +1470,15 @@ static void __init_mem(void *args) {
 
     hashtable_init(&__allocs, &config);
 #endif
-    // debug("mem initialized, using default allocator: alloc_os");
-    // mem_set_def_allocator(&alloc_os);
     __alloc_stats_init(__unlock_stats(&alloc_os));
     __alloc_stats_init(__unlock_stats(&alloc_std));
 
     __mem_init_status = INITIALIZATION_STATUS_INITIALIZED;
+
+#if TRACK_ALLOCS
+    // from here on everything that does not name an allocator is tracked
+    mem_set_def_allocator(&alloc_os);
+#endif
 }
 
 void init_mem() {

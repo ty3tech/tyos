@@ -57,3 +57,37 @@ size_t mem_bounds_get_len(mem_bounds_t *self);
 #if TRACK_ALLOCS
 array_t *mem_get_allocs();
 #endif
+
+/*
+ * Owners of memory. See "Memory" in docs/runtime-modules.md.
+ *
+ * With TRACK_ALLOCS every allocation records an owner: whatever the owner provider
+ * returns at that moment. The sys layer installs one that returns the running process
+ * (NULL in an interrupt and before the scheduler runs, which stands for the system).
+ * Without TRACK_ALLOCS these calls still work but know nothing: stats are empty and
+ * nothing is freed.
+ */
+typedef void *(*mem_owner_provider_t)(void);
+void mem_set_owner_provider(mem_owner_provider_t provider);
+/**
+ * Allocate zeroed memory that belongs to @owner and is freed with it by mem_free_owned.
+ * Free it earlier with the usual free.
+ */
+void *mem_alloc_owned(void *owner, size_t size);
+/**
+ * What is allocated for @owner right now.
+ */
+void mem_owner_stats(void *owner, mem_owner_stats_t *out_stats);
+/**
+ * Free everything @owner allocated with mem_alloc_owned and still holds.
+ * @return the number of allocations that were freed
+ */
+len_t mem_free_owned(void *owner);
+/**
+ * Hand what is left of @owner to the system: allocations that were made while it ran and
+ * are still there get no owner. Call it when the owner is gone, after mem_free_owned.
+ * @return the number of allocations
+ */
+len_t mem_disown(void *owner);
+// allocations and bytes that are live in the tracked allocator
+void mem_usage(len_t *out_count, size_t *out_bytes);

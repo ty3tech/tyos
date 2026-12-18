@@ -89,6 +89,24 @@ void proc_monitor(proc_t *self);
 code_t proc_monitor_async(proc_t *self);
 void proc_sleep(proc_t *self, ticks_t ticks);
 bool proc_is_active(proc_t *self);
+/*
+ * Memory of a proc. See "Memory" in docs/runtime-modules.md. Needs TRACK_ALLOCS, without
+ * it proc_alloc is a plain allocation and nothing is freed or counted on exit.
+ */
+/**
+ * Allocate zeroed memory that belongs to the proc. It is freed when the proc ends, so a
+ * proc that only uses this can't leak. Free it earlier with proc_free.
+ */
+void *proc_alloc(proc_t *self, size_t size);
+void proc_free(proc_t *self, void *ptr);
+/**
+ * What is allocated right now that was allocated while this proc was running: its own
+ * memory, and what the framework allocated in calls the proc made.
+ */
+void proc_mem_stats(proc_t *self, mem_owner_stats_t *out_stats);
+// called once by the scheduler: from then on allocations record the running proc
+void proc_install_mem_owner();
+
 /**
  * Give a proc its arguments. They are copied. Call it before the proc starts.
  */

@@ -22,7 +22,8 @@ The shell of tyos: a terminal on a stream (UART1 on the rp2 today, see
 | `echo TEXT [> FILE \| >> FILE]`, `cat FILE` | Write and print a file |
 | `rm FILE` | Remove a file |
 | `blktest --force` | Destructive self test of raw storage |
-| `lsmod` | List the modules of the firmware and whether they run |
+| `lsmod` | List the modules of the firmware, whether they run and their memory |
+| `free` | Show how much memory is allocated |
 | `NAME [ARGS...] [&]` | Start the module NAME, in the background with `&` |
 | `A \| B \| C` | Join modules with pipes. A may be a command of the shell |
 | `run NAME [&]`, `kill NAME` | Start a module (also when a command has that name), end a running one |
@@ -67,6 +68,10 @@ hello            stopped   -     -
   kill itself.
 - A module is in the list when it was registered with `module_register`. One that sets
   `manual_start` does not run at boot.
+- Memory: `lsmod` shows in MEM the bytes that were allocated while a module ran and are
+  still allocated. When a module ends, what it took with `proc_alloc` is freed, and MEM
+  shows what else was left behind. `free` shows the whole heap. The demo module `leak`
+  takes memory both ways, try `leak &`, `lsmod`, `kill leak`, `lsmod`.
 - [progs/demo.c](progs/demo.c) has five modules to try this with: `hello [N]` writes N
   lines (3 without N) and ends itself, `crash` fails in its update, `idle` runs until it
   is killed or gets Ctrl-C, `shout` writes back what it reads in capitals until a line
