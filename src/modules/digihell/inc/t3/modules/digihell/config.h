@@ -1,8 +1,0 @@
-
-#ifndef CFG_SYS_SYSCOMM_ENABLED
-/* [CFG_SYS_SYSCOMM_ENABLED] */
-# define CFG_SYS_SYSCOMM_ENABLED 1
-#endif
-
-
-
